@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PseudoIDE · Cambridge 2210 Pseudocode Compiler</title>
+  <meta name="description" content="Write, run and debug Cambridge O Level Computer Science (2210) pseudocode in your browser.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%238b7bff'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M9 11l6 5-6 5M17 21h7' stroke='white' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <!-- ======================= Top bar ======================= -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32"><path d="M9 11l6 5-6 5M17 21h7"/></svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">Pseudo<span>IDE</span></span>
+          <span class="brand-sub">Cambridge O Level 2210</span>
+        </div>
+      </div>
+
+      <nav class="menus">
+        <div class="menu" data-menu="file">
+          <button class="btn ghost" data-menu-btn>
+            <svg class="i" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>
+            File <svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="dropdown" role="menu">
+            <button data-action="new"><span>New program</span><kbd>Alt N</kbd></button>
+            <button data-action="open"><span>Open from computer…</span><kbd>Ctrl O</kbd></button>
+            <button data-action="download"><span>Download code (.txt)</span></button>
+            <div class="sep"></div>
+            <button data-action="share"><span>Copy share link</span></button>
+            <button data-action="viewjs"><span>View compiled JavaScript</span></button>
+          </div>
+        </div>
+        <div class="menu" data-menu="examples">
+          <button class="btn ghost" data-menu-btn>
+            <svg class="i" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>
+            Examples <svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="dropdown examples" role="menu" id="examplesMenu"></div>
+        </div>
+      </nav>
+
+      <div class="file-chip" title="Program name">
+        <span class="dot" id="saveDot"></span>
+        <input id="fileName" spellcheck="false" value="main.pseudo" aria-label="Program name">
+      </div>
+
+      <div class="spacer"></div>
+
+      <div class="actions">
+        <button class="btn icon" id="btnFormat" title="Format code (Shift+Alt+F)">
+          <svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M8 12h12M8 18h12M4 12h.01M4 18h.01"/></svg>
+        </button>
+        <button class="btn icon" id="btnJs" title="View compiled JavaScript">
+          <svg class="i" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg>
+        </button>
+        <button class="btn icon" id="btnShare" title="Copy share link">
+          <svg class="i" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        </button>
+        <button class="btn icon" id="btnTheme" title="Toggle light / dark theme">
+          <svg class="i sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg class="i moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <div class="menu" data-menu="settings">
+          <button class="btn icon" data-menu-btn title="Settings">
+            <svg class="i" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+          <div class="dropdown settings" role="menu">
+            <div class="set-title">Editor</div>
+            <label class="set-row"><span>Font size</span>
+              <span class="stepper"><button data-font="-1">−</button><output id="fontSizeOut">15</output><button data-font="1">+</button></span>
+            </label>
+            <label class="set-row"><span>Turn <code>&lt;-</code> into <code>←</code> as you type</span><input type="checkbox" class="switch" data-setting="autoArrow"></label>
+            <label class="set-row"><span>Word wrap</span><input type="checkbox" class="switch" data-setting="wordWrap"></label>
+            <label class="set-row"><span>Minimap</span><input type="checkbox" class="switch" data-setting="minimap"></label>
+            <div class="set-title">Compiler</div>
+            <label class="set-row"><span>Strict mode<small>Every variable must be DECLAREd</small></span><input type="checkbox" class="switch" data-setting="strict"></label>
+            <label class="set-row"><span>Interactive input<small>Ask in the console when the Input box runs out</small></span><input type="checkbox" class="switch" data-setting="interactive"></label>
+            <label class="set-row"><span>Clear output on run</span><input type="checkbox" class="switch" data-setting="clearOnRun"></label>
+          </div>
+        </div>
+        <button class="btn run" id="btnRun" title="Run (Ctrl+Enter)">
+          <span class="run-icon"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg></span>
+          <span class="stop-icon"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></span>
+          <span class="run-label">Run</span>
+          <kbd>Ctrl ↵</kbd>
+        </button>
+      </div>
+    </header>
+
+    <!-- ======================= Workspace ======================= -->
+    <main class="workspace" id="workspace">
+      <section class="panel editor-panel" id="leftPane">
+        <div class="panel-head">
+          <div class="tabs">
+            <div class="tab active">
+              <svg class="i" viewBox="0 0 24 24"><path d="m4 17 6-6-6-6M12 19h8"/></svg>
+              <span id="tabName">main.pseudo</span>
+            </div>
+          </div>
+          <div class="head-right">
+            <button class="problems ok" id="problems" title="Problems in your code">
+              <span class="p-icon"></span><span class="p-text">No problems</span>
+            </button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div id="editor" class="editor-host">
+            <div class="editor-loading"><div class="spinner"></div><span>Loading editor…</span></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="gutter gutter-v" id="gutterV" role="separator" aria-orientation="vertical" title="Drag to resize"></div>
+
+      <section class="right-col" id="rightPane">
+        <div class="panel" id="topRight">
+          <div class="panel-head">
+            <div class="tabs" data-tabs="top">
+              <button class="tab active" data-tab="input">
+                <svg class="i" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+                Input
+              </button>
+              <button class="tab" data-tab="files">
+                <svg class="i" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                Files <span class="count" id="fileCount">0</span>
+              </button>
+            </div>
+            <div class="head-right">
+              <span class="hint" id="inputHint">One value per line</span>
+              <button class="btn icon sm" id="btnClearInput" title="Clear input">
+                <svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="view active" data-view="input">
+              <div id="inputEditor" class="editor-host"></div>
+            </div>
+            <div class="view" data-view="files">
+              <div class="files" id="filesView">
+                <div class="files-toolbar">
+                  <button class="btn sm" id="btnNewFile">
+                    <svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> New file
+                  </button>
+                  <label class="btn sm">
+                    <svg class="i" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg> Upload
+                    <input type="file" id="uploadFile" accept=".txt,.csv,.dat,text/*" multiple hidden>
+                  </label>
+                  <span class="hint">Used by OPENFILE / READFILE / WRITEFILE</span>
+                </div>
+                <div class="files-list" id="filesList"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="gutter gutter-h" id="gutterH" role="separator" aria-orientation="horizontal" title="Drag to resize"></div>
+
+        <div class="panel" id="bottomRight">
+          <div class="panel-head">
+            <div class="tabs" data-tabs="bottom">
+              <button class="tab active" data-tab="output">
+                <svg class="i" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m6 9 3 3-3 3M12 15h5"/></svg>
+                Output
+              </button>
+              <button class="tab" data-tab="reference">
+                <svg class="i" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                Syntax guide
+              </button>
+            </div>
+            <div class="head-right">
+              <span class="run-status idle" id="runStatus"><span class="rs-dot"></span><span class="rs-text">Ready</span></span>
+              <button class="btn icon sm" id="btnCopyOut" title="Copy output">
+                <svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              </button>
+              <button class="btn icon sm" id="btnClearOut" title="Clear output">
+                <svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="view active" data-view="output">
+              <div class="console" id="console" tabindex="0">
+                <div class="console-empty" id="consoleEmpty">
+                  <div class="ce-icon"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg></div>
+                  <div class="ce-title">Run your program to see its output</div>
+                  <div class="ce-sub">Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> or click <b>Run</b></div>
+                </div>
+              </div>
+            </div>
+            <div class="view" data-view="reference">
+              <div class="reference" id="reference"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ======================= Status bar ======================= -->
+    <footer class="statusbar">
+      <span class="sb-item"><span class="sb-lang">●</span> Pseudocode · Cambridge 2210</span>
+      <span class="sb-item" id="sbMode">Lenient declarations</span>
+      <span class="spacer"></span>
+      <span class="sb-item" id="sbTime"></span>
+      <span class="sb-item" id="sbCursor">Ln 1, Col 1</span>
+      <span class="sb-item">UTF-8</span>
+    </footer>
+  </div>
+
+  <!-- Compiled JS modal -->
+  <div class="modal" id="jsModal" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <div class="modal-title">Compiled JavaScript</div>
+          <div class="modal-sub">Your pseudocode is compiled to this JavaScript, then run in a sandboxed worker.</div>
+        </div>
+        <button class="btn icon" data-close title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div class="modal-body"><div id="jsView" class="editor-host"></div></div>
+    </div>
+  </div>
+
+  <input type="file" id="openFile" accept=".txt,.pseudo,.pse,.psc,text/*" hidden>
+  <div class="toasts" id="toasts"></div>
+
+  <script src="js/engine.js"></script>
+  <script src="js/examples.js"></script>
+  <script src="js/app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
+  <script>
+    (function () {
+      var base = "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/";
+      if (typeof require === "undefined" || !require.config) { App.start(null); return; }
+      window.MonacoEnvironment = {
+        getWorkerUrl: function () {
+          return "data:text/javascript;charset=utf-8," + encodeURIComponent(
+            "self.MonacoEnvironment={baseUrl:'" + base + "'};importScripts('" + base + "vs/base/worker/workerMain.js');");
+        }
+      };
+      require.config({ paths: { vs: base + "vs" } });
+      var started = false;
+      var fallback = setTimeout(function () { if (!started) { started = true; App.start(null); } }, 12000);
+      require(["vs/editor/editor.main"], function () {
+        if (started) return;
+        started = true; clearTimeout(fallback); App.start(window.monaco);
+      }, function () {
+        if (started) return;
+        started = true; clearTimeout(fallback); App.start(null);
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1131 @@
+/* ==========================================================================
+   PseudoIDE: application controller
+   ========================================================================== */
+(function () {
+  "use strict";
+
+  const E = PseudoEngine();
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem("pide." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem("pide." + k, JSON.stringify(v)); } catch { /* storage full or blocked */ } },
+  };
+
+  // --------------------------------------------------------------- settings
+  const DEFAULTS = { theme: "dark", fontSize: 15, autoArrow: true, wordWrap: false, minimap: false, strict: false, interactive: true, clearOnRun: true };
+  const settings = Object.assign({}, DEFAULTS, store.get("settings", {}));
+  const saveSettings = () => store.set("settings", settings);
+
+  const IO_WORDS = ["INPUT", "OUTPUT", "PRINT", "OPENFILE", "READFILE", "WRITEFILE", "CLOSEFILE", "READ", "WRITE", "APPEND", "CALL", "RETURN"];
+  const OP_WORDS = ["AND", "OR", "NOT", "DIV", "MOD"];
+  const CONST_WORDS = ["TRUE", "FALSE"];
+  const TYPE_WORDS = E.TYPES.concat(["ARRAY"]);
+  const CTRL_WORDS = E.KEYWORDS.filter((k) => !IO_WORDS.includes(k) && !OP_WORDS.includes(k) && !CONST_WORDS.includes(k) && !TYPE_WORDS.includes(k));
+  const BUILTIN_NAMES = Object.keys(E.BUILTINS);
+
+  let monaco = null;
+  let editor = null, inputEditor = null;
+  const app = $("#app");
+
+  // ---------------------------------------------------------------- toasts
+  function toast(msg, kind) {
+    const el = document.createElement("div");
+    el.className = "toast";
+    const icon = kind === "err"
+      ? '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>'
+      : '<svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>';
+    el.innerHTML = icon + "<span>" + esc(msg) + "</span>";
+    $("#toasts").appendChild(el);
+    setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 260); }, 2400);
+  }
+
+  // -------------------------------------------------------- syntax colouring
+  function highlight(code) {
+    const re = /(\/\/.*$)|("[^"\n]*"|'[^'\n]*')|(\b\d+(?:\.\d+)?\b)|(←|<-)|([A-Za-z_]\w*)|(<>|<=|>=|[=<>+\-*/^&])/gm;
+    let out = "", last = 0, m;
+    while ((m = re.exec(code))) {
+      out += esc(code.slice(last, m.index));
+      const t = m[0];
+      let cls = null;
+      if (m[1]) cls = "tk-com";
+      else if (m[2]) cls = "tk-str";
+      else if (m[3]) cls = "tk-num";
+      else if (m[4]) cls = "tk-as";
+      else if (m[5]) {
+        if (IO_WORDS.includes(t)) cls = "tk-io";
+        else if (TYPE_WORDS.includes(t)) cls = "tk-ty";
+        else if (CONST_WORDS.includes(t)) cls = "tk-num";
+        else if (OP_WORDS.includes(t)) cls = "tk-op";
+        else if (E.KEYWORDS.includes(t)) cls = "tk-kw";
+        else if (BUILTIN_NAMES.includes(t)) cls = "tk-fn";
+      } else if (m[6]) cls = "tk-op";
+      out += cls ? `<span class="${cls}">${esc(t)}</span>` : esc(t);
+      last = m.index + t.length;
+    }
+    return out + esc(code.slice(last));
+  }
+
+  // ----------------------------------------------------------- editor setup
+  function defineLanguage() {
+    monaco.languages.register({ id: "pseudo", extensions: [".pseudo"], aliases: ["Pseudocode"] });
+    monaco.languages.setMonarchTokensProvider("pseudo", {
+      ctrl: CTRL_WORDS, io: IO_WORDS, ops: OP_WORDS, consts: CONST_WORDS, types: TYPE_WORDS, builtins: BUILTIN_NAMES,
+      tokenizer: {
+        root: [
+          [/\/\/.*$/, "comment"],
+          [/"[^"]*"/, "string"],
+          [/[“][^”]*[”]/, "string"],
+          [/'[^']*'/, "string.char"],
+          [/\d+\.\d+|\d+/, "number"],
+          [/[A-Za-z_]\w*/, {
+            cases: {
+              "@io": "keyword.io", "@ops": "keyword.operator", "@consts": "constant", "@types": "type",
+              "@ctrl": "keyword", "@builtins": "predefined", "@default": "identifier",
+            },
+          }],
+          [/←|<-|:=/, "operator.assign"],
+          [/<>|<=|>=|[=<>+\-*/^&≤≥≠]/, "operator"],
+          [/[()[\]]/, "@brackets"],
+          [/[,:]/, "delimiter"],
+        ],
+      },
+    });
+    monaco.languages.setLanguageConfiguration("pseudo", {
+      comments: { lineComment: "//" },
+      brackets: [["(", ")"], ["[", "]"]],
+      autoClosingPairs: [{ open: "(", close: ")" }, { open: "[", close: "]" }, { open: '"', close: '"', notIn: ["string", "comment"] }, { open: "'", close: "'", notIn: ["string", "comment"] }],
+      surroundingPairs: [{ open: "(", close: ")" }, { open: "[", close: "]" }, { open: '"', close: '"' }],
+      wordPattern: /[A-Za-z_]\w*|\d+(\.\d+)?/,
+      indentationRules: {
+        increaseIndentPattern: /^\s*(IF\b.*|THEN\b.*|ELSE\b.*|WHILE\b.*|FOR\b.*|REPEAT\b.*|CASE\b.*|PROCEDURE\b.*|FUNCTION\b.*|OTHERWISE\s*:?\s*)$/,
+        decreaseIndentPattern: /^\s*(ENDIF|ELSE|ENDWHILE|NEXT|ENDFOR|UNTIL|ENDCASE|ENDPROCEDURE|ENDFUNCTION)\b/,
+      },
+    });
+
+    const dark = {
+      base: "vs-dark", inherit: true,
+      rules: [
+        { token: "keyword", foreground: "c792ea", fontStyle: "bold" },
+        { token: "keyword.io", foreground: "82aaff", fontStyle: "bold" },
+        { token: "keyword.operator", foreground: "89ddff", fontStyle: "bold" },
+        { token: "type", foreground: "ffcb6b" },
+        { token: "predefined", foreground: "82aaff" },
+        { token: "constant", foreground: "f78c6c", fontStyle: "bold" },
+        { token: "number", foreground: "f78c6c" },
+        { token: "string", foreground: "c3e88d" },
+        { token: "string.char", foreground: "c3e88d" },
+        { token: "comment", foreground: "5f6b82", fontStyle: "italic" },
+        { token: "operator", foreground: "89ddff" },
+        { token: "operator.assign", foreground: "ff5c8a", fontStyle: "bold" },
+        { token: "identifier", foreground: "e7eaf2" },
+        { token: "delimiter", foreground: "8b93a7" },
+      ],
+      colors: {
+        "editor.background": "#0d1118",
+        "editor.foreground": "#e7eaf2",
+        "editor.lineHighlightBackground": "#151b26",
+        "editor.lineHighlightBorder": "#00000000",
+        "editorLineNumber.foreground": "#3a4357",
+        "editorLineNumber.activeForeground": "#aab2c5",
+        "editor.selectionBackground": "#3b3f7a88",
+        "editor.inactiveSelectionBackground": "#3b3f7a44",
+        "editorCursor.foreground": "#a99dff",
+        "editorIndentGuide.background1": "#1b2230",
+        "editorIndentGuide.activeBackground1": "#323d55",
+        "editorWhitespace.foreground": "#1f2635",
+        "editorGutter.background": "#0d1118",
+        "editorWidget.background": "#10151e",
+        "editorWidget.border": "#263044",
+        "editorSuggestWidget.background": "#10151e",
+        "editorSuggestWidget.border": "#263044",
+        "editorSuggestWidget.selectedBackground": "#1d2436",
+        "editorHoverWidget.background": "#10151e",
+        "editorHoverWidget.border": "#263044",
+        "scrollbarSlider.background": "#ffffff14",
+        "scrollbarSlider.hoverBackground": "#ffffff22",
+        "editorBracketMatch.background": "#8b7bff22",
+        "editorBracketMatch.border": "#8b7bff66",
+        "minimap.background": "#0d1118",
+      },
+    };
+    const light = {
+      base: "vs", inherit: true,
+      rules: [
+        { token: "keyword", foreground: "7c3aed", fontStyle: "bold" },
+        { token: "keyword.io", foreground: "2563eb", fontStyle: "bold" },
+        { token: "keyword.operator", foreground: "0e7490", fontStyle: "bold" },
+        { token: "type", foreground: "b45309" },
+        { token: "predefined", foreground: "2563eb" },
+        { token: "constant", foreground: "c2410c", fontStyle: "bold" },
+        { token: "number", foreground: "c2410c" },
+        { token: "string", foreground: "15803d" },
+        { token: "string.char", foreground: "15803d" },
+        { token: "comment", foreground: "94a3b8", fontStyle: "italic" },
+        { token: "operator", foreground: "0e7490" },
+        { token: "operator.assign", foreground: "db2777", fontStyle: "bold" },
+        { token: "identifier", foreground: "171a24" },
+        { token: "delimiter", foreground: "64748b" },
+      ],
+      colors: {
+        "editor.background": "#ffffff",
+        "editor.lineHighlightBackground": "#f4f5fb",
+        "editor.lineHighlightBorder": "#00000000",
+        "editorLineNumber.foreground": "#c3c8d6",
+        "editorLineNumber.activeForeground": "#4a5268",
+        "editorCursor.foreground": "#6d5cf6",
+        "editor.selectionBackground": "#6d5cf633",
+        "editorIndentGuide.background1": "#eceef5",
+        "editorIndentGuide.activeBackground1": "#d4d9e6",
+        "editorGutter.background": "#ffffff",
+      },
+    };
+    monaco.editor.defineTheme("pseudo-dark", dark);
+    monaco.editor.defineTheme("pseudo-light", light);
+
+    // Autocomplete: snippets, keywords, built-ins and names from the program.
+    const SNIPPETS = [
+      ["IF … THEN … ENDIF", "IF ${1:Condition} THEN\n\t$0\nENDIF", "Selection"],
+      ["IF … THEN … ELSE … ENDIF", "IF ${1:Condition}\n\tTHEN\n\t\t${2}\n\tELSE\n\t\t${3}\nENDIF", "Selection with an alternative"],
+      ["CASE OF … ENDCASE", "CASE OF ${1:Variable}\n\t${2:1} : ${3}\n\t${4:2} : ${5}\n\tOTHERWISE : ${0}\nENDCASE", "Multiple selection"],
+      ["FOR … NEXT", "FOR ${1:Count} ← ${2:1} TO ${3:10}\n\t$0\nNEXT ${1:Count}", "Count-controlled loop"],
+      ["WHILE … ENDWHILE", "WHILE ${1:Condition} DO\n\t$0\nENDWHILE", "Pre-condition loop"],
+      ["REPEAT … UNTIL", "REPEAT\n\t$0\nUNTIL ${1:Condition}", "Post-condition loop"],
+      ["PROCEDURE … ENDPROCEDURE", "PROCEDURE ${1:Name}(${2:Param} : ${3:INTEGER})\n\t$0\nENDPROCEDURE", "Define a procedure"],
+      ["FUNCTION … ENDFUNCTION", "FUNCTION ${1:Name}(${2:Param} : ${3:INTEGER}) RETURNS ${4:INTEGER}\n\t$0\n\tRETURN ${5:Result}\nENDFUNCTION", "Define a function"],
+      ["DECLARE variable", "DECLARE ${1:Name} : ${2|INTEGER,REAL,STRING,CHAR,BOOLEAN|}", "Declare a variable"],
+      ["DECLARE array", "DECLARE ${1:Name} : ARRAY[${2:1}:${3:10}] OF ${4|INTEGER,REAL,STRING,CHAR,BOOLEAN|}", "Declare a 1D array"],
+      ["DECLARE 2D array", "DECLARE ${1:Name} : ARRAY[${2:1}:${3:3}, ${4:1}:${5:3}] OF ${6|INTEGER,REAL,STRING,CHAR,BOOLEAN|}", "Declare a 2D array"],
+      ["Read a whole file", 'OPENFILE "${1:Data.txt}" FOR READ\nWHILE NOT EOF("${1:Data.txt}")\n\tREADFILE "${1:Data.txt}", ${2:Line}\n\t$0\nENDWHILE\nCLOSEFILE "${1:Data.txt}"', "File handling"],
+    ];
+    monaco.languages.registerCompletionItemProvider("pseudo", {
+      provideCompletionItems(model, position) {
+        const word = model.getWordUntilPosition(position);
+        const range = { startLineNumber: position.lineNumber, endLineNumber: position.lineNumber, startColumn: word.startColumn, endColumn: word.endColumn };
+        const K = monaco.languages.CompletionItemKind;
+        const snip = monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet;
+        const out = [];
+        for (const [label, body, detail] of SNIPPETS) {
+          out.push({ label, kind: K.Snippet, insertText: body, insertTextRules: snip, detail, range, sortText: "0" + label, filterText: label.split(" ")[0] + " " + label });
+        }
+        for (const k of E.KEYWORDS) out.push({ label: k, kind: K.Keyword, insertText: k, range, sortText: "2" + k });
+        for (const [name, b] of Object.entries(E.BUILTINS)) {
+          out.push({
+            label: name, kind: K.Function, range, sortText: "1" + name,
+            insertText: b.params.length ? `${name}(${b.params.map((p, i) => "${" + (i + 1) + ":" + p + "}").join(", ")})` : name + "()",
+            insertTextRules: snip,
+            detail: `${name}(${b.params.join(", ")}) → ${b.ret}`,
+            documentation: { value: b.doc + "\n\n`" + b.ex + "`" },
+          });
+        }
+        const text = model.getValue();
+        const names = new Map();
+        const add = (n, kind, detail) => { if (n && !names.has(n.toLowerCase()) && !E.KEYWORDS.includes(n)) names.set(n.toLowerCase(), { n, kind, detail }); };
+        let m;
+        const subRe = /^\s*(PROCEDURE|FUNCTION)\s+([A-Za-z_]\w*)\s*(\(([^)]*)\))?/gm;
+        while ((m = subRe.exec(text))) {
+          add(m[2], m[1] === "FUNCTION" ? K.Function : K.Method, m[1]);
+          if (m[4]) m[4].split(",").forEach((p) => { const pm = /([A-Za-z_]\w*)\s*:/.exec(p.replace(/BYREF|BYVAL/, "")); if (pm) add(pm[1], K.Variable, "parameter"); });
+        }
+        const declRe = /^\s*DECLARE\s+([^:]+):\s*(.+)$/gm;
+        while ((m = declRe.exec(text))) m[1].split(",").forEach((n) => add(n.trim(), K.Variable, m[2].trim()));
+        const constRe = /^\s*CONSTANT\s+([A-Za-z_]\w*)/gm;
+        while ((m = constRe.exec(text))) add(m[1], K.Constant, "CONSTANT");
+        const asRe = /^\s*([A-Za-z_]\w*)\s*(←|<-)/gm;
+        while ((m = asRe.exec(text))) add(m[1], K.Variable, "variable");
+        for (const { n, kind, detail } of names.values()) out.push({ label: n, kind, insertText: n, detail, range, sortText: "0" + n });
+        return { suggestions: out };
+      },
+    });
+    monaco.languages.registerHoverProvider("pseudo", {
+      provideHover(model, position) {
+        const w = model.getWordAtPosition(position);
+        if (!w) return null;
+        const b = E.BUILTINS[w.word];
+        if (!b) return null;
+        return {
+          range: new monaco.Range(position.lineNumber, w.startColumn, position.lineNumber, w.endColumn),
+          contents: [
+            { value: "```pseudo\n" + `${w.word}(${b.params.join(", ")}) RETURNS ${b.ret}` + "\n```" },
+            { value: b.doc },
+            { value: "Example: `" + b.ex + "`" },
+          ],
+        };
+      },
+    });
+  }
+
+  // Wraps Monaco (or a plain textarea fallback) behind a small interface.
+  function createEditor(host, opts) {
+    host.innerHTML = "";
+    if (monaco) {
+      const ed = monaco.editor.create(host, Object.assign({
+        value: opts.value || "",
+        language: opts.language || "pseudo",
+        theme: settings.theme === "light" ? "pseudo-light" : "pseudo-dark",
+        automaticLayout: true,
+        fontFamily: "'JetBrains Mono', Consolas, monospace",
+        fontLigatures: false,
+        fontSize: settings.fontSize,
+        lineHeight: Math.round(settings.fontSize * 1.65),
+        minimap: { enabled: false },
+        scrollBeyondLastLine: false,
+        smoothScrolling: true,
+        cursorBlinking: "smooth",
+        cursorSmoothCaretAnimation: "on",
+        renderLineHighlight: "all",
+        padding: { top: 14, bottom: 14 },
+        tabSize: 4,
+        insertSpaces: true,
+        bracketPairColorization: { enabled: false },
+        guides: { indentation: true },
+        scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10, useShadows: false },
+        overviewRulerBorder: false,
+        hideCursorInOverviewRuler: true,
+        fixedOverflowWidgets: true,
+        stickyScroll: { enabled: false },
+      }, opts.monaco || {}));
+      return {
+        kind: "monaco", raw: ed,
+        getValue: () => ed.getValue(),
+        setValue(v, undoable) {
+          const model = ed.getModel();
+          if (undoable) {
+            ed.pushUndoStop();
+            ed.executeEdits("replace", [{ range: model.getFullModelRange(), text: v }]);
+            ed.pushUndoStop();
+            ed.setPosition({ lineNumber: 1, column: 1 });
+            ed.revealLine(1);
+          } else ed.setValue(v);
+        },
+        onChange: (cb) => ed.onDidChangeModelContent(cb),
+        focus: () => ed.focus(),
+        insert(text) {
+          const sel = ed.getSelection();
+          ed.executeEdits("insert", [{ range: sel, text, forceMoveMarkers: true }]);
+          ed.focus();
+        },
+        revealLine(line, col) {
+          ed.revealLineInCenter(line);
+          ed.setPosition({ lineNumber: line, column: col || 1 });
+          ed.focus();
+        },
+      };
+    }
+    const ta = document.createElement("textarea");
+    ta.className = "fallback-editor";
+    ta.spellcheck = false;
+    ta.value = opts.value || "";
+    if (opts.placeholder) ta.placeholder = opts.placeholder;
+    ta.style.fontSize = (opts.small ? settings.fontSize - 1 : settings.fontSize) + "px";
+    ta.addEventListener("keydown", (e) => {
+      if (e.key === "Tab") {
+        e.preventDefault();
+        const s = ta.selectionStart;
+        ta.setRangeText("    ", s, ta.selectionEnd, "end");
+        ta.dispatchEvent(new Event("input"));
+      }
+    });
+    host.appendChild(ta);
+    return {
+      kind: "textarea", raw: ta,
+      getValue: () => ta.value,
+      setValue(v) { ta.value = v; ta.dispatchEvent(new Event("input")); },
+      onChange: (cb) => ta.addEventListener("input", cb),
+      focus: () => ta.focus(),
+      insert(text) { ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, "end"); ta.dispatchEvent(new Event("input")); ta.focus(); },
+      revealLine(line) {
+        const lines = ta.value.split("\n");
+        let pos = 0;
+        for (let i = 0; i < line - 1 && i < lines.length; i++) pos += lines[i].length + 1;
+        ta.focus();
+        ta.setSelectionRange(pos, pos + (lines[line - 1] || "").length);
+      },
+    };
+  }
+
+  // ------------------------------------------------------------ diagnostics
+  let diagTimer = null, errorDecos = null, lastProblems = [];
+  function runDiagnostics() {
+    const code = editor.getValue();
+    const res = E.check(code, { strict: settings.strict });
+    const problems = [];
+    for (const e of res.errors) problems.push({ sev: "error", ...e });
+    for (const w of res.warnings) problems.push({ sev: w.info ? "info" : "warning", message: w.msg, line: w.line, col: w.col, len: w.len });
+    lastProblems = problems;
+    if (monaco) {
+      const model = editor.raw.getModel();
+      monaco.editor.setModelMarkers(model, "pseudo", problems.map((p) => {
+        const lineLen = model.getLineMaxColumn(Math.min(Math.max(p.line, 1), model.getLineCount()));
+        const startCol = p.col || 1;
+        return {
+          severity: p.sev === "error" ? monaco.MarkerSeverity.Error : p.sev === "warning" ? monaco.MarkerSeverity.Warning : monaco.MarkerSeverity.Info,
+          message: p.message,
+          startLineNumber: p.line || 1, endLineNumber: p.line || 1,
+          startColumn: startCol, endColumn: p.col ? Math.min(startCol + (p.len || 1), lineLen) : lineLen,
+        };
+      }));
+    }
+    const badge = $("#problems");
+    const errs = problems.filter((p) => p.sev === "error").length;
+    const warns = problems.filter((p) => p.sev === "warning").length;
+    const infos = problems.filter((p) => p.sev === "info").length;
+    badge.className = "problems " + (errs ? "err" : warns ? "warn" : "ok");
+    badge.querySelector(".p-text").textContent = errs
+      ? `${errs} error · line ${problems[0].line}`
+      : warns ? `${warns} warning${warns > 1 ? "s" : ""}`
+      : infos ? `No errors · ${infos} hint${infos > 1 ? "s" : ""}` : "No problems";
+    badge.title = problems.length ? problems.map((p) => `Line ${p.line}: ${p.message}`).join("\n") : "Your code compiles";
+  }
+  function scheduleDiagnostics() { clearTimeout(diagTimer); diagTimer = setTimeout(runDiagnostics, 280); }
+
+  function markErrorLine(line) {
+    if (!monaco || !line) return;
+    errorDecos = editor.raw.createDecorationsCollection([{
+      range: new monaco.Range(line, 1, line, 1),
+      options: { isWholeLine: true, className: "error-line", glyphMarginClassName: "error-glyph", overviewRuler: { color: "#ff6b81", position: monaco.editor.OverviewRulerLane.Full } },
+    }]);
+  }
+  function clearErrorLine() { if (errorDecos) { errorDecos.clear(); errorDecos = null; } }
+
+  // ------------------------------------------------------------- persistence
+  let saveTimer = null;
+  function markDirty() {
+    $("#saveDot").classList.add("dirty");
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveState, 500);
+  }
+  function saveState() {
+    store.set("code", editor.getValue());
+    store.set("input", inputEditor.getValue());
+    store.set("name", $("#fileName").value);
+    $("#saveDot").classList.remove("dirty");
+  }
+
+  // ------------------------------------------------------------------ files
+  let files = store.get("files", {});
+  let changedFiles = new Set();
+  const openFiles = new Set();
+  const saveFiles = () => store.set("files", files);
+  function renderFiles() {
+    const list = $("#filesList");
+    const names = Object.keys(files).sort();
+    $("#fileCount").textContent = names.length;
+    if (!names.length) {
+      list.innerHTML = `<div class="files-empty">No files yet.<br>Create one here, upload a text file,<br>or run a program that uses <code>OPENFILE … FOR WRITE</code>.</div>`;
+      return;
+    }
+    list.innerHTML = "";
+    for (const name of names) {
+      const content = files[name];
+      const lines = content === "" ? 0 : content.replace(/\n$/, "").split("\n").length;
+      const card = document.createElement("div");
+      card.className = "file-card" + (openFiles.has(name) ? " open" : "") + (changedFiles.has(name) ? " changed" : "");
+      card.innerHTML = `
+        <div class="fc-head">
+          <svg class="i" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
+          <input class="fc-name" value="${esc(name)}" spellcheck="false" title="Click to rename">
+          ${changedFiles.has(name) ? '<span class="fc-badge">updated</span>' : ""}
+          <span class="fc-meta">${lines} line${lines === 1 ? "" : "s"}</span>
+          <button class="btn icon sm" data-act="download" title="Download"><svg class="i" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg></button>
+          <button class="btn icon sm" data-act="delete" title="Delete"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button>
+        </div>
+        <div class="fc-body"><textarea spellcheck="false" placeholder="One record per line…"></textarea></div>`;
+      const ta = card.querySelector("textarea");
+      ta.value = content;
+      ta.addEventListener("input", () => { files[name] = ta.value; saveFiles(); });
+      const nameInput = card.querySelector(".fc-name");
+      nameInput.addEventListener("click", (e) => e.stopPropagation());
+      nameInput.addEventListener("keydown", (e) => { if (e.key === "Enter") nameInput.blur(); });
+      nameInput.addEventListener("change", () => {
+        const nn = nameInput.value.trim();
+        if (!nn || nn === name) { nameInput.value = name; return; }
+        if (files[nn] !== undefined) { toast(`A file called ${nn} already exists`, "err"); nameInput.value = name; return; }
+        files[nn] = files[name];
+        delete files[name];
+        if (openFiles.delete(name)) openFiles.add(nn);
+        saveFiles(); renderFiles();
+      });
+      card.querySelector(".fc-head").addEventListener("click", (e) => {
+        const act = e.target.closest("[data-act]");
+        if (act && act.dataset.act === "delete") {
+          delete files[name]; openFiles.delete(name); saveFiles(); renderFiles();
+          toast(`Deleted ${name}`);
+          return;
+        }
+        if (act && act.dataset.act === "download") { download(name, files[name]); return; }
+        if (openFiles.has(name)) openFiles.delete(name); else openFiles.add(name);
+        card.classList.toggle("open");
+      });
+      list.appendChild(card);
+    }
+  }
+  function newFile() {
+    let i = 1;
+    while (files[`Data${i === 1 ? "" : i}.txt`] !== undefined) i++;
+    const name = `Data${i === 1 ? "" : i}.txt`;
+    files[name] = "";
+    openFiles.add(name);
+    saveFiles(); renderFiles();
+    switchTab("top", "files");
+    const card = $$(".file-card").find((c) => c.querySelector(".fc-name").value === name);
+    if (card) card.querySelector("textarea").focus();
+  }
+
+  // ---------------------------------------------------------------- console
+  const con = $("#console");
+  let outNode = null, shown = 0, truncated = false, scrollPending = false;
+  const MAX_SHOWN = 500000;
+  function stickToBottom() {
+    if (scrollPending) return;
+    const near = con.scrollHeight - con.scrollTop - con.clientHeight < 80;
+    if (!near) return;
+    scrollPending = true;
+    requestAnimationFrame(() => { con.scrollTop = con.scrollHeight; scrollPending = false; });
+  }
+  function hideEmpty() { const e = $("#consoleEmpty"); if (e) e.remove(); }
+  function clearConsole() {
+    con.innerHTML = "";
+    outNode = null; shown = 0; truncated = false;
+  }
+  function appendOut(text) {
+    hideEmpty();
+    if (truncated) return;
+    if (shown + text.length > MAX_SHOWN) {
+      text = text.slice(0, Math.max(0, MAX_SHOWN - shown));
+      truncated = true;
+    }
+    shown += text.length;
+    if (!outNode) {
+      const span = document.createElement("span");
+      span.className = "out";
+      span.appendChild(document.createTextNode(""));
+      con.appendChild(span);
+      outNode = span.firstChild;
+    }
+    outNode.appendData(text);
+    if (truncated) {
+      const t = document.createElement("div");
+      t.className = "trunc";
+      t.textContent = "… output truncated in the display (the program kept running)";
+      con.appendChild(t);
+    }
+    stickToBottom();
+  }
+  function appendEl(el) { hideEmpty(); con.appendChild(el); outNode = null; stickToBottom(); }
+  function sysLine(html, extra) {
+    const d = document.createElement("div");
+    d.className = "sys" + (extra ? " " + extra : "");
+    d.innerHTML = html;
+    appendEl(d);
+  }
+  function codeLine(n) {
+    const lines = editor.getValue().split("\n");
+    return lines[n - 1] !== undefined ? lines[n - 1].trim() : "";
+  }
+  function showError(err, phase) {
+    const kind = phase === "compile" ? (err.kind === "compile" ? "Compile error" : "Syntax error") : err.kind === "internal" ? "Internal error" : "Runtime error";
+    const box = document.createElement("div");
+    box.className = "err-box";
+    const src = err.line ? codeLine(err.line) : "";
+    let trace = "";
+    if (err.trace && err.trace.length) {
+      const parts = err.trace.slice().reverse().slice(0, 6).map((f) => `in <b>${esc(f.name)}</b>, called from <a data-line="${f.line}">line ${f.line}</a>`);
+      trace = `<div class="eb-trace">${parts.join(" · ")}${err.trace.length > 6 ? " · …" : ""}</div>`;
+    }
+    box.innerHTML = `
+      <div class="eb-head">
+        <svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+        ${kind}${err.line ? ` on line ${err.line}` : ""}
+        ${err.line ? `<button class="eb-line" data-line="${err.line}">Go to line ${err.line} →</button>` : ""}
+      </div>
+      <div class="eb-msg">${esc(err.message)}</div>
+      ${src ? `<div class="eb-code"><b>${err.line}</b>${esc(src)}</div>` : ""}
+      ${trace}`;
+    box.addEventListener("click", (e) => {
+      const t = e.target.closest("[data-line]");
+      if (t) editor.revealLine(+t.dataset.line, err.col || 1);
+    });
+    appendEl(box);
+  }
+
+  // ---------------------------------------------------------------- runner
+  function workerMain(E) {
+    let pending = null, buf = "", last = 0, waited = 0;
+    const flush = () => { if (buf) { postMessage({ type: "out", text: buf }); buf = ""; } last = Date.now(); };
+    const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+    self.onmessage = async (ev) => {
+      const m = ev.data;
+      if (m.type === "input") { if (pending) { const r = pending; pending = null; r(m.value); } return; }
+      if (m.type !== "run") return;
+      let compiled;
+      try { compiled = E.compile(m.code, m.opts); }
+      catch (err) { postMessage({ type: "done", phase: "compile", error: E.describe(err) }); return; }
+      const R = E.createRuntime({
+        stdin: m.stdin,
+        files: m.files,
+        write(s) { buf += s; if (buf.length > 16384 || Date.now() - last > 30) flush(); },
+        requestInput: m.interactive ? () => {
+          flush();
+          postMessage({ type: "input-request" });
+          const t = performance.now();
+          return new Promise((res) => { pending = (v) => { waited += performance.now() - t; res(v); }; });
+        } : null,
+      });
+      const t0 = performance.now();
+      try {
+        await new AsyncFunction("R", compiled.js)(R);
+        flush();
+        postMessage({ type: "done", ok: true, ms: performance.now() - t0 - waited, files: R.fileSnapshot() });
+      } catch (err) {
+        flush();
+        postMessage({ type: "done", phase: "runtime", error: E.describe(err, R), ms: performance.now() - t0 - waited, files: R.fileSnapshot() });
+      }
+    };
+  }
+  let workerURL = null;
+  function getWorkerURL() {
+    if (!workerURL) {
+      const src = `${PseudoEngine.toString()}\n(${workerMain.toString()})(PseudoEngine());`;
+      workerURL = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+    }
+    return workerURL;
+  }
+
+  let worker = null, running = false, runStart = 0, tick = null, askEl = null;
+  function setStatus(kind, text) {
+    const el = $("#runStatus");
+    el.className = "run-status " + kind;
+    el.querySelector(".rs-text").textContent = text;
+  }
+  function fmtMs(ms) {
+    if (ms < 1) return "<1 ms";
+    if (ms < 1000) return Math.round(ms) + " ms";
+    return (ms / 1000).toFixed(ms < 10000 ? 2 : 1) + " s";
+  }
+
+  function run() {
+    if (running) { stop(); return; }
+    const code = editor.getValue();
+    saveState();
+    clearErrorLine();
+    switchTab("bottom", "output");
+    if (settings.clearOnRun) clearConsole();
+    const stdinText = inputEditor.getValue().replace(/\r\n/g, "\n");
+    const stdin = stdinText === "" ? [] : stdinText.replace(/\n$/, "").split("\n");
+    sysLine(`<span>▶ Running <b>${esc($("#fileName").value || "program")}</b>${stdin.length ? ` with ${stdin.length} input line${stdin.length > 1 ? "s" : ""}` : ""}</span>`);
+
+    running = true;
+    app.classList.add("running");
+    $("#btnRun .run-label").textContent = "Stop";
+    setStatus("running", "Running");
+    runStart = performance.now();
+    tick = setInterval(() => {
+      if (askEl) return;
+      const s = (performance.now() - runStart) / 1000;
+      if (s > 0.5) setStatus("running", `Running · ${s.toFixed(1)} s`);
+    }, 100);
+
+    try { worker = new Worker(getWorkerURL()); }
+    catch (err) {
+      finish();
+      showError({ message: "Could not start the program runner: " + err.message, kind: "internal" }, "runtime");
+      return;
+    }
+    worker.onmessage = (ev) => {
+      const m = ev.data;
+      if (m.type === "out") appendOut(m.text);
+      else if (m.type === "input-request") ask();
+      else if (m.type === "done") onDone(m);
+    };
+    worker.onerror = (e) => {
+      e.preventDefault();
+      onDone({ phase: "runtime", error: { message: "Internal error: " + (e.message || "the runner crashed"), kind: "internal", line: 0 } });
+    };
+    worker.postMessage({ type: "run", code, stdin, files, opts: { strict: settings.strict }, interactive: settings.interactive });
+  }
+
+  function ask() {
+    setStatus("waiting", "Waiting for input");
+    const wrap = document.createElement("span");
+    wrap.className = "ask";
+    const inp = document.createElement("input");
+    inp.spellcheck = false;
+    inp.setAttribute("aria-label", "Program input");
+    inp.placeholder = "type a value, then press Enter";
+    wrap.appendChild(inp);
+    appendEl(wrap);
+    askEl = wrap;
+    inp.focus({ preventScroll: true });
+    con.scrollTop = con.scrollHeight;
+    inp.addEventListener("input", () => { inp.classList.toggle("typing", inp.value.length > 0); });
+    inp.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      const v = inp.value;
+      const done = document.createElement("span");
+      done.className = "in";
+      done.textContent = v + "\n";
+      wrap.replaceWith(done);
+      askEl = null;
+      outNode = null;
+      setStatus("running", "Running");
+      if (worker) worker.postMessage({ type: "input", value: v });
+    });
+  }
+  con.addEventListener("click", () => {
+    if (askEl && !getSelection().toString()) askEl.querySelector("input").focus({ preventScroll: true });
+  });
+
+  function finish() {
+    running = false;
+    app.classList.remove("running");
+    $("#btnRun .run-label").textContent = "Run";
+    clearInterval(tick);
+    if (worker) { worker.terminate(); worker = null; }
+    if (askEl) { askEl.remove(); askEl = null; }
+  }
+
+  function onDone(m) {
+    if (!running) return;
+    finish();
+    if (m.files) {
+      const before = JSON.stringify(files);
+      const changed = new Set();
+      for (const [k, v] of Object.entries(m.files)) if (files[k] !== v) changed.add(k);
+      files = m.files;
+      if (JSON.stringify(files) !== before) {
+        changedFiles = changed;
+        saveFiles();
+        renderFiles();
+        if (changed.size) toast(`${changed.size} file${changed.size > 1 ? "s" : ""} updated · see the Files tab`);
+      }
+    }
+    const t = m.ms !== undefined ? fmtMs(m.ms) : "";
+    if (m.ok) {
+      sysLine(`<span class="pill ok">✓ Finished</span><span>in ${t}</span>`, "done");
+      setStatus("ok", `Finished · ${t}`);
+      $("#sbTime").textContent = `Last run: ${t}`;
+    } else {
+      showError(m.error, m.phase);
+      markErrorLine(m.error.line);
+      if (m.error.line && m.phase === "compile") editor.revealLine(m.error.line, m.error.col || 1);
+      setStatus("error", m.phase === "compile" ? "Didn't compile" : `Error · line ${m.error.line}`);
+    }
+  }
+
+  function stop() {
+    if (!running) return;
+    finish();
+    sysLine('<span class="pill stop">■ Stopped</span><span>by you after ' + fmtMs(performance.now() - runStart) + "</span>", "done");
+    setStatus("stopped", "Stopped");
+  }
+
+  // ----------------------------------------------------------------- tabs
+  function switchTab(group, name) {
+    const tabs = $(`[data-tabs="${group}"]`);
+    $$(".tab", tabs).forEach((t) => t.classList.toggle("active", t.dataset.tab === name));
+    const panel = tabs.closest(".panel");
+    $$(".view", panel).forEach((v) => v.classList.toggle("active", v.dataset.view === name));
+    if (group === "top") {
+      $("#inputHint").style.display = name === "input" ? "" : "none";
+      $("#btnClearInput").style.display = name === "input" ? "" : "none";
+    }
+    if (group === "bottom") {
+      ["#btnCopyOut", "#btnClearOut"].forEach((s) => { $(s).style.display = name === "output" ? "" : "none"; });
+    }
+  }
+
+  // ------------------------------------------------------------- reference
+  function renderReference() {
+    const ref = $("#reference");
+    let html = `<p class="ref-intro">Quick guide to the Cambridge O Level (2210) pseudocode this IDE understands. Hover a card and press <b>Insert</b> to add it at your cursor. Keywords must be in CAPITALS; type <code>&lt;-</code> for <code>←</code>.</p>`;
+    window.PSEUDO_REFERENCE.forEach((sec, si) => {
+      html += `<div class="ref-section"><h3>${esc(sec.title)}</h3><div class="ref-grid">`;
+      sec.items.forEach((it, ii) => {
+        html += `<div class="ref-card"><div class="ref-card-head"><span>${esc(it.label)}</span><button class="btn sm" data-ins="${si}:${ii}">Insert</button></div><pre>${highlight(it.code)}</pre>${it.note ? `<div class="note">${esc(it.note)}</div>` : ""}</div>`;
+      });
+      html += "</div></div>";
+    });
+    html += `<div class="ref-section"><h3>Built-in functions</h3><div class="ref-fn">`;
+    for (const [name, b] of Object.entries(E.BUILTINS)) {
+      html += `<div class="sig">${esc(name)}(${esc(b.params.join(", "))})</div><div class="d">${esc(b.doc)}<code>${esc(b.ex)}</code></div>`;
+    }
+    html += "</div></div>";
+    ref.innerHTML = html;
+    ref.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-ins]");
+      if (!b) return;
+      const [si, ii] = b.dataset.ins.split(":").map(Number);
+      editor.insert(window.PSEUDO_REFERENCE[si].items[ii].code + "\n");
+      toast("Inserted into the editor");
+    });
+  }
+
+  // -------------------------------------------------------------- examples
+  function renderExamples() {
+    const menu = $("#examplesMenu");
+    let html = "", group = null;
+    window.PSEUDO_EXAMPLES.forEach((ex, i) => {
+      if (ex.group !== group) { group = ex.group; html += `<div class="ex-group">${esc(group)}</div>`; }
+      html += `<button class="ex-item" data-ex="${i}"><span class="ex-ico">${String(i + 1).padStart(2, "0")}</span><span class="ex-text"><b>${esc(ex.title)}</b><span class="ex-desc">${esc(ex.desc)}</span></span></button>`;
+    });
+    menu.innerHTML = html;
+    menu.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-ex]");
+      if (!b) return;
+      loadExample(window.PSEUDO_EXAMPLES[+b.dataset.ex]);
+      closeMenus();
+    });
+  }
+  function loadExample(ex) {
+    editor.setValue(ex.code, true);
+    inputEditor.setValue(ex.input || "", true);
+    $("#fileName").value = ex.id === "welcome" ? "main.pseudo" : ex.id + ".pseudo";
+    syncName();
+    saveState();
+    clearErrorLine();
+    toast(`Loaded "${ex.title}" · Ctrl+Z to undo`);
+    editor.focus();
+  }
+
+  // ----------------------------------------------------------------- menus
+  function closeMenus() { $$(".menu.open").forEach((m) => m.classList.remove("open")); }
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-menu-btn]");
+    if (btn) {
+      const m = btn.closest(".menu");
+      const was = m.classList.contains("open");
+      closeMenus();
+      if (!was) m.classList.add("open");
+      return;
+    }
+    if (!e.target.closest(".dropdown")) closeMenus();
+  });
+
+  // -------------------------------------------------------- share / files
+  const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const unb64url = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+  async function pack(str) {
+    if (!window.CompressionStream) return "u" + b64url(new TextEncoder().encode(str));
+    const stream = new Blob([new TextEncoder().encode(str)]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+    return "z" + b64url(await new Response(stream).arrayBuffer());
+  }
+  async function unpack(s) {
+    const bytes = unb64url(s.slice(1));
+    if (s[0] === "u") return new TextDecoder().decode(bytes);
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return await new Response(stream).text();
+  }
+  async function share() {
+    try {
+      const data = JSON.stringify({ c: editor.getValue(), i: inputEditor.getValue(), n: $("#fileName").value });
+      const url = location.href.split("#")[0] + "#p=" + (await pack(data));
+      await navigator.clipboard.writeText(url);
+      toast("Share link copied to clipboard");
+    } catch (err) {
+      toast("Could not copy the link: " + err.message, "err");
+    }
+  }
+  async function loadFromHash() {
+    const m = /#p=([\w-]+)/.exec(location.hash);
+    if (!m) return false;
+    try {
+      const d = JSON.parse(await unpack(m[1]));
+      editor.setValue(d.c || "", true);
+      inputEditor.setValue(d.i || "", true);
+      if (d.n) $("#fileName").value = d.n;
+      syncName();
+      history.replaceState(null, "", location.href.split("#")[0]);
+      toast("Opened shared program");
+      return true;
+    } catch {
+      toast("That share link is broken", "err");
+      return false;
+    }
+  }
+  function download(name, text) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  function syncName() {
+    const n = $("#fileName").value.trim() || "main.pseudo";
+    $("#tabName").textContent = n;
+    document.title = `${n} · PseudoIDE`;
+  }
+
+  function viewJs() {
+    let res;
+    try { res = E.compile(editor.getValue(), { strict: settings.strict }); }
+    catch (err) {
+      toast("Fix the errors first: " + err.message, "err");
+      if (err.line) editor.revealLine(err.line, err.col);
+      return;
+    }
+    const modal = $("#jsModal");
+    modal.hidden = false;
+    const host = $("#jsView");
+    host.innerHTML = "";
+    if (monaco) {
+      const v = monaco.editor.create(host, {
+        value: res.js, language: "javascript", readOnly: true, automaticLayout: true,
+        theme: settings.theme === "light" ? "pseudo-light" : "pseudo-dark",
+        fontFamily: "'JetBrains Mono', Consolas, monospace", fontSize: 13, minimap: { enabled: false },
+        scrollBeyondLastLine: false, padding: { top: 12 }, renderLineHighlight: "none",
+      });
+      modal._dispose = () => v.dispose();
+    } else {
+      const pre = document.createElement("pre");
+      pre.textContent = res.js;
+      host.appendChild(pre);
+    }
+  }
+  function closeModal() {
+    const modal = $("#jsModal");
+    if (modal.hidden) return;
+    if (modal._dispose) { modal._dispose(); modal._dispose = null; }
+    modal.hidden = true;
+  }
+  $("#jsModal").addEventListener("click", (e) => { if (e.target === e.currentTarget || e.target.closest("[data-close]")) closeModal(); });
+
+  function formatCode() {
+    const code = editor.getValue();
+    const f = E.format(code);
+    if (f === code) { toast("Already formatted"); return; }
+    if (editor.kind === "monaco") {
+      const pos = editor.raw.getPosition();
+      editor.setValue(f, true);
+      editor.raw.setPosition(pos);
+      editor.raw.revealPositionInCenterIfOutsideViewport(pos);
+    } else editor.setValue(f);
+    toast("Code formatted");
+  }
+
+  function newProgram() {
+    editor.setValue("// New program\n\n", true);
+    inputEditor.setValue("", true);
+    $("#fileName").value = "untitled.pseudo";
+    syncName();
+    if (editor.kind === "monaco") editor.raw.setPosition({ lineNumber: 3, column: 1 });
+    editor.focus();
+    toast("New program · Ctrl+Z to undo");
+  }
+
+  // ---------------------------------------------------------------- resizing
+  function initResizers() {
+    const ws = $("#workspace"), right = $("#rightPane");
+    const layout = store.get("layout", {});
+    if (layout.left) ws.style.setProperty("--left", layout.left + "%");
+    if (layout.top) right.style.setProperty("--top", layout.top + "%");
+    function drag(gutter, axis) {
+      gutter.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        gutter.setPointerCapture(e.pointerId);
+        gutter.classList.add("dragging");
+        document.body.classList.add("resizing", "resizing-" + axis);
+        const move = (ev) => {
+          if (axis === "v") {
+            const r = ws.getBoundingClientRect();
+            const pct = Math.min(80, Math.max(25, ((ev.clientX - r.left) / r.width) * 100));
+            ws.style.setProperty("--left", pct + "%");
+            layout.left = pct;
+          } else {
+            const r = right.getBoundingClientRect();
+            const pct = Math.min(80, Math.max(12, ((ev.clientY - r.top) / r.height) * 100));
+            right.style.setProperty("--top", pct + "%");
+            layout.top = pct;
+          }
+        };
+        const up = () => {
+          gutter.removeEventListener("pointermove", move);
+          gutter.removeEventListener("pointerup", up);
+          gutter.classList.remove("dragging");
+          document.body.classList.remove("resizing", "resizing-v", "resizing-h");
+          store.set("layout", layout);
+        };
+        gutter.addEventListener("pointermove", move);
+        gutter.addEventListener("pointerup", up);
+      });
+      gutter.addEventListener("dblclick", () => {
+        if (axis === "v") { ws.style.removeProperty("--left"); delete layout.left; }
+        else { right.style.removeProperty("--top"); delete layout.top; }
+        store.set("layout", layout);
+      });
+    }
+    drag($("#gutterV"), "v");
+    drag($("#gutterH"), "h");
+  }
+
+  // ---------------------------------------------------------------- settings UI
+  function applySettings() {
+    document.documentElement.dataset.theme = settings.theme;
+    $("#fontSizeOut").textContent = settings.fontSize;
+    $$("[data-setting]").forEach((el) => { el.checked = !!settings[el.dataset.setting]; });
+    $("#sbMode").textContent = settings.strict ? "Strict declarations" : "Lenient declarations";
+    if (monaco) {
+      monaco.editor.setTheme(settings.theme === "light" ? "pseudo-light" : "pseudo-dark");
+      editor.raw.updateOptions({
+        fontSize: settings.fontSize, lineHeight: Math.round(settings.fontSize * 1.65),
+        wordWrap: settings.wordWrap ? "on" : "off", minimap: { enabled: settings.minimap },
+      });
+      inputEditor.raw.updateOptions({ fontSize: settings.fontSize - 1, lineHeight: Math.round((settings.fontSize - 1) * 1.65) });
+    } else if (editor) {
+      editor.raw.style.fontSize = settings.fontSize + "px";
+      editor.raw.style.whiteSpace = settings.wordWrap ? "pre-wrap" : "pre";
+    }
+    $("#console").style.fontSize = Math.max(11, settings.fontSize - 1.5) + "px";
+  }
+  function initSettingsUI() {
+    $$("[data-setting]").forEach((el) => el.addEventListener("change", () => {
+      settings[el.dataset.setting] = el.checked;
+      saveSettings();
+      applySettings();
+      if (el.dataset.setting === "strict") runDiagnostics();
+    }));
+    $$("[data-font]").forEach((b) => b.addEventListener("click", (e) => {
+      e.preventDefault();
+      settings.fontSize = Math.min(24, Math.max(11, settings.fontSize + +b.dataset.font));
+      saveSettings();
+      applySettings();
+    }));
+    $("#btnTheme").addEventListener("click", () => {
+      settings.theme = settings.theme === "dark" ? "light" : "dark";
+      saveSettings();
+      applySettings();
+    });
+  }
+
+  // ------------------------------------------------------ auto arrow (<- → ←)
+  function initAutoArrow() {
+    if (editor.kind !== "monaco") return;
+    let applying = false;
+    editor.raw.onDidChangeModelContent((e) => {
+      if (!settings.autoArrow || applying || e.isUndoing || e.isRedoing || e.isFlush) return;
+      for (const ch of e.changes) {
+        if (ch.text !== "-") continue;
+        const ln = ch.range.startLineNumber, col = ch.range.startColumn;
+        const model = editor.raw.getModel();
+        const line = model.getLineContent(ln);
+        if (line[col - 2] !== "<" || line[col - 1] !== "-") continue;
+        const before = line.slice(0, col - 2);
+        if ((before.match(/"/g) || []).length % 2 === 1 || before.includes("//")) continue;
+        setTimeout(() => {
+          applying = true;
+          editor.raw.executeEdits("arrow", [{ range: new monaco.Range(ln, col - 1, ln, col + 1), text: "←" }]);
+          applying = false;
+        }, 0);
+      }
+    });
+  }
+
+  // --------------------------------------------------------------- shortcuts
+  function initShortcuts() {
+    document.addEventListener("keydown", (e) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key === "Enter") { e.preventDefault(); run(); }
+      else if (mod && (e.key === "s" || e.key === "S")) { e.preventDefault(); saveState(); toast("Saved in this browser"); }
+      else if (mod && (e.key === "o" || e.key === "O")) { e.preventDefault(); $("#openFile").click(); }
+      else if (e.altKey && (e.key === "n" || e.key === "N")) { e.preventDefault(); newProgram(); }
+      else if (e.key === "Escape") { closeMenus(); closeModal(); }
+    });
+    if (editor.kind === "monaco") {
+      const K = monaco.KeyMod, C = monaco.KeyCode;
+      editor.raw.addCommand(K.CtrlCmd | C.Enter, run);
+      editor.raw.addCommand(K.CtrlCmd | C.KeyS, () => { saveState(); toast("Saved in this browser"); });
+      editor.raw.addCommand(K.Shift | K.Alt | C.KeyF, formatCode);
+      inputEditor.raw.addCommand(K.CtrlCmd | C.Enter, run);
+    }
+  }
+
+  // -------------------------------------------------------------------- start
+  async function start(m) {
+    monaco = m;
+    if (monaco) defineLanguage();
+    document.documentElement.dataset.theme = settings.theme;
+
+    const firstVisit = store.get("code", null) === null;
+    const welcome = window.PSEUDO_EXAMPLES[0];
+    editor = createEditor($("#editor"), {
+      value: firstVisit ? welcome.code : store.get("code", ""),
+      monaco: { glyphMargin: true, lineNumbersMinChars: 3 },
+    });
+    inputEditor = createEditor($("#inputEditor"), {
+      value: firstVisit ? welcome.input : store.get("input", ""),
+      language: "plaintext", small: true, placeholder: "Type input here, one value per line…",
+      monaco: {
+        fontSize: settings.fontSize - 1, lineHeight: Math.round((settings.fontSize - 1) * 1.65),
+        lineNumbersMinChars: 2, glyphMargin: false, folding: false, renderLineHighlight: "none",
+        padding: { top: 10, bottom: 10 }, quickSuggestions: false, wordBasedSuggestions: "off",
+      },
+    });
+    $("#fileName").value = store.get("name", "main.pseudo");
+    syncName();
+
+    editor.onChange(() => { markDirty(); scheduleDiagnostics(); clearErrorLine(); });
+    inputEditor.onChange(markDirty);
+    if (editor.kind === "monaco") {
+      editor.raw.onDidChangeCursorPosition((e) => { $("#sbCursor").textContent = `Ln ${e.position.lineNumber}, Col ${e.position.column}`; });
+    }
+
+    initAutoArrow();
+    initShortcuts();
+    initSettingsUI();
+    applySettings();
+    initResizers();
+    renderExamples();
+    renderReference();
+    renderFiles();
+    switchTab("top", "input");
+    switchTab("bottom", "output");
+    await loadFromHash();
+    runDiagnostics();
+    editor.focus();
+
+    // Toolbar wiring
+    $("#btnRun").addEventListener("click", run);
+    $("#btnFormat").addEventListener("click", formatCode);
+    $("#btnJs").addEventListener("click", viewJs);
+    $("#btnShare").addEventListener("click", share);
+    $("#btnClearOut").addEventListener("click", () => { if (!running) clearConsole(); });
+    $("#btnCopyOut").addEventListener("click", async () => {
+      const text = $$(".out, .in", con).map((n) => n.textContent).join("");
+      try { await navigator.clipboard.writeText(text); toast("Output copied"); } catch { toast("Could not copy", "err"); }
+    });
+    $("#btnClearInput").addEventListener("click", () => { inputEditor.setValue("", true); inputEditor.focus(); });
+    $("#btnNewFile").addEventListener("click", newFile);
+    $("#problems").addEventListener("click", () => { if (lastProblems.length) editor.revealLine(lastProblems[0].line, lastProblems[0].col); });
+    $("#fileName").addEventListener("input", () => { syncName(); markDirty(); });
+    $$("[data-tabs] .tab").forEach((t) => t.addEventListener("click", () => switchTab(t.closest("[data-tabs]").dataset.tabs, t.dataset.tab)));
+    $$(".dropdown [data-action]").forEach((b) => b.addEventListener("click", () => {
+      closeMenus();
+      const a = b.dataset.action;
+      if (a === "new") newProgram();
+      else if (a === "open") $("#openFile").click();
+      else if (a === "download") download(($("#fileName").value.trim() || "program.pseudo").replace(/\.pseudo$/, "") + ".txt", editor.getValue());
+      else if (a === "share") share();
+      else if (a === "viewjs") viewJs();
+    }));
+    $("#openFile").addEventListener("change", async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      editor.setValue(await f.text(), true);
+      $("#fileName").value = f.name.replace(/\.(txt|pse|psc)$/i, ".pseudo");
+      syncName(); saveState();
+      toast(`Opened ${f.name}`);
+      e.target.value = "";
+    });
+    $("#uploadFile").addEventListener("change", async (e) => {
+      for (const f of e.target.files) files[f.name] = (await f.text()).replace(/\r\n/g, "\n");
+      saveFiles(); renderFiles();
+      toast(`Uploaded ${e.target.files.length} file${e.target.files.length > 1 ? "s" : ""}`);
+      e.target.value = "";
+    });
+    window.addEventListener("beforeunload", saveState);
+  }
+
+  window.App = { start };
+})();

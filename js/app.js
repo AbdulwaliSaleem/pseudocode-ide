@@ -633,6 +633,7 @@
     if (running) { toast("Stop the running program first", "err"); return; }
     if (!tests.length) { toast("There are no tests yet. Add one first", "err"); return; }
     switchTab("top", "tests");
+    showOnMobile("input");
     testsRunning = true;
     $("#btnRunTests").disabled = true;
     tests.forEach((t) => results.delete(t.id));
@@ -737,7 +738,7 @@
       ${trace}`;
     box.addEventListener("click", (e) => {
       const t = e.target.closest("[data-line]");
-      if (t) editor.revealLine(+t.dataset.line, err.col || 1);
+      if (t) { showOnMobile("code"); editor.revealLine(+t.dataset.line, err.col || 1); }
     });
     appendEl(box);
   }
@@ -803,6 +804,7 @@
     saveState();
     clearErrorLine();
     switchTab("bottom", "output");
+    showOnMobile("output");
     if (settings.clearOnRun) clearConsole();
     const stdinText = inputEditor.getValue().replace(/\r\n/g, "\n");
     const stdin = stdinText === "" ? [] : stdinText.replace(/\n$/, "").split("\n");
@@ -827,8 +829,8 @@
     }
     worker.onmessage = (ev) => {
       const m = ev.data;
-      if (m.type === "out") appendOut(m.text);
-      else if (m.type === "input-request") ask();
+      if (m.type === "out") { appendOut(m.text); markOutputUnseen(); }
+      else if (m.type === "input-request") { showOnMobile("output"); ask(); }
       else if (m.type === "done") onDone(m);
     };
     worker.onerror = (e) => {
@@ -902,7 +904,7 @@
     } else {
       showError(m.error, m.phase);
       markErrorLine(m.error.line);
-      if (m.error.line && m.phase === "compile") editor.revealLine(m.error.line, m.error.col || 1);
+      if (m.error.line && m.phase === "compile" && !mobileQuery.matches) editor.revealLine(m.error.line, m.error.col || 1);
       setStatus("error", m.phase === "compile" ? "Didn't compile" : `Error · line ${m.error.line}`);
     }
   }
@@ -912,6 +914,20 @@
     finish();
     sysLine('<span class="pill stop">■ Stopped</span><span>by you after ' + fmtMs(performance.now() - runStart) + "</span>", "done");
     setStatus("stopped", "Stopped");
+  }
+
+  // ------------------------------------------------------------- mobile view
+  const mobileQuery = window.matchMedia("(max-width: 860px)");
+  function setMView(v) {
+    app.dataset.mview = v;
+    $$("#mobileNav [data-mview]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.mview === v);
+      if (b.dataset.mview === v) b.classList.remove("unseen");
+    });
+  }
+  function showOnMobile(v) { if (mobileQuery.matches) setMView(v); }
+  function markOutputUnseen() {
+    if (mobileQuery.matches && app.dataset.mview !== "output") $('#mobileNav [data-mview="output"]').classList.add("unseen");
   }
 
   // ----------------------------------------------------------------- tabs
@@ -1303,6 +1319,8 @@
 
     // Toolbar wiring
     $("#btnRun").addEventListener("click", run);
+    setMView("code");
+    $$("#mobileNav [data-mview]").forEach((b) => b.addEventListener("click", () => setMView(b.dataset.mview)));
     $("#btnFormat").addEventListener("click", formatCode);
     $("#btnJs").addEventListener("click", viewJs);
     $("#btnShare").addEventListener("click", share);
@@ -1332,6 +1350,7 @@
       else if (a === "download") download(($("#fileName").value.trim() || "program.pseudo").replace(/\.pseudo$/, "") + ".txt", editor.getValue());
       else if (a === "share") share();
       else if (a === "viewjs") viewJs();
+      else if (a === "format") { showOnMobile("code"); formatCode(); }
     }));
     $("#openFile").addEventListener("change", async (e) => {
       const f = e.target.files[0];

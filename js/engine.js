@@ -2,7 +2,7 @@
  * PseudoIDE engine
  * ----------------
  * Tokenizer, parser, compiler (pseudocode -> JavaScript) and runtime for
- * Cambridge O Level Computer Science (2210) pseudocode.
+ * Cambridge O Level (2210) and IGCSE (0478) Computer Science pseudocode.
  *
  * Everything lives inside one self-contained function so the whole engine can
  * be serialised with Function.prototype.toString() and started inside a Web
@@ -980,7 +980,7 @@ function PseudoEngine() {
       throw perr("Internal compiler error: unknown statement " + s.k);
     }
 
-    emit("// Compiled by PseudoIDE: Cambridge 2210 pseudocode → JavaScript");
+    emit("// Compiled by PseudoIDE: Cambridge 2210 / 0478 pseudocode → JavaScript");
     const gnames = [...globals.keys()].map((n) => "v_" + n);
     if (gnames.length) emit(`let ${gnames.join(", ")};`);
     for (const [ln, s] of subs) {

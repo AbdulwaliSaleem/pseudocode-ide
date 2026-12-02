@@ -1329,7 +1329,7 @@
   // ------------------------------------------------------------- reference
   function renderReference() {
     const ref = $("#reference");
-    let html = `<p class="ref-intro">Quick guide to the Cambridge O Level (2210) pseudocode this IDE understands. Hover a card and press <b>Insert</b> to add it at your cursor. Keywords must be in CAPITALS; type <code>&lt;-</code> for <code>←</code>.</p>`;
+    let html = `<p class="ref-intro">Quick guide to the Cambridge O Level (2210) and IGCSE (0478) Computer Science pseudocode this IDE understands. Hover a card and press <b>Insert</b> to add it at your cursor. Keywords must be in CAPITALS; type <code>&lt;-</code> for <code>←</code>.</p>`;
     window.PSEUDO_REFERENCE.forEach((sec, si) => {
       html += `<div class="ref-section"><h3>${esc(sec.title)}</h3><div class="ref-grid">`;
       sec.items.forEach((it, ii) => {

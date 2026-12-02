@@ -1,7 +1,7 @@
 {
   "name": "pseudocode-ide",
   "version": "1.0.0",
-  "description": "Browser IDE and compiler for Cambridge O Level 2210 pseudocode",
+  "description": "Browser IDE and compiler for Cambridge O Level 2210 and IGCSE 0478 pseudocode",
   "private": true,
   "scripts": {
     "test": "node tests/run.js",

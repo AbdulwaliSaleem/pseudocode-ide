@@ -2,7 +2,8 @@
 
 # PseudoIDE
 
-A browser IDE that compiles and runs **Cambridge O Level Computer Science (2210)** pseudocode.
+A browser IDE that compiles and runs **Cambridge O Level Computer Science (2210)** and **Cambridge IGCSE Computer Science (0478)** pseudocode.
+Both syllabuses use the same pseudocode guide, so everything here works for either one.
 Write code on the left, give the program its input on the right, and see the output underneath,
 in the same layout as the USACO IDE.
 
@@ -10,7 +11,7 @@ in the same layout as the USACO IDE.
 
 - **Real compiler.** Pseudocode is tokenised, parsed into a syntax tree, type-checked and compiled to
   JavaScript (you can view the generated code), then run in a Web Worker so a stuck loop never freezes the page.
-- **Full 2210 syntax.** `DECLARE`, `CONSTANT`, `←` / `<-` assignment, `INPUT` / `OUTPUT`, `IF … THEN … ELSE … ENDIF`,
+- **Full 2210 / 0478 syntax.** `DECLARE`, `CONSTANT`, `←` / `<-` assignment, `INPUT` / `OUTPUT`, `IF … THEN … ELSE … ENDIF`,
   `CASE OF … OTHERWISE … ENDCASE` (with `TO` ranges), `FOR … TO … STEP … NEXT`, `WHILE … DO … ENDWHILE`,
   `REPEAT … UNTIL`, 1D and 2D `ARRAY`s, `PROCEDURE` / `FUNCTION` with `BYVAL` / `BYREF` parameters and recursion,
   `DIV` / `MOD`, `AND` / `OR` / `NOT`, `&` string joining and file handling

@@ -8,7 +8,7 @@
       desc: "INPUT, OUTPUT and variables",
       input: "Ada\n15",
       code: `// Welcome to PseudoIDE!
-// Write Cambridge O Level (2210) pseudocode and press Run (Ctrl+Enter).
+// Write Cambridge O Level (2210) or IGCSE (0478) pseudocode and press Run (Ctrl+Enter).
 // Lines in the Input box are read one at a time by INPUT.
 
 DECLARE Name : STRING
@@ -22,7 +22,7 @@ INPUT Age
 OUTPUT "Hello, ", Name, "!"
 IF Age >= 16
   THEN
-    OUTPUT "You can sit your O Level exams this year."
+    OUTPUT "You can sit your O Level or IGCSE exams this year."
   ELSE
     OUTPUT "In ", 16 - Age, " year(s) you will be 16."
 ENDIF
@@ -417,7 +417,7 @@ OUTPUT "Binary: ", Binary
 
 
   // ---------------------------------------------------------------------------
-  // Rainfall statistics (2210 exam-style question) with Codeforces-style tests.
+  // Rainfall statistics (2210 / 0478 exam-style question) with Codeforces-style tests.
   // Expected outputs are worked out here straight from the question, not by
   // running the pseudocode, so the tests check the program and the compiler.
   // ---------------------------------------------------------------------------

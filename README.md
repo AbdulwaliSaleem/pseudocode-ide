@@ -1,4 +1,58 @@
-﻿# Pseudocode IDE
+﻿# PseudoIDE
 
-A browser-based interpreter for Cambridge O Level Computer Science (2210) pseudocode.
+A browser IDE that compiles and runs **Cambridge O Level Computer Science (2210)** pseudocode.
+Write code on the left, give the program its input on the right, and see the output underneath,
+in the same layout as the USACO IDE.
 
+## Features
+
+- **Real compiler.** Pseudocode is tokenised, parsed into a syntax tree, type-checked and compiled to
+  JavaScript (you can view the generated code), then run in a Web Worker so a stuck loop never freezes the page.
+- **Full 2210 syntax.** `DECLARE`, `CONSTANT`, `←` / `<-` assignment, `INPUT` / `OUTPUT`, `IF … THEN … ELSE … ENDIF`,
+  `CASE OF … OTHERWISE … ENDCASE` (with `TO` ranges), `FOR … TO … STEP … NEXT`, `WHILE … DO … ENDWHILE`,
+  `REPEAT … UNTIL`, 1D and 2D `ARRAY`s, `PROCEDURE` / `FUNCTION` with `BYVAL` / `BYREF` parameters and recursion,
+  `DIV` / `MOD`, `AND` / `OR` / `NOT`, `&` string joining and file handling
+  (`OPENFILE … FOR READ/WRITE/APPEND`, `READFILE`, `WRITEFILE`, `CLOSEFILE`, `EOF`).
+- **Built-in functions.** `LENGTH`, `LCASE`, `UCASE`, `SUBSTRING`, `ROUND`, `RANDOM`, `INT`, plus the A Level extras
+  `LEFT`, `RIGHT`, `MID`, `TO_UPPER`, `TO_LOWER`, `NUM_TO_STR`, `STR_TO_NUM`, `IS_NUM`, `ASC`, `CHR`, `RAND`.
+- **Student-friendly errors.** Every error names the line and explains the problem in plain English
+  ("Index 6 is out of range for array A[1:5]", "Did you mean 'Total'?", "Keywords must be written in capitals").
+  Runtime errors inside functions show the call trace. Problems are underlined live as you type.
+- **Typed variables.** Values are checked against their declared types (`INTEGER`, `REAL`, `CHAR`, `STRING`, `BOOLEAN`),
+  and `INPUT` converts what is typed to the right type. Optional *strict mode* requires every variable to be declared.
+- **Interactive input.** Pre-fill the Input box (one value per line), or leave it empty and type answers straight into
+  the console when the program asks.
+- **Virtual files.** A Files tab holds text files that programs can read and write; create, edit, upload and download them.
+- **Editor comforts.** Monaco editor with syntax colouring, autocomplete and snippets, hover docs for built-ins,
+  `<-` turning into `←` as you type, one-click formatting to Cambridge indentation, 12 example programs,
+  a syntax guide with insertable snippets, light and dark themes, share links, autosave and resizable panels.
+
+## Running it
+
+It is a static site with no build step. Open `index.html` in a browser, or serve the folder:
+
+```
+node tools/serve.js 5791
+```
+
+then visit http://localhost:5791. The Monaco editor and fonts load from a CDN; without a connection the IDE falls back
+to a plain text editor and everything else still works.
+
+## Tests
+
+```
+node tests/run.js          # engine test suite
+node tests/run.js --show   # also print each example's output
+```
+
+## Project layout
+
+| Path | What it is |
+| --- | --- |
+| `index.html` | Page layout |
+| `css/style.css` | Styles and themes |
+| `js/engine.js` | Tokenizer, parser, compiler to JavaScript, runtime and formatter |
+| `js/app.js` | IDE: editor setup, runner, console, files, settings |
+| `js/examples.js` | Example programs and the syntax guide content |
+| `tests/run.js` | Engine tests |
+| `tools/serve.js` | Tiny local web server |

@@ -27,6 +27,11 @@ in the same layout as the USACO IDE.
   differs. The *Rainfall statistics* example comes with 10 tests, also saved as `.in` / `.out` files in `tests/cases/`.
 - **Pasting from PDFs.** Arrows copied from past papers (Symbol-font and other look-alike characters) are turned into `←`,
   and strings that a PDF wrapped onto two lines are joined back together.
+- **Tabs.** Open as many programs as you like, each in its own tab with its own undo history. Close a tab with its
+  **×** (or Alt+W, or a middle-click), undo a close from the toast, double-click a tab to rename it, and press **+** for a new one.
+  Examples and opened files go into new tabs, and all tabs are saved in the browser.
+- **Markdown notes.** Name a tab `something.md` and press **Ctrl+Shift+V** (or the Preview button) to see it formatted,
+  with headings, lists, task lists, tables, quotes, links and syntax-coloured code blocks.
 - **Virtual files.** A Files tab holds text files that programs can read and write; create, edit, upload and download them.
 - **Editor comforts.** Monaco editor with syntax colouring, autocomplete and snippets, hover docs for built-ins,
   `<-` turning into `←` as you type, one-click formatting to Cambridge indentation, 12 example programs,

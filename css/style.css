@@ -288,6 +288,94 @@ code { font-family: var(--font-mono); font-size: .92em; }
   background: linear-gradient(90deg, var(--accent), var(--accent-2));
 }
 .editor-panel .tab { font-family: var(--font-mono); font-size: 12px; cursor: default; }
+
+/* Open-file tabs in the editor header */
+.file-tabs-wrap { flex: 1; min-width: 0; display: flex; align-items: center; gap: 2px; height: 100%; }
+.file-tabs { min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding-bottom: 0; }
+.file-tabs::-webkit-scrollbar { display: none; }
+.ftab { flex: none; gap: 6px; padding: 0 4px 0 10px; cursor: pointer !important; user-select: none; }
+.ftab .i { width: 14px; height: 14px; flex: none; }
+.ftab .ftab-name { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+.ftab.md .i { color: var(--accent-2); }
+.ftab.active .i { color: var(--accent); }
+.ftab.active.md .i { color: var(--accent-2); }
+.ftab-close {
+  width: 20px; height: 20px; display: grid; place-items: center; flex: none;
+  border: none; border-radius: 5px; background: transparent; color: inherit; cursor: pointer;
+  opacity: .45; transition: opacity .15s, background .15s, color .15s;
+}
+.ftab-close svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.ftab:hover .ftab-close, .ftab.active .ftab-close { opacity: .85; }
+.ftab-close:hover { opacity: 1 !important; background: var(--hover); color: #ff6b81; }
+.ftab-rename {
+  font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--accent);
+  border-radius: 5px; padding: 1px 5px; outline: none; min-width: 60px;
+}
+.new-tab {
+  flex: none; width: 28px; height: 28px; display: grid; place-items: center;
+  border: none; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.new-tab:hover { background: var(--hover); color: var(--text); }
+.new-tab .i { width: 15px; height: 15px; }
+.md-toggle {
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 999px;
+  border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text-2);
+  font-size: 11.5px; font-weight: 600; cursor: pointer; transition: all .15s;
+}
+.md-toggle .i { width: 14px; height: 14px; }
+.md-toggle:hover { color: var(--text); border-color: var(--accent); }
+.md-toggle.on { color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+
+/* Rendered Markdown preview */
+.md-preview { position: absolute; inset: 0; overflow: auto; outline: none; background: var(--panel); }
+.md-body {
+  max-width: 820px; margin: 0 auto; padding: 28px 34px 60px;
+  color: var(--text-2); font-size: 14.5px; line-height: 1.7; word-wrap: break-word;
+}
+.md-body > :first-child { margin-top: 0; }
+.md-body h1, .md-body h2, .md-body h3, .md-body h4, .md-body h5, .md-body h6 { color: var(--text); line-height: 1.3; margin: 1.5em 0 .6em; font-weight: 700; }
+.md-body h1 { font-size: 2em; padding-bottom: .3em; border-bottom: 1px solid var(--line); }
+.md-body h2 { font-size: 1.5em; padding-bottom: .3em; border-bottom: 1px solid var(--line); }
+.md-body h3 { font-size: 1.25em; }
+.md-body h4 { font-size: 1.05em; }
+.md-body h5, .md-body h6 { font-size: .95em; color: var(--text-2); }
+.md-body p, .md-body ul, .md-body ol, .md-body blockquote, .md-body pre, .md-body .md-table { margin: 0 0 1em; }
+.md-body ul, .md-body ol { padding-left: 1.8em; }
+.md-body li + li { margin-top: .25em; }
+.md-body li > ul, .md-body li > ol { margin: .25em 0 0; }
+.md-body li.task { list-style: none; margin-left: -1.4em; }
+.md-body li.task input { margin: 0 .5em 0 0; vertical-align: -1px; accent-color: var(--accent); }
+.md-body strong { color: var(--text); font-weight: 700; }
+.md-body a { color: var(--accent); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); }
+.md-body a:hover { border-bottom-color: var(--accent); }
+.md-body code {
+  font-family: var(--font-mono); font-size: .86em; padding: .15em .4em; border-radius: 5px;
+  background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
+}
+.md-body pre {
+  padding: 14px 16px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line);
+  overflow: auto; line-height: 1.6;
+}
+.md-body pre code { padding: 0; border: none; background: none; font-size: 13px; white-space: pre; }
+.md-body blockquote { padding: .4em 1em; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; color: var(--text-2); }
+.md-body blockquote > :last-child { margin-bottom: 0; }
+.md-body hr { border: none; height: 1px; background: var(--line-2); margin: 1.8em 0; }
+.md-body img { max-width: 100%; border-radius: 8px; }
+.md-body .md-table { overflow-x: auto; }
+.md-body table { border-collapse: collapse; font-size: .95em; }
+.md-body th, .md-body td { border: 1px solid var(--line-2); padding: 6px 12px; }
+.md-body th { background: var(--panel-2); color: var(--text); font-weight: 600; }
+.md-body tr:nth-child(2n) td { background: color-mix(in srgb, var(--panel-2) 60%, transparent); }
+.md-body del { opacity: .7; }
+.md-empty { color: var(--muted); font-style: italic; }
+
+/* Toast with an action button (e.g. Undo) */
+.toast .toast-act {
+  pointer-events: auto; margin-left: 4px; padding: 3px 9px; border-radius: 6px; border: none; cursor: pointer;
+  background: color-mix(in srgb, var(--bg) 14%, transparent); color: var(--bg); font: inherit; font-weight: 700;
+}
+.toast .toast-act:hover { background: color-mix(in srgb, var(--bg) 24%, transparent); }
 .tab .count { font-size: 10.5px; padding: 0 6px; border-radius: 999px; background: var(--line); color: var(--text-2); line-height: 16px; }
 
 .view { position: absolute; inset: 0; display: none; }
@@ -594,6 +682,12 @@ body.resizing-h { cursor: row-resize; }
 
   .panel-head { padding: 0 4px; }
   .tab { padding: 0 9px; }
+  .ftab { padding: 0 2px 0 8px; }
+  .ftab .ftab-name { max-width: 110px; }
+  .ftab-close { width: 26px; height: 26px; opacity: .7; }
+  .md-body { padding: 18px 16px 40px; font-size: 14px; }
+  .md-toggle span { display: none; }
+  .md-toggle { padding: 0 8px; }
   .hint, #inputHint { display: none !important; }
   .run-status { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ce-sub { display: none; }

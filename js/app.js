@@ -30,15 +30,23 @@
   const app = $("#app");
 
   // ---------------------------------------------------------------- toasts
-  function toast(msg, kind) {
+  function toast(msg, kind, action) {
     const el = document.createElement("div");
     el.className = "toast";
     const icon = kind === "err"
       ? '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>'
       : '<svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>';
     el.innerHTML = icon + "<span>" + esc(msg) + "</span>";
+    const hide = () => { el.classList.add("out"); setTimeout(() => el.remove(), 260); };
+    if (action) {
+      const b = document.createElement("button");
+      b.className = "toast-act";
+      b.textContent = action.label;
+      b.addEventListener("click", () => { hide(); action.fn(); });
+      el.appendChild(b);
+    }
     $("#toasts").appendChild(el);
-    setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 260); }, 2400);
+    setTimeout(hide, action ? 5000 : 2400);
   }
 
   // -------------------------------------------------------- syntax colouring
@@ -348,6 +356,11 @@
   // ------------------------------------------------------------ diagnostics
   let diagTimer = null, errorDecos = null, lastProblems = [];
   function runDiagnostics() {
+    if (isMdTab()) {
+      lastProblems = [];
+      if (monaco) monaco.editor.setModelMarkers(editor.raw.getModel(), "pseudo", []);
+      return;
+    }
     const code = editor.getValue();
     const res = E.check(code, { strict: settings.strict });
     const problems = [];
@@ -397,11 +410,377 @@
     saveTimer = setTimeout(saveState, 500);
   }
   function saveState() {
-    store.set("code", editor.getValue());
-    store.set("input", inputEditor.getValue());
-    store.set("name", $("#fileName").value);
+    if (fileTabs.length) {
+      syncActiveTab();
+      store.set("tabs", fileTabs.map((t) => ({ id: t.id, name: t.name, code: t.code, preview: !!t.preview })));
+      if (activeTab) store.set("activeTab", activeTab.id);
+    }
+    if (inputEditor) store.set("input", inputEditor.getValue());
     $("#saveDot").classList.remove("dirty");
   }
+
+  // ------------------------------------------------------------ open tabs
+  // Each open file is a tab with its own Monaco model, so every tab keeps its
+  // own undo history, cursor and scroll position. Tabs persist in localStorage.
+  let fileTabs = [], activeTab = null;
+  const closedTabs = [];
+  const CODE_ICON = '<svg class="i" viewBox="0 0 24 24"><path d="m4 17 6-6-6-6M12 19h8"/></svg>';
+  const MD_ICON = '<svg class="i" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 15V9l2.5 3L11 9v6M17 9v6M14.5 12.5 17 15l2.5-2.5"/></svg>';
+  const X_ICON = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  const isMdName = (n) => /\.(md|markdown)$/i.test(n || "");
+  const langFor = (n) => (isMdName(n) ? "markdown" : "pseudo");
+  const isMdTab = () => !!activeTab && isMdName(activeTab.name);
+  function makeTab(name, code, id) {
+    const t = { id: id || tid(), name, code: code || "", preview: false, view: null, model: null };
+    if (monaco) t.model = monaco.editor.createModel(t.code, langFor(name));
+    return t;
+  }
+  function uniqueName(name) {
+    const taken = new Set(fileTabs.map((t) => t.name.toLowerCase()));
+    if (!taken.has(name.toLowerCase())) return name;
+    const m = /^(.*?)(\.[^.]*)?$/.exec(name);
+    for (let i = 2; ; i++) {
+      const n = `${m[1]}-${i}${m[2] || ""}`;
+      if (!taken.has(n.toLowerCase())) return n;
+    }
+  }
+  function syncActiveTab() {
+    if (!activeTab || !editor) return;
+    activeTab.code = editor.getValue();
+    if (editor.kind === "monaco") activeTab.view = editor.raw.saveViewState();
+  }
+  function activateTab(t, focus) {
+    if (!t) return;
+    if (activeTab && activeTab !== t) syncActiveTab();
+    activeTab = t;
+    if (editor.kind === "monaco") {
+      editor.raw.setModel(t.model);
+      if (t.view) editor.raw.restoreViewState(t.view);
+    } else editor.raw.value = t.code;
+    $("#fileName").value = t.name;
+    clearErrorLine();
+    syncName();
+    runDiagnostics();
+    store.set("activeTab", t.id);
+    if (focus !== false && !t.preview) editor.focus();
+  }
+  function openTab(name, code) {
+    const t = makeTab(uniqueName(name), code);
+    fileTabs.splice(fileTabs.indexOf(activeTab) + 1, 0, t);
+    activateTab(t);
+    saveState();
+    return t;
+  }
+  function closeTab(t) {
+    const i = fileTabs.indexOf(t);
+    if (i < 0) return;
+    if (t === activeTab) syncActiveTab();
+    closedTabs.push({ name: t.name, code: t.code, index: i });
+    if (closedTabs.length > 20) closedTabs.shift();
+    fileTabs.splice(i, 1);
+    if (!fileTabs.length) fileTabs.push(makeTab("untitled.pseudo", "// New program\n\n"));
+    if (t === activeTab) { activeTab = null; activateTab(fileTabs[Math.min(i, fileTabs.length - 1)]); }
+    else renderTabs();
+    if (t.model) t.model.dispose();
+    saveState();
+    toast(`Closed ${t.name}`, null, { label: "Undo", fn: reopenTab });
+  }
+  function reopenTab() {
+    const c = closedTabs.pop();
+    if (!c) return;
+    const t = makeTab(uniqueName(c.name), c.code);
+    fileTabs.splice(Math.min(c.index, fileTabs.length), 0, t);
+    activateTab(t);
+    saveState();
+  }
+  function setTabName(t, name) {
+    const wasMd = isMdName(t.name);
+    t.name = name;
+    if (t.model && wasMd !== isMdName(name)) monaco.editor.setModelLanguage(t.model, langFor(name));
+    if (!isMdName(name)) t.preview = false;
+    if (t === activeTab) {
+      if ($("#fileName").value !== name) $("#fileName").value = name;
+      syncName();
+      runDiagnostics();
+    } else renderTabs();
+    saveState();
+  }
+  function renderTabs() {
+    const host = $("#fileTabs");
+    if (!host) return;
+    host.innerHTML = fileTabs.map((t) => {
+      const md = isMdName(t.name);
+      return `<div class="tab ftab${t === activeTab ? " active" : ""}${md ? " md" : ""}" role="tab" aria-selected="${t === activeTab}" data-id="${t.id}" title="${esc(t.name)} · double-click to rename">`
+        + (md ? MD_ICON : CODE_ICON)
+        + `<span class="ftab-name">${esc(t.name)}</span>`
+        + `<button class="ftab-close" title="Close (Alt+W)" aria-label="Close ${esc(t.name)}">${X_ICON}</button></div>`;
+    }).join("");
+    const a = host.querySelector(".ftab.active");
+    if (a) {
+      if (a.offsetLeft < host.scrollLeft) host.scrollLeft = a.offsetLeft - 4;
+      else if (a.offsetLeft + a.offsetWidth > host.scrollLeft + host.clientWidth) host.scrollLeft = a.offsetLeft + a.offsetWidth - host.clientWidth + 4;
+    }
+  }
+  function renameTab(t) {
+    const el = $(`#fileTabs [data-id="${t.id}"] .ftab-name`);
+    if (!el) return;
+    const inp = document.createElement("input");
+    inp.className = "ftab-rename";
+    inp.value = t.name;
+    inp.size = Math.max(6, t.name.length);
+    inp.spellcheck = false;
+    el.replaceWith(inp);
+    inp.focus();
+    const dot = t.name.lastIndexOf(".");
+    inp.setSelectionRange(0, dot > 0 ? dot : t.name.length);
+    let done = false;
+    const finish = (ok) => {
+      if (done) return;
+      done = true;
+      const v = inp.value.trim();
+      if (ok && v && v !== t.name) setTabName(t, uniqueName(v));
+      else renderTabs();
+    };
+    inp.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") finish(true);
+      else if (e.key === "Escape") finish(false);
+    });
+    inp.addEventListener("input", () => { inp.size = Math.max(6, inp.value.length); });
+    inp.addEventListener("blur", () => finish(true));
+    inp.addEventListener("click", (e) => e.stopPropagation());
+    inp.addEventListener("dblclick", (e) => e.stopPropagation());
+  }
+  function initTabs() {
+    const host = $("#fileTabs");
+    host.addEventListener("click", (e) => {
+      const tabEl = e.target.closest(".ftab");
+      if (!tabEl) return;
+      const t = fileTabs.find((x) => x.id === tabEl.dataset.id);
+      if (!t) return;
+      if (e.target.closest(".ftab-close")) { e.stopPropagation(); closeTab(t); return; }
+      if (t !== activeTab) activateTab(t);
+    });
+    host.addEventListener("auxclick", (e) => {
+      if (e.button !== 1) return;
+      const tabEl = e.target.closest(".ftab");
+      const t = tabEl && fileTabs.find((x) => x.id === tabEl.dataset.id);
+      if (t) { e.preventDefault(); closeTab(t); }
+    });
+    host.addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); });
+    host.addEventListener("dblclick", (e) => {
+      const tabEl = e.target.closest(".ftab");
+      if (!tabEl || e.target.closest(".ftab-close")) return;
+      const t = fileTabs.find((x) => x.id === tabEl.dataset.id);
+      if (t) renameTab(t);
+    });
+    host.addEventListener("wheel", (e) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { host.scrollLeft += e.deltaY; e.preventDefault(); }
+    }, { passive: false });
+    $("#btnNewTab").addEventListener("click", newProgram);
+    $("#btnMdPreview").addEventListener("click", toggleMdPreview);
+  }
+
+  // -------------------------------------------------------- markdown preview
+  const MD_LANGS = { pseudo: "pseudo", pseudocode: "pseudo", pseudocodes: "pseudo", psc: "pseudo", js: "javascript", javascript: "javascript", ts: "typescript", py: "python", python: "python", cpp: "cpp", "c++": "cpp", c: "c", java: "java", cs: "csharp", html: "html", css: "css", json: "json", sh: "shell", bash: "shell", sql: "sql" };
+  const safeUrl = (u) => !/^\s*(javascript|vbscript|data(?!:image\/(png|gif|jpe?g|webp);))\s*:/i.test(u.replace(/&amp;/g, "&"));
+  function mdInline(src) {
+    const hold = [];
+    const keep = (html) => { hold.push(html); return `\u0000${hold.length - 1}\u0000`; };
+    let s = src.replace(/(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)/g, (m, ticks, c) => keep(`<code>${esc(c.replace(/^ ([\s\S]*) $/, "$1"))}</code>`));
+    s = s.replace(/\\([\\`*_{}\[\]()#+\-.!|~<>])/g, (m, c) => keep(esc(c)));
+    s = esc(s);
+    s = s.replace(/!\[([^\]]*)\]\(\s*([^)\s]+)(?:\s+&quot;([^"]*?)&quot;)?\s*\)/g, (m, alt, url, title) =>
+      safeUrl(url) ? keep(`<img src="${url}" alt="${alt}"${title ? ` title="${title}"` : ""} loading="lazy">`) : m);
+    s = s.replace(/\[([^\]]+)\]\(\s*([^)\s]+)(?:\s+&quot;([^"]*?)&quot;)?\s*\)/g, (m, text, url, title) =>
+      safeUrl(url) ? keep(`<a href="${url}" target="_blank" rel="noopener noreferrer"${title ? ` title="${title}"` : ""}>`) + text + keep("</a>") : m);
+    s = s.replace(/&lt;((?:https?:\/\/|mailto:)[^\s&]+)&gt;/g, (m, u) => keep(`<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`));
+    s = s.replace(/(^|[\s(])((?:https?:\/\/)[^\s<]+[^\s<.,:;"')\]])/g, (m, pre, u) => pre + keep(`<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`));
+    s = s.replace(/(\*\*\*|___)(?=\S)([\s\S]*?\S)\1/g, "<strong><em>$2</em></strong>");
+    s = s.replace(/(\*\*|__)(?=\S)([\s\S]*?\S)\1/g, "<strong>$2</strong>");
+    s = s.replace(/(^|[^\w*])\*(?=[^\s*])([\s\S]*?[^\s*])\*(?!\*)/g, "$1<em>$2</em>");
+    s = s.replace(/(^|[^\w_])_(?=[^\s_])([\s\S]*?[^\s_])_(?![\w_])/g, "$1<em>$2</em>");
+    s = s.replace(/~~(?=\S)([\s\S]*?\S)~~/g, "<del>$1</del>");
+    s = s.replace(/ {2,}\n|\\\n/g, "<br>");
+    s = s.replace(/==(?=\S)([^=\n]*?\S)==/g, "<mark>$1</mark>");
+    let prev;
+    do { prev = s; s = s.replace(/\u0000(\d+)\u0000/g, (m, i) => hold[+i]); } while (s !== prev);
+    return s;
+  }
+  const MD_ITEM = /^( *)([-*+]|\d{1,9}[.)])(?=\s|$)(\s*)(.*)$/;
+  function mdBlocks(lines) {
+    let out = "", i = 0, para = [];
+    const flush = () => { if (para.length) { out += `<p>${mdInline(para.join("\n"))}</p>`; para = []; } };
+    while (i < lines.length) {
+      const line = lines[i];
+      let m;
+      if (!line.trim()) { flush(); i++; continue; }
+      // fenced code
+      if ((m = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)/.exec(line))) {
+        flush();
+        const fence = m[1], lang = (m[2] || "").toLowerCase(), buf = [];
+        i++;
+        while (i < lines.length && !(lines[i].trim().startsWith(fence[0].repeat(fence.length)) && /^\s*[`~]+\s*$/.test(lines[i]))) buf.push(lines[i++]);
+        i++;
+        const l = MD_LANGS[lang] || "";
+        out += `<pre><code${l ? ` data-lang="${l}"` : ""}>${esc(buf.join("\n"))}</code></pre>`;
+        continue;
+      }
+      // indented code (only when not continuing a paragraph)
+      if (!para.length && /^ {4,}\S/.test(line)) {
+        const buf = [];
+        while (i < lines.length && (/^ {4}/.test(lines[i]) || !lines[i].trim())) buf.push(lines[i++].slice(4));
+        while (buf.length && !buf[buf.length - 1].trim()) buf.pop();
+        out += `<pre><code>${esc(buf.join("\n"))}</code></pre>`;
+        continue;
+      }
+      // ATX heading
+      if ((m = /^ {0,3}(#{1,6})(?:\s+(.*?))?\s*#*\s*$/.exec(line)) && (m[2] !== undefined || /^ {0,3}#{1,6}\s*$/.test(line))) {
+        flush();
+        const n = m[1].length;
+        out += `<h${n}>${mdInline(m[2] || "")}</h${n}>`;
+        i++;
+        continue;
+      }
+      // setext heading (text underlined with === or ---)
+      if (para.length && /^ {0,3}(=+|-+)\s*$/.test(line)) {
+        const n = line.trim()[0] === "=" ? 1 : 2;
+        out += `<h${n}>${mdInline(para.join("\n"))}</h${n}>`;
+        para = [];
+        i++;
+        continue;
+      }
+      // horizontal rule
+      if (/^ {0,3}([-*_])(\s*\1){2,}\s*$/.test(line)) { flush(); out += "<hr>"; i++; continue; }
+      // blockquote
+      if (/^ {0,3}>/.test(line)) {
+        flush();
+        const buf = [];
+        while (i < lines.length && lines[i].trim() && (/^ {0,3}>/.test(lines[i]) || buf.length)) {
+          if (!/^ {0,3}>/.test(lines[i]) && (MD_ITEM.test(lines[i]) || /^ {0,3}(#|```|~~~)/.test(lines[i]))) break;
+          buf.push(lines[i].replace(/^ {0,3}> ?/, ""));
+          i++;
+        }
+        out += `<blockquote>${mdBlocks(buf)}</blockquote>`;
+        continue;
+      }
+      // table
+      if (line.includes("|") && i + 1 < lines.length && lines[i + 1].includes("-") && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(lines[i + 1])) {
+        flush();
+        const cells = (l) => l.trim().replace(/^\|/, "").replace(/(^|[^\\])\|$/, "$1").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
+        const aligns = cells(lines[i + 1]).map((c) => (c.startsWith(":") && c.endsWith(":") ? "center" : c.endsWith(":") ? "right" : c.startsWith(":") ? "left" : ""));
+        const al = (k) => (aligns[k] ? ` style="text-align:${aligns[k]}"` : "");
+        const head = cells(line);
+        let html = `<div class="md-table"><table><thead><tr>${head.map((c, k) => `<th${al(k)}>${mdInline(c)}</th>`).join("")}</tr></thead><tbody>`;
+        i += 2;
+        while (i < lines.length && lines[i].trim() && lines[i].includes("|")) {
+          const r = cells(lines[i++]);
+          html += `<tr>${head.map((_, k) => `<td${al(k)}>${mdInline(r[k] || "")}</td>`).join("")}</tr>`;
+        }
+        out += html + "</tbody></table></div>";
+        continue;
+      }
+      // lists
+      if ((m = MD_ITEM.exec(line)) && m[1].length <= 3 && (m[4] || !para.length)) {
+        flush();
+        const ordered = /\d/.test(m[2]);
+        const start = ordered ? parseInt(m[2], 10) : 1;
+        const base = m[1].length;
+        const items = [];
+        let loose = false;
+        const sameItem = (l) => { const x = MD_ITEM.exec(l); return x && x[1].length <= base + 1 && /\d/.test(x[2]) === ordered; };
+        while (i < lines.length) {
+          const l = lines[i];
+          const mm = MD_ITEM.exec(l);
+          if (mm && mm[1].length <= base + 1 && /\d/.test(mm[2]) === ordered) {
+            items.push({ lines: [mm[4]], indent: mm[1].length + mm[2].length + Math.min(Math.max(mm[3].length, 1), 4) });
+            i++;
+            continue;
+          }
+          const cur = items[items.length - 1];
+          if (!l.trim()) {
+            let j = i + 1;
+            while (j < lines.length && !lines[j].trim()) j++;
+            if (j < lines.length && lines[j].search(/\S/) > base && !sameItem(lines[j])) { cur.lines.push(""); i++; continue; }
+            if (j < lines.length && sameItem(lines[j])) { loose = true; i = j; continue; }
+            break;
+          }
+          const ind = l.search(/\S/);
+          if (ind > base) { cur.lines.push(l.slice(Math.min(ind, cur.indent))); i++; continue; }
+          if (!MD_ITEM.test(l) && !/^ {0,3}(#|>|```|~~~)/.test(l) && cur.lines[cur.lines.length - 1].trim()) { cur.lines.push(l.trim()); i++; continue; }
+          break;
+        }
+        let html = ordered ? `<ol${start !== 1 ? ` start="${start}"` : ""}>` : "<ul>";
+        for (const it of items) {
+          const body = it.lines.slice();
+          const task = /^\[([ xX])\](?:\s+|$)/.exec(body[0]);
+          if (task) body[0] = body[0].slice(task[0].length);
+          let inner = mdBlocks(body);
+          if (!loose) inner = inner.replace(/^<p>([\s\S]*?)<\/p>/, "$1");
+          html += task
+            ? `<li class="task"><input type="checkbox" disabled${task[1] !== " " ? " checked" : ""}>${inner}</li>`
+            : `<li>${inner}</li>`;
+        }
+        out += html + (ordered ? "</ol>" : "</ul>");
+        continue;
+      }
+      para.push(line.replace(/^ {1,3}/, ""));
+      i++;
+    }
+    flush();
+    return out;
+  }
+  function renderMarkdown(src) {
+    return mdBlocks(src.replace(/\r\n?/g, "\n").replace(/\t/g, "    ").split("\n"));
+  }
+  let mdRenderToken = 0;
+  async function renderMdPreview() {
+    const pv = $("#mdPreview");
+    const src = editor.getValue();
+    pv.innerHTML = `<article class="md-body">${src.trim() ? renderMarkdown(src) : '<p class="md-empty">This Markdown file is empty. Press Ctrl+Shift+V to go back and write something.</p>'}</article>`;
+    if (!monaco) return;
+    const token = ++mdRenderToken;
+    for (const el of pv.querySelectorAll("pre code[data-lang]")) {
+      try {
+        const html = await monaco.editor.colorize(el.textContent, el.dataset.lang, { tabSize: 4 });
+        if (token !== mdRenderToken) return;
+        el.innerHTML = html;
+      } catch { /* unknown language: keep plain text */ }
+    }
+  }
+  function updateMdUI() {
+    const md = isMdTab();
+    const on = md && activeTab.preview;
+    const btn = $("#btnMdPreview");
+    btn.hidden = !md;
+    btn.classList.toggle("on", on);
+    btn.querySelector("span").textContent = on ? "Edit" : "Preview";
+    btn.title = on ? "Back to editing (Ctrl+Shift+V)" : "Markdown preview (Ctrl+Shift+V)";
+    $("#mdPreview").hidden = !on;
+    $("#editor").style.visibility = on ? "hidden" : "";
+    $("#problems").hidden = md;
+    $("#editPill").style.display = on ? "none" : "";
+    if (on) renderMdPreview();
+  }
+  function toggleMdPreview() {
+    if (!isMdTab()) {
+      toast("Markdown preview is for .md files. Rename the tab to end in .md", "err");
+      return;
+    }
+    syncActiveTab();
+    activeTab.preview = !activeTab.preview;
+    updateMdUI();
+    saveState();
+    showOnMobile("code");
+    if (activeTab.preview) $("#mdPreview").focus();
+    else editor.focus();
+  }
+  function needsPseudo(what) {
+    if (!isMdTab()) return true;
+    toast(`${activeTab.name} is a Markdown file, so it can't be ${what}. Switch to a pseudocode tab.`, "err");
+    return false;
+  }
+
 
   // ------------------------------------------------------------------ files
   let files = store.get("files", {});
@@ -632,6 +1011,7 @@
     if (testsRunning) return;
     if (running) { toast("Stop the running program first", "err"); return; }
     if (!tests.length) { toast("There are no tests yet. Add one first", "err"); return; }
+    if (!needsPseudo("tested")) return;
     switchTab("top", "tests");
     showOnMobile("input");
     testsRunning = true;
@@ -800,6 +1180,7 @@
 
   function run() {
     if (running) { stop(); return; }
+    if (!needsPseudo("run")) return;
     const code = editor.getValue();
     saveState();
     clearErrorLine();
@@ -988,7 +1369,11 @@
     });
   }
   function loadExample(ex) {
-    editor.setValue(ex.code, true);
+    const name = ex.id === "welcome" ? "main.pseudo" : ex.id + ".pseudo";
+    const existing = fileTabs.find((t) => t.name.toLowerCase() === name.toLowerCase());
+    if (existing) { activateTab(existing); editor.setValue(ex.code, true); }
+    else openTab(name, ex.code);
+    showOnMobile("code");
     inputEditor.setValue(ex.input || "", true);
     if (ex.tests) {
       tests = ex.tests.map((t) => Object.assign({ id: tid() }, t));
@@ -998,8 +1383,6 @@
       renderTests();
       switchTab("top", "tests");
     }
-    $("#fileName").value = ex.id === "welcome" ? "main.pseudo" : ex.id + ".pseudo";
-    syncName();
     saveState();
     clearErrorLine();
     toast(ex.tests ? `Loaded "${ex.title}" with ${ex.tests.length} tests` : `Loaded "${ex.title}" · Ctrl+Z to undo`);
@@ -1049,10 +1432,8 @@
     if (!m) return false;
     try {
       const d = JSON.parse(await unpack(m[1]));
-      editor.setValue(d.c || "", true);
+      openTab(d.n || "shared.pseudo", d.c || "");
       inputEditor.setValue(d.i || "", true);
-      if (d.n) $("#fileName").value = d.n;
-      syncName();
       history.replaceState(null, "", location.href.split("#")[0]);
       toast("Opened shared program");
       return true;
@@ -1069,12 +1450,14 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   function syncName() {
-    const n = $("#fileName").value.trim() || "main.pseudo";
-    $("#tabName").textContent = n;
+    const n = activeTab ? activeTab.name : ($("#fileName").value.trim() || "main.pseudo");
     document.title = `${n} · PseudoIDE`;
+    renderTabs();
+    updateMdUI();
   }
 
   function viewJs() {
+    if (!needsPseudo("compiled")) return;
     let res;
     try { res = E.compile(editor.getValue(), { strict: settings.strict }); }
     catch (err) {
@@ -1109,6 +1492,7 @@
   $("#jsModal").addEventListener("click", (e) => { if (e.target === e.currentTarget || e.target.closest("[data-close]")) closeModal(); });
 
   function formatCode() {
+    if (!needsPseudo("formatted as pseudocode")) return;
     const code = editor.getValue();
     const f = E.format(code);
     if (f === code) { toast("Already formatted"); return; }
@@ -1122,13 +1506,10 @@
   }
 
   function newProgram() {
-    editor.setValue("// New program\n\n", true);
-    inputEditor.setValue("", true);
-    $("#fileName").value = "untitled.pseudo";
-    syncName();
+    openTab("untitled.pseudo", "// New program\n\n");
     if (editor.kind === "monaco") editor.raw.setPosition({ lineNumber: 3, column: 1 });
+    showOnMobile("code");
     editor.focus();
-    toast("New program · Ctrl+Z to undo");
   }
 
   // ---------------------------------------------------------------- resizing
@@ -1324,6 +1705,11 @@
       else if (mod && (e.key === "s" || e.key === "S")) { e.preventDefault(); saveState(); toast("Saved in this browser"); }
       else if (mod && (e.key === "o" || e.key === "O")) { e.preventDefault(); $("#openFile").click(); }
       else if (e.altKey && (e.key === "n" || e.key === "N")) { e.preventDefault(); newProgram(); }
+      else if (e.altKey && !mod && (e.key === "w" || e.key === "W")) { e.preventDefault(); closeTab(activeTab); }
+      else if (mod && e.shiftKey && (e.key === "v" || e.key === "V") && isMdTab() && !e.target.closest("#inputEditor, #topRight, #bottomRight, .topbar")) {
+        e.preventDefault();
+        toggleMdPreview();
+      }
       else if (e.key === "Escape") { closeMenus(); closeModal(); }
     });
     if (editor.kind === "monaco") {
@@ -1331,6 +1717,8 @@
       editor.raw.addCommand(K.CtrlCmd | C.Enter, run);
       editor.raw.addCommand(K.CtrlCmd | C.KeyS, () => { saveState(); toast("Saved in this browser"); });
       editor.raw.addCommand(K.Shift | K.Alt | C.KeyF, formatCode);
+      editor.raw.addCommand(K.CtrlCmd | K.Shift | C.KeyV, toggleMdPreview);
+      editor.raw.addCommand(K.Alt | C.KeyW, () => closeTab(activeTab));
       inputEditor.raw.addCommand(K.CtrlCmd | C.Enter, run);
     }
   }
@@ -1341,11 +1729,23 @@
     if (monaco) defineLanguage();
     document.documentElement.dataset.theme = settings.theme;
 
-    const firstVisit = store.get("code", null) === null;
+    const firstVisit = store.get("tabs", null) === null && store.get("code", null) === null;
     const welcome = window.PSEUDO_EXAMPLES[0];
+    let savedTabs = store.get("tabs", null);
+    if (!Array.isArray(savedTabs) || !savedTabs.length) {
+      // first visit, or a browser that used the single-file version
+      const oldCode = store.get("code", null);
+      savedTabs = [{ name: store.get("name", "main.pseudo"), code: oldCode === null ? welcome.code : oldCode }];
+    }
     editor = createEditor($("#editor"), {
-      value: firstVisit ? welcome.code : store.get("code", ""),
+      value: "",
       monaco: { glyphMargin: true, lineNumbersMinChars: 3 },
+    });
+    const startModel = editor.kind === "monaco" ? editor.raw.getModel() : null;
+    fileTabs = savedTabs.map((s) => {
+      const t = makeTab(String(s.name || "untitled.pseudo"), String(s.code || ""), s.id);
+      t.preview = !!s.preview && isMdName(t.name);
+      return t;
     });
     inputEditor = createEditor($("#inputEditor"), {
       value: firstVisit ? welcome.input : store.get("input", ""),
@@ -1356,8 +1756,9 @@
         padding: { top: 10, bottom: 10 }, quickSuggestions: false, wordBasedSuggestions: "off",
       },
     });
-    $("#fileName").value = store.get("name", "main.pseudo");
-    syncName();
+    initTabs();
+    activateTab(fileTabs.find((t) => t.id === store.get("activeTab", null)) || fileTabs[0], false);
+    if (startModel) startModel.dispose();
 
     editor.onChange(() => { markDirty(); scheduleDiagnostics(); clearErrorLine(); });
     inputEditor.onChange(markDirty);
@@ -1405,25 +1806,26 @@
       toast(`Deleted ${old.length} tests`);
     });
     $("#problems").addEventListener("click", () => { if (lastProblems.length) editor.revealLine(lastProblems[0].line, lastProblems[0].col); });
-    $("#fileName").addEventListener("input", () => { syncName(); markDirty(); });
+    $("#fileName").addEventListener("input", () => { if ($("#fileName").value.trim()) setTabName(activeTab, $("#fileName").value); });
     $$("[data-tabs] .tab").forEach((t) => t.addEventListener("click", () => switchTab(t.closest("[data-tabs]").dataset.tabs, t.dataset.tab)));
     $$(".dropdown [data-action]").forEach((b) => b.addEventListener("click", () => {
       closeMenus();
       const a = b.dataset.action;
       if (a === "new") newProgram();
       else if (a === "open") $("#openFile").click();
-      else if (a === "download") download(($("#fileName").value.trim() || "program.pseudo").replace(/\.pseudo$/, "") + ".txt", editor.getValue());
+      else if (a === "close") closeTab(activeTab);
+      else if (a === "mdpreview") toggleMdPreview();
+      else if (a === "download") download(isMdTab() ? activeTab.name : activeTab.name.replace(/\.pseudo$/, "") + ".txt", editor.getValue());
       else if (a === "share") share();
       else if (a === "viewjs") viewJs();
       else if (a === "format") { showOnMobile("code"); formatCode(); }
     }));
     $("#openFile").addEventListener("change", async (e) => {
-      const f = e.target.files[0];
-      if (!f) return;
-      editor.setValue(await f.text(), true);
-      $("#fileName").value = f.name.replace(/\.(txt|pse|psc)$/i, ".pseudo");
-      syncName(); saveState();
-      toast(`Opened ${f.name}`);
+      const list = [...e.target.files];
+      if (!list.length) return;
+      for (const f of list) openTab(f.name.replace(/\.(txt|pse|psc)$/i, ".pseudo"), (await f.text()).replace(/\r\n/g, "\n"));
+      showOnMobile("code");
+      toast(list.length > 1 ? `Opened ${list.length} files in new tabs` : `Opened ${list[0].name}`);
       e.target.value = "";
     });
     $("#uploadFile").addEventListener("change", async (e) => {

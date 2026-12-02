@@ -33,13 +33,15 @@
             File <svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
           </button>
           <div class="dropdown" role="menu">
-            <button data-action="new"><span>New program</span><kbd>Alt N</kbd></button>
+            <button data-action="new"><span>New tab</span><kbd>Alt N</kbd></button>
+            <button data-action="close"><span>Close tab</span><kbd>Alt W</kbd></button>
             <button data-action="open"><span>Open from computer…</span><kbd>Ctrl O</kbd></button>
             <button data-action="download"><span>Download code (.txt)</span></button>
             <div class="sep"></div>
             <button data-action="share"><span>Copy share link</span></button>
             <button data-action="viewjs"><span>View compiled JavaScript</span></button>
             <button data-action="format"><span>Format code</span><kbd>Shift Alt F</kbd></button>
+            <button data-action="mdpreview"><span>Markdown preview</span><kbd>Ctrl Shift V</kbd></button>
           </div>
         </div>
         <div class="menu" data-menu="examples">
@@ -108,13 +110,16 @@
     <main class="workspace" id="workspace">
       <section class="panel editor-panel" id="leftPane">
         <div class="panel-head">
-          <div class="tabs">
-            <div class="tab active">
-              <svg class="i" viewBox="0 0 24 24"><path d="m4 17 6-6-6-6M12 19h8"/></svg>
-              <span id="tabName">main.pseudo</span>
-            </div>
+          <div class="file-tabs-wrap">
+            <div class="tabs file-tabs" id="fileTabs" role="tablist" aria-label="Open files"></div>
+            <button class="new-tab" id="btnNewTab" title="New tab (Alt+N)" aria-label="New tab">
+              <svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
           </div>
           <div class="head-right">
+            <button class="md-toggle" id="btnMdPreview" hidden title="Markdown preview (Ctrl+Shift+V)">
+              <svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Preview</span>
+            </button>
             <button class="edit-pill" id="editPill" hidden>Double-tap to edit</button>
             <button class="problems ok" id="problems" title="Problems in your code">
               <span class="p-icon"></span><span class="p-text">No problems</span>
@@ -125,6 +130,7 @@
           <div id="editor" class="editor-host">
             <div class="editor-loading"><div class="spinner"></div><span>Loading editor…</span></div>
           </div>
+          <div id="mdPreview" class="md-preview" tabindex="0" hidden></div>
         </div>
       </section>
 
@@ -274,7 +280,7 @@
     </div>
   </div>
 
-  <input type="file" id="openFile" accept=".txt,.pseudo,.pse,.psc,text/*" hidden>
+  <input type="file" id="openFile" accept=".txt,.pseudo,.pse,.psc,.md,.markdown,text/*" multiple hidden>
   <div class="toasts" id="toasts"></div>
 
   <script src="js/engine.js"></script>

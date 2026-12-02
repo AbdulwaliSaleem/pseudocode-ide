@@ -415,6 +415,142 @@ OUTPUT "Binary: ", Binary
     },
   ];
 
+
+  // ---------------------------------------------------------------------------
+  // Rainfall statistics (2210 exam-style question) with Codeforces-style tests.
+  // Expected outputs are worked out here straight from the question, not by
+  // running the pseudocode, so the tests check the program and the compiler.
+  // ---------------------------------------------------------------------------
+  const RAINFALL_CODE = `// Rainfall statistics for one year (365 days)
+// Load the Tests tab and press "Run all tests" to check it.
+
+// array and variable declaration
+DECLARE Rainfall : ARRAY[1:365] OF REAL
+DECLARE Index : INTEGER
+DECLARE TotalRain : REAL
+DECLARE AverageRain : REAL
+DECLARE NoRain : INTEGER
+DECLARE DryDays : INTEGER
+DECLARE MaxDryDays : INTEGER
+
+// initialising array
+FOR Index ← 1 TO 365
+    Rainfall[Index] ← 0
+NEXT Index
+
+// daily input of rainfall
+FOR Index ← 1 TO 365
+    OUTPUT "Input the rainfall measurement for day ", Index
+    INPUT Rainfall[Index]
+NEXT Index
+
+// finding the total and average rainfall
+TotalRain ← 0
+FOR Index ← 1 TO 365
+    TotalRain ← TotalRain + Rainfall[Index]
+NEXT Index
+// average daily rainfall to 4dp
+AverageRain ← ROUND(TotalRain / 365, 4)
+// total rainfall in cm to 2dp
+TotalRain ← ROUND(TotalRain / 10, 2)
+
+// counting the number of days with no rain
+NoRain ← 0
+FOR Index ← 1 TO 365
+    IF Rainfall[Index] = 0
+      THEN
+        NoRain ← NoRain + 1
+    ENDIF
+NEXT Index
+
+// finding the longest number of consecutive rain free days
+IF NoRain > 0
+  THEN
+    MaxDryDays ← 1
+    DryDays ← 1
+    FOR Index ← 1 TO 365 - 1
+        IF Rainfall[Index] = 0 AND Rainfall[Index + 1] = 0
+          THEN
+            DryDays ← DryDays + 1
+            IF DryDays > MaxDryDays
+              THEN
+                MaxDryDays ← DryDays
+            ENDIF
+          ELSE
+            DryDays ← 1
+        ENDIF
+    NEXT Index
+  ELSE
+    MaxDryDays ← 0
+    DryDays ← 0
+ENDIF
+
+// outputting the statistics with messages
+OUTPUT "The total rainfall for the year was ", TotalRain, " cm"
+OUTPUT "The average daily rainfall was ", AverageRain, " mm"
+OUTPUT "The total number of days with no rainfall was ", NoRain, " day(s)"
+OUTPUT "The longest period with no rainfall was ", MaxDryDays, " day(s)"
+
+// checking if there was a drought
+IF MaxDryDays >= 15
+  THEN
+    OUTPUT ""
+    OUTPUT "There was a drought this year because the longest period with no rainfall was 15 days or longer"
+  ELSE
+    OUTPUT ""
+    OUTPUT "There was no drought this year, because the longest period with no rainfall was shorter than 15 days"
+ENDIF
+`;
+
+  function rainfallTests() {
+    const show = (v) => String(parseFloat(v.toPrecision(12)));
+    const round = (x, p) => {
+      const clean = Number(x.toPrecision(15));
+      return Number(Math.sign(clean) * Math.round(Math.abs(clean) + "e" + p) + "e-" + p);
+    };
+    const days = (fn) => Array.from({ length: 365 }, (_, i) => fn(i + 1));
+    const make = (name, values) => {
+      const lines = values.map((_, i) => `Input the rainfall measurement for day ${i + 1}`);
+      const total = values.reduce((a, b) => a + b, 0);
+      const noRain = values.filter((v) => v === 0).length;
+      let best = 0, run = 0;
+      for (const v of values) { run = v === 0 ? run + 1 : 0; best = Math.max(best, run); }
+      lines.push(
+        `The total rainfall for the year was ${show(round(total / 10, 2))} cm`,
+        `The average daily rainfall was ${show(round(total / 365, 4))} mm`,
+        `The total number of days with no rainfall was ${noRain} day(s)`,
+        `The longest period with no rainfall was ${best} day(s)`,
+        "",
+        best >= 15
+          ? "There was a drought this year because the longest period with no rainfall was 15 days or longer"
+          : "There was no drought this year, because the longest period with no rainfall was shorter than 15 days",
+      );
+      return { name, input: values.map(show).join("\n"), expected: lines.join("\n") };
+    };
+    return [
+      make("Every day 10 mm", days(() => 10)),
+      make("No rain all year", days(() => 0)),
+      make("Days 1–15 dry, 5 mm after (drought boundary)", days((d) => (d <= 15 ? 0 : 5))),
+      make("Days 1–14 dry, 5 mm after (just no drought)", days((d) => (d <= 14 ? 0 : 5))),
+      make("Last 15 days dry, 2 mm before", days((d) => (d >= 351 ? 0 : 2))),
+      make("Alternating dry and 3 mm days", days((d) => (d % 2 === 1 ? 0 : 3))),
+      make("Only day 1 dry, 1 mm after", days((d) => (d === 1 ? 0 : 1))),
+      make("Every day 2.5 mm (decimals)", days(() => 2.5)),
+      make("Dry on days 1–10 and 12–31, 4 mm otherwise", days((d) => ((d <= 10 || (d >= 12 && d <= 31)) ? 0 : 4))),
+      make("Mixed values, dry every 13th day", days((d) => (d % 13 === 0 ? 0 : ((d * 37) % 29) / 2))),
+    ];
+  }
+
+  EXAMPLES.push({
+    id: "rainfall",
+    title: "Rainfall statistics",
+    group: "Exam practice",
+    desc: "365-day array question with 10 ready-made tests",
+    input: rainfallTests()[0].input,
+    code: RAINFALL_CODE,
+    tests: rainfallTests(),
+  });
+
   const REFERENCE = [
     {
       title: "Variables & constants",

@@ -75,7 +75,12 @@ function PseudoEngine() {
   // ---------------------------------------------------------------------------
   // Tokenizer
   // ---------------------------------------------------------------------------
-  function tokenize(src) {
+  // Arrow look-alikes that appear when code is copied from PDFs or Word
+  // (Symbol/Wingdings fonts map their arrow into the Private Use Area).
+  const ARROWS = "←⇐⟵⬅￩⇦⭠�";
+  const isArrow = (c) => ARROWS.includes(c) || (c >= "" && c <= "");
+
+  function tokenize(src, warnings) {
     const toks = [];
     let i = 0, line = 1, lineStart = 0, bol = true;
     const n = src.length;
@@ -89,9 +94,9 @@ function PseudoEngine() {
       if (c === "\n") { i++; line++; lineStart = i; bol = true; continue; }
       if (c === " " || c === "\t" || c === "\r" || c === " " || c === "﻿") { i++; continue; }
       if (c === "/" && src[i + 1] === "/") { while (i < n && src[i] !== "\n") i++; continue; }
-      const start = i, col = i - lineStart + 1;
+      const start = i, col = i - lineStart + 1, startLine = line;
       const add = (type, value, extra) => {
-        const t = { type, value, raw: src.slice(start, i), line, col, len: i - start, bol };
+        const t = { type, value, raw: src.slice(start, i), line: startLine, col, len: line === startLine ? i - start : 1, bol };
         if (extra) Object.assign(t, extra);
         toks.push(t);
         bol = false;
@@ -113,8 +118,24 @@ function PseudoEngine() {
       if (DQ.includes(c)) {
         i++;
         let s = "";
-        while (i < n && !DQ.includes(src[i]) && src[i] !== "\n") s += src[i++];
-        if (i >= n || src[i] === "\n") throw new PseudoError('Unterminated string: missing closing "', line, col, i - start);
+        for (;;) {
+          while (i < n && !DQ.includes(src[i]) && src[i] !== "\n") s += src[i++];
+          if (i < n && src[i] === "\n") {
+            // A string wrapped onto the next line (common when copying from a PDF):
+            // join the lines if the next line holds the closing quote.
+            const end = src.indexOf("\n", i + 1);
+            const nextLine = src.slice(i + 1, end < 0 ? n : end);
+            if ((nextLine.match(/["“”]/g) || []).length % 2 === 1) {
+              if (warnings) warnings.push({ line: startLine, col, len: 1, msg: "This string carries on to the next line. Keep each string on one line" });
+              s = s.replace(/\s+$/, "") + " ";
+              i++; line++; lineStart = i;
+              while (i < n && (src[i] === " " || src[i] === "\t")) i++;
+              continue;
+            }
+          }
+          break;
+        }
+        if (i >= n || src[i] === "\n") throw new PseudoError('Unterminated string: missing closing "', startLine, col, 1);
         i++;
         add("str", s);
         continue;
@@ -136,11 +157,12 @@ function PseudoEngine() {
       }
       const two = src.substr(i, 2);
       let op = null, len = 1;
-      if (two === "<-" || two === ":=") { op = "ASSIGN"; len = 2; }
+      if (two === "<-" || two === ":=" || two === "<–" || two === "<—" || two === "<−") { op = "ASSIGN"; len = 2; }
       else if (two === "<=" || two === ">=" || two === "<>") { op = two; len = 2; }
       else if (two === "!=") { op = "<>"; len = 2; }
       else if (two === "==") { op = "="; len = 2; }
-      else if (c === "←") op = "ASSIGN";
+      else if (isArrow(c)) op = "ASSIGN";
+      else if (c === "−" || c === "–") op = "-";
       else if (c === "≤") op = "<=";
       else if (c === "≥") op = ">=";
       else if (c === "≠") op = "<>";
@@ -178,8 +200,8 @@ function PseudoEngine() {
   // Parser
   // ---------------------------------------------------------------------------
   function parse(src) {
-    const toks = tokenize(src);
     const warnings = [];
+    const toks = tokenize(src, warnings);
     let p = 0, depth = 0;
     let curSub = null;
 
@@ -1289,8 +1311,11 @@ function PseudoEngine() {
       RIGHT: (s, n) => { str(s, "RIGHT"); int(n, "RIGHT"); if (n < 0 || n > s.length) throw fail(`RIGHT: cannot take ${n} characters from "${s}" (length ${s.length})`); return n === 0 ? "" : s.slice(-n); },
       ROUND: (x, p) => {
         num(x, "ROUND"); int(p, "ROUND");
-        const f = Math.pow(10, p);
-        return Math.round((x + Math.sign(x) * Number.EPSILON) * f) / f;
+        // Round the decimal value the student sees (2.675 -> 2.68), not its binary
+        // approximation, by first trimming floating-point noise.
+        const clean = Number(x.toPrecision(15));
+        if (/e/i.test(String(clean)) || p < 0) return Math.round(clean * Math.pow(10, p)) / Math.pow(10, p);
+        return Number(Math.sign(clean) * Math.round(Math.abs(clean) + "e" + p) + "e-" + p);
       },
       RANDOM: () => Math.random(),
       RAND: (x) => num(x, "RAND") * Math.random(),

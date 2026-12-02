@@ -22,6 +22,11 @@ in the same layout as the USACO IDE.
   and `INPUT` converts what is typed to the right type. Optional *strict mode* requires every variable to be declared.
 - **Interactive input.** Pre-fill the Input box (one value per line), or leave it empty and type answers straight into
   the console when the program asks.
+- **Codeforces-style tests.** A Tests tab holds test cases (input plus exact expected output). *Run all tests*
+  gives each one a verdict (Accepted, Wrong answer, Runtime error, Time limit exceeded) and shows the first line that
+  differs. The *Rainfall statistics* example comes with 10 tests, also saved as `.in` / `.out` files in `tests/cases/`.
+- **Pasting from PDFs.** Arrows copied from past papers (Symbol-font and other look-alike characters) are turned into `←`,
+  and strings that a PDF wrapped onto two lines are joined back together.
 - **Virtual files.** A Files tab holds text files that programs can read and write; create, edit, upload and download them.
 - **Editor comforts.** Monaco editor with syntax colouring, autocomplete and snippets, hover docs for built-ins,
   `<-` turning into `←` as you type, one-click formatting to Cambridge indentation, 12 example programs,

@@ -99,6 +99,22 @@ function expect(name, cond, detail) {
     expect(name, r.error && r.error.line === line && r.error.message.includes(phrase), r.error || r.out);
   }
 
+
+  // Rainfall tests: the clean example, and a copy pasted from a PDF with
+  // Symbol-font arrows and strings wrapped over two lines.
+  const rain = EXAMPLES.find((e) => e.id === "rainfall");
+  const pasted = rain.code
+    .replace(/←/g, "")
+    .replace('" day(s)"\n\n// checking', '"\nday(s)"\n\n// checking')
+    .replace("because the longest period with no rainfall was 15", "because the longest\nperiod with no rainfall was 15");
+  const norm = (t) => t.replace(/\r\n/g, "\n").split("\n").map((l) => l.replace(/\s+$/, "")).join("\n").replace(/\n+$/, "");
+  for (const [label, code] of [["clean", rain.code], ["pasted", pasted]]) {
+    for (const t of rain.tests) {
+      const r = await runSafe(code, t.input);
+      expect(`rainfall ${label}: ${t.name}`, !r.error && norm(r.out) === norm(t.expected), r.error || norm(r.out).split("\n").slice(365));
+    }
+  }
+
   // File system round trip.
   const fr = await runSafe('OPENFILE "in.txt" FOR READ\nREADFILE "in.txt", a\nREADFILE "in.txt", b\nCLOSEFILE "in.txt"\nOUTPUT b, a', "", { files: { "in.txt": "x\ny\n" } });
   expect("read file", fr.out === "yx\n", fr);

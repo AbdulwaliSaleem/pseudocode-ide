@@ -413,6 +413,52 @@ body.resizing-h { cursor: row-resize; }
   font-family: var(--font-mono); font-size: 12.5px; line-height: 1.55;
 }
 
+
+/* -------------------------------------------------------------------- Tests */
+.tests { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.tests-toolbar { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--line); flex: none; }
+.btn.accent { color: #fff; border: none; background: linear-gradient(135deg, #7c6cff, #5b8cff); box-shadow: 0 4px 14px rgba(108, 99, 255, .3); }
+.btn.accent:hover { color: #fff; filter: brightness(1.08); }
+.btn.accent:disabled { opacity: .6; cursor: progress; }
+.btn.accent .i { width: 13px; height: 13px; fill: currentColor; stroke: none; }
+.tests-summary { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; }
+.tests-summary:empty { display: none; }
+.tests-summary.all { color: var(--ok); background: var(--ok-soft); }
+.tests-summary.some { color: var(--err); background: var(--err-soft); }
+.tests-summary.busy { color: var(--accent); background: var(--accent-soft); }
+.tests-list { flex: 1; overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.test-card { border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); overflow: hidden; flex: none; }
+.test-card.open { border-color: var(--line-2); }
+.tc-head { display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 10px; cursor: pointer; }
+.tc-head:hover { background: var(--hover); }
+.tc-num { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); min-width: 24px; }
+.tc-name { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-size: 12.5px; color: var(--text); padding: 3px 4px; border-radius: 5px; text-overflow: ellipsis; }
+.tc-name:focus { background: var(--panel); box-shadow: 0 0 0 1px var(--accent); }
+.verdict { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; color: var(--muted); background: var(--hover); }
+.verdict.ac { color: var(--ok); background: var(--ok-soft); }
+.verdict.wa, .verdict.re, .verdict.ce { color: var(--err); background: var(--err-soft); }
+.verdict.tle { color: var(--warn); background: var(--warn-soft); }
+.verdict.running { color: var(--accent); background: var(--accent-soft); animation: pulse 1s ease-in-out infinite; }
+.tc-body { display: none; border-top: 1px solid var(--line); padding: 8px; background: var(--panel); }
+.test-card.open .tc-body { display: block; }
+.tc-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tc-cols label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.tc-cols textarea {
+  height: 150px; resize: vertical; border: 1px solid var(--line); border-radius: 8px; outline: none;
+  padding: 8px 10px; background: var(--panel-2); color: var(--text);
+  font-family: var(--font-mono); font-size: 12px; line-height: 1.5; white-space: pre; text-transform: none; letter-spacing: 0; font-weight: 400;
+}
+.tc-cols textarea:focus { border-color: var(--accent); }
+.tc-diff { margin-bottom: 8px; padding: 9px 11px; border-radius: 8px; background: var(--err-soft); border: 1px solid color-mix(in srgb, var(--err) 25%, transparent); font-size: 12px; line-height: 1.6; }
+.tc-diff b { color: var(--err); }
+.tc-diff code { display: block; white-space: pre-wrap; word-break: break-word; padding: 2px 8px; border-radius: 5px; background: var(--panel); margin: 2px 0 4px; }
+.tc-diff .exp { color: var(--ok); }
+.tc-diff .got { color: var(--err); }
+.tc-out { margin-top: 8px; font-size: 11.5px; color: var(--muted); }
+.tc-out summary { cursor: pointer; }
+.tc-out pre { max-height: 200px; overflow: auto; margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); font-family: var(--font-mono); font-size: 12px; color: var(--text); }
+@media (max-width: 1280px) { .tc-cols { grid-template-columns: 1fr; } }
+
 /* ---------------------------------------------------------------- Reference */
 .reference { position: absolute; inset: 0; overflow: auto; padding: 14px 16px 30px; }
 .ref-intro { font-size: 12.5px; color: var(--text-2); line-height: 1.55; margin: 0 0 14px; }

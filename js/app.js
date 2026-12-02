@@ -473,6 +473,198 @@
     if (card) card.querySelector("textarea").focus();
   }
 
+  // ------------------------------------------------------------------ tests
+  // Codeforces-style test cases: each has an input and the exact expected
+  // output. "Run all tests" runs the program once per case in a fresh worker.
+  let tests = store.get("tests", []);
+  const results = new Map();
+  const openTests = new Set();
+  let testsRunning = false;
+  const tid = () => Math.random().toString(36).slice(2, 10);
+  const saveTests = () => store.set("tests", tests);
+  const VERDICT = { ac: "Accepted", wa: "Wrong answer", re: "Runtime error", ce: "Compilation error", tle: "Time limit exceeded", running: "Running…" };
+  const normOut = (t) => t.replace(/\r\n/g, "\n").split("\n").map((l) => l.replace(/\s+$/, "")).join("\n").replace(/\n+$/, "");
+
+  function renderTests() {
+    const list = $("#testsList");
+    $("#testCount").textContent = tests.length;
+    if (!tests.length) {
+      list.innerHTML = `<div class="files-empty">No tests yet.<br>Add a test with an input and the output you expect,<br>then press <b>Run all tests</b> to check your program.<br><br>Try the <b>Rainfall statistics</b> example: it comes with 10 tests.</div>`;
+      updateSummary();
+      return;
+    }
+    list.innerHTML = "";
+    tests.forEach((t, i) => list.appendChild(testCard(t, i)));
+    updateSummary();
+  }
+
+  function verdictHtml(r) {
+    if (!r) return `<span class="verdict">Not run</span>`;
+    const extra = r.verdict === "re" && r.line ? ` · line ${r.line}` : r.ms !== undefined && r.verdict !== "running" && r.verdict !== "tle" ? ` · ${fmtMs(r.ms)}` : "";
+    return `<span class="verdict ${r.verdict}">${VERDICT[r.verdict]}${extra}</span>`;
+  }
+
+  function testCard(t, i) {
+    const r = results.get(t.id);
+    const card = document.createElement("div");
+    card.className = "test-card" + (openTests.has(t.id) ? " open" : "");
+    card.dataset.id = t.id;
+    let detail = "";
+    if (r && r.verdict === "wa") {
+      detail = `<div class="tc-diff"><b>First difference on output line ${r.diffLine}</b>
+        <div>Expected:</div><code class="exp">${r.expLine === null ? "(no more output)" : esc(r.expLine) || "(empty line)"}</code>
+        <div>Your program printed:</div><code class="got">${r.gotLine === null ? "(nothing: the output ended)" : esc(r.gotLine) || "(empty line)"}</code></div>`;
+    } else if (r && (r.verdict === "re" || r.verdict === "ce")) {
+      detail = `<div class="tc-diff"><b>${VERDICT[r.verdict]}${r.line ? " on line " + r.line : ""}</b><div>${esc(r.message)}</div></div>`;
+    } else if (r && r.verdict === "tle") {
+      detail = `<div class="tc-diff"><b>Stopped after ${fmtMs(r.ms)}</b><div>The program took too long. Is a loop never ending, or is it waiting for more input than the test gives?</div></div>`;
+    }
+    const outBlock = r && r.out !== undefined && r.verdict !== "running"
+      ? `<details class="tc-out"><summary>Your output (${r.out.split("\n").length - (r.out.endsWith("\n") ? 1 : 0)} lines)</summary><pre>${esc(r.out)}</pre></details>` : "";
+    card.innerHTML = `
+      <div class="tc-head">
+        <span class="tc-num">#${i + 1}</span>
+        <input class="tc-name" value="${esc(t.name || "Test " + (i + 1))}" spellcheck="false" title="Click to rename">
+        ${verdictHtml(r)}
+        <button class="btn icon sm" data-act="use" title="Copy this input into the Input box"><svg class="i" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></button>
+        <button class="btn icon sm" data-act="run" title="Run this test"><svg class="i" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg></button>
+        <button class="btn icon sm" data-act="delete" title="Delete test"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button>
+      </div>
+      <div class="tc-body">
+        ${detail}
+        <div class="tc-cols">
+          <label>Input<textarea data-f="input" spellcheck="false" placeholder="One value per line"></textarea></label>
+          <label>Expected output<textarea data-f="expected" spellcheck="false" placeholder="Exactly what the program should print"></textarea></label>
+        </div>
+        ${outBlock}
+      </div>`;
+    $$("textarea", card).forEach((ta) => {
+      ta.value = t[ta.dataset.f] || "";
+      ta.addEventListener("input", () => { t[ta.dataset.f] = ta.value; results.delete(t.id); saveTests(); });
+    });
+    const name = $(".tc-name", card);
+    name.addEventListener("click", (e) => e.stopPropagation());
+    name.addEventListener("keydown", (e) => { if (e.key === "Enter") name.blur(); });
+    name.addEventListener("change", () => { t.name = name.value.trim(); saveTests(); });
+    $(".tc-head", card).addEventListener("click", async (e) => {
+      const act = e.target.closest("[data-act]");
+      if (act) {
+        if (act.dataset.act === "delete") {
+          tests = tests.filter((x) => x !== t); results.delete(t.id); saveTests(); renderTests();
+        } else if (act.dataset.act === "use") {
+          inputEditor.setValue(t.input || "", true);
+          switchTab("top", "input");
+          toast(`Input of test #${i + 1} copied to the Input box`);
+        } else if (act.dataset.act === "run") {
+          if (testsRunning || running) return;
+          testsRunning = true;
+          await runOneTest(t);
+          testsRunning = false;
+          updateSummary();
+        }
+        return;
+      }
+      if (openTests.has(t.id)) openTests.delete(t.id); else openTests.add(t.id);
+      card.classList.toggle("open");
+    });
+    return card;
+  }
+
+  function refreshCard(t) {
+    const i = tests.indexOf(t);
+    const old = $(`.test-card[data-id="${t.id}"]`);
+    if (old && i >= 0) old.replaceWith(testCard(t, i));
+  }
+
+  function updateSummary() {
+    const el = $("#testsSummary");
+    const done = tests.map((t) => results.get(t.id)).filter((r) => r && r.verdict !== "running");
+    if (testsRunning) { el.className = "tests-summary busy"; el.textContent = `Running ${done.length + 1} / ${tests.length}`; return; }
+    if (!done.length) { el.className = "tests-summary"; el.textContent = ""; return; }
+    const ac = done.filter((r) => r.verdict === "ac").length;
+    el.className = "tests-summary " + (ac === tests.length ? "all" : "some");
+    el.textContent = ac === tests.length ? `All ${ac} passed ✓` : `${ac} / ${tests.length} passed`;
+  }
+
+  function runCase(code, input, timeoutMs) {
+    return new Promise((resolve) => {
+      let out = "";
+      let w;
+      try { w = new Worker(getWorkerURL()); } catch (err) { resolve({ phase: "runtime", error: { message: err.message }, out }); return; }
+      const t0 = performance.now();
+      const timer = setTimeout(() => { w.terminate(); resolve({ tle: true, out, ms: performance.now() - t0 }); }, timeoutMs);
+      w.onmessage = (ev) => {
+        const m = ev.data;
+        if (m.type === "out") out += m.text;
+        else if (m.type === "done") { clearTimeout(timer); w.terminate(); resolve(Object.assign({}, m, { out })); }
+      };
+      w.onerror = (e) => { e.preventDefault(); clearTimeout(timer); w.terminate(); resolve({ phase: "runtime", error: { message: e.message || "The runner crashed" }, out }); };
+      const text = (input || "").replace(/\r\n/g, "\n");
+      const stdin = text === "" ? [] : text.replace(/\n$/, "").split("\n");
+      w.postMessage({ type: "run", code, stdin, files: Object.assign({}, files), opts: { strict: settings.strict }, interactive: false });
+    });
+  }
+
+  async function runOneTest(t) {
+    results.set(t.id, { verdict: "running" });
+    refreshCard(t);
+    updateSummary();
+    const m = await runCase(editor.getValue(), t.input, 6000);
+    let r;
+    if (m.tle) r = { verdict: "tle", ms: m.ms, out: m.out };
+    else if (m.error) r = { verdict: m.phase === "compile" ? "ce" : "re", message: m.error.message, line: m.error.line, ms: m.ms, out: m.out };
+    else {
+      const got = normOut(m.out), exp = normOut(t.expected || "");
+      if (got === exp) r = { verdict: "ac", ms: m.ms, out: m.out };
+      else {
+        const g = got.split("\n"), e = exp.split("\n");
+        let k = 0;
+        while (k < g.length && k < e.length && g[k] === e[k]) k++;
+        r = { verdict: "wa", ms: m.ms, out: m.out, diffLine: k + 1, expLine: k < e.length ? e[k] : null, gotLine: k < g.length ? g[k] : null };
+      }
+    }
+    results.set(t.id, r);
+    refreshCard(t);
+    return r;
+  }
+
+  async function runAllTests() {
+    if (testsRunning) return;
+    if (running) { toast("Stop the running program first", "err"); return; }
+    if (!tests.length) { toast("There are no tests yet. Add one first", "err"); return; }
+    switchTab("top", "tests");
+    testsRunning = true;
+    $("#btnRunTests").disabled = true;
+    tests.forEach((t) => results.delete(t.id));
+    renderTests();
+    let ac = 0, firstBad = null;
+    for (const t of tests) {
+      const r = await runOneTest(t);
+      if (r.verdict === "ac") ac++;
+      else if (!firstBad) firstBad = t;
+      if (r.verdict === "ce") { // the same compile error would repeat for every test
+        for (const u of tests) if (!results.has(u.id) || results.get(u.id).verdict === "running") { results.set(u.id, Object.assign({}, r)); refreshCard(u); }
+        break;
+      }
+    }
+    testsRunning = false;
+    $("#btnRunTests").disabled = false;
+    updateSummary();
+    if (firstBad && !openTests.has(firstBad.id)) { openTests.add(firstBad.id); refreshCard(firstBad); }
+    toast(ac === tests.length ? `All ${ac} tests passed` : `${ac} of ${tests.length} tests passed`, ac === tests.length ? undefined : "err");
+  }
+
+  function addTest() {
+    const t = { id: tid(), name: `Test ${tests.length + 1}`, input: inputEditor.getValue(), expected: "" };
+    tests.push(t);
+    openTests.add(t.id);
+    saveTests();
+    renderTests();
+    switchTab("top", "tests");
+    const card = $(`.test-card[data-id="${t.id}"]`);
+    if (card) { card.scrollIntoView({ block: "nearest" }); $('textarea[data-f="expected"]', card).focus(); }
+  }
+
   // ---------------------------------------------------------------- console
   const con = $("#console");
   let outNode = null, shown = 0, truncated = false, scrollPending = false;
@@ -782,11 +974,19 @@
   function loadExample(ex) {
     editor.setValue(ex.code, true);
     inputEditor.setValue(ex.input || "", true);
+    if (ex.tests) {
+      tests = ex.tests.map((t) => Object.assign({ id: tid() }, t));
+      results.clear();
+      openTests.clear();
+      saveTests();
+      renderTests();
+      switchTab("top", "tests");
+    }
     $("#fileName").value = ex.id === "welcome" ? "main.pseudo" : ex.id + ".pseudo";
     syncName();
     saveState();
     clearErrorLine();
-    toast(`Loaded "${ex.title}" · Ctrl+Z to undo`);
+    toast(ex.tests ? `Loaded "${ex.title}" with ${ex.tests.length} tests` : `Loaded "${ex.title}" · Ctrl+Z to undo`);
     editor.focus();
   }
 
@@ -1003,6 +1203,21 @@
   function initAutoArrow() {
     if (editor.kind !== "monaco") return;
     let applying = false;
+    // Arrows pasted from PDFs / Word often arrive as look-alike or private-use
+    // characters; turn them into a real ← so the code reads correctly.
+    const LOOK = /[\u21d0\u27f5\u2b05\uffe9\u21e6\u2b60\ufffd\ue000-\uf8ff]|<[\u2013\u2014\u2212]/;
+    editor.raw.onDidChangeModelContent((e) => {
+      if (applying || e.isUndoing || e.isRedoing || !e.changes.some((ch) => LOOK.test(ch.text))) return;
+      setTimeout(() => {
+        const model = editor.raw.getModel();
+        const found = model.findMatches(LOOK.source, false, true, true, null, false);
+        if (!found.length) return;
+        applying = true;
+        editor.raw.executeEdits("arrows", found.map((f) => ({ range: f.range, text: "←" })));
+        applying = false;
+        toast(`Converted ${found.length} pasted arrow${found.length > 1 ? "s" : ""} to ←`);
+      }, 0);
+    });
     editor.raw.onDidChangeModelContent((e) => {
       if (!settings.autoArrow || applying || e.isUndoing || e.isRedoing || e.isFlush) return;
       for (const ch of e.changes) {
@@ -1079,6 +1294,7 @@
     renderExamples();
     renderReference();
     renderFiles();
+    renderTests();
     switchTab("top", "input");
     switchTab("bottom", "output");
     await loadFromHash();
@@ -1097,6 +1313,14 @@
     });
     $("#btnClearInput").addEventListener("click", () => { inputEditor.setValue("", true); inputEditor.focus(); });
     $("#btnNewFile").addEventListener("click", newFile);
+    $("#btnRunTests").addEventListener("click", runAllTests);
+    $("#btnAddTest").addEventListener("click", addTest);
+    $("#btnClearTests").addEventListener("click", () => {
+      if (!tests.length) return;
+      const old = tests;
+      tests = []; results.clear(); saveTests(); renderTests();
+      toast(`Deleted ${old.length} tests`);
+    });
     $("#problems").addEventListener("click", () => { if (lastProblems.length) editor.revealLine(lastProblems[0].line, lastProblems[0].col); });
     $("#fileName").addEventListener("input", () => { syncName(); markDirty(); });
     $$("[data-tabs] .tab").forEach((t) => t.addEventListener("click", () => switchTab(t.closest("[data-tabs]").dataset.tabs, t.dataset.tab)));

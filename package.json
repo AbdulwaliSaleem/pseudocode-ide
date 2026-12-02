@@ -5,7 +5,8 @@
   "private": true,
   "scripts": {
     "test": "node tests/run.js",
-    "start": "node tools/serve.js 5791"
+    "start": "node tools/serve.js 5791",
+    "export-tests": "node tools/export-tests.js"
   },
   "license": "MIT"
 }

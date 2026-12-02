@@ -130,6 +130,10 @@
                 <svg class="i" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
                 Input
               </button>
+              <button class="tab" data-tab="tests">
+                <svg class="i" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                Tests <span class="count" id="testCount">0</span>
+              </button>
               <button class="tab" data-tab="files">
                 <svg class="i" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
                 Files <span class="count" id="fileCount">0</span>
@@ -145,6 +149,24 @@
           <div class="panel-body">
             <div class="view active" data-view="input">
               <div id="inputEditor" class="editor-host"></div>
+            </div>
+            <div class="view" data-view="tests">
+              <div class="tests">
+                <div class="tests-toolbar">
+                  <button class="btn sm accent" id="btnRunTests">
+                    <svg class="i" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg> Run all tests
+                  </button>
+                  <button class="btn sm" id="btnAddTest">
+                    <svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Add test
+                  </button>
+                  <span class="tests-summary" id="testsSummary"></span>
+                  <span class="spacer"></span>
+                  <button class="btn icon sm" id="btnClearTests" title="Delete all tests">
+                    <svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
+                  </button>
+                </div>
+                <div class="tests-list" id="testsList"></div>
+              </div>
             </div>
             <div class="view" data-view="files">
               <div class="files" id="filesView">

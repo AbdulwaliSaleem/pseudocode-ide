@@ -1253,6 +1253,69 @@
     });
   }
 
+  // ----------------------------------------------------------- touch screens
+  // On phones a tap in Monaco focuses it and pops up the keyboard, which gets
+  // in the way when you only want to scroll and read. Editors stay read-only
+  // until a double-tap; the keyboard then opens, and they lock again on blur.
+  function initTouchEditing() {
+    if (!monaco || !window.matchMedia("(pointer: coarse)").matches) return;
+    const pill = $("#editPill");
+    pill.hidden = false;
+    const setup = (ed, host, isCode) => {
+      const raw = ed.raw;
+      const textarea = () => host.querySelector("textarea");
+      const lock = () => {
+        raw.updateOptions({ readOnly: true, domReadOnly: true, readOnlyMessage: { value: "Double-tap to edit" } });
+        const ta = textarea();
+        if (ta) { ta.readOnly = true; ta.blur(); }
+        if (isCode) { pill.textContent = "Double-tap to edit"; pill.classList.remove("editing"); }
+      };
+      const unlock = () => {
+        raw.updateOptions({ readOnly: false, domReadOnly: false });
+        const ta = textarea();
+        if (ta) { ta.readOnly = false; ta.blur(); }
+        raw.focus();
+        if (ta) ta.focus();
+        if (isCode) { pill.textContent = "Done"; pill.classList.add("editing"); }
+      };
+      lock();
+      let lastTap = 0, moved = false, startX = 0, startY = 0;
+      host.addEventListener("touchstart", (e) => {
+        moved = false;
+        startX = e.touches[0].clientX; startY = e.touches[0].clientY;
+      }, { passive: true, capture: true });
+      host.addEventListener("touchmove", (e) => {
+        const t = e.touches[0];
+        if (Math.abs(t.clientX - startX) > 8 || Math.abs(t.clientY - startY) > 8) moved = true;
+      }, { passive: true, capture: true });
+      host.addEventListener("touchend", () => {
+        if (moved) { lastTap = 0; return; }
+        const now = Date.now();
+        if (now - lastTap < 350 && raw.getOption(monaco.editor.EditorOption.readOnly)) { unlock(); lastTap = 0; }
+        else lastTap = now;
+      }, { passive: true, capture: true });
+      raw.onDidBlurEditorWidget(() => setTimeout(() => { if (!raw.hasWidgetFocus()) lock(); }, 150));
+      return { lock, unlock };
+    };
+    const code = setup(editor, $("#editor"), true);
+    setup(inputEditor, $("#inputEditor"), false);
+    pill.addEventListener("click", () => {
+      if (pill.classList.contains("editing")) code.lock(); else code.unlock();
+    });
+  }
+
+  async function loadStarCount() {
+    try {
+      const r = await fetch("https://api.github.com/repos/AbdulwaliSaleem/pseudocode-ide", { headers: { Accept: "application/vnd.github+json" } });
+      if (!r.ok) return;
+      const d = await r.json();
+      if (typeof d.stargazers_count !== "number") return;
+      const el = $("#starCount");
+      el.querySelector("b").textContent = d.stargazers_count;
+      el.hidden = false;
+    } catch { /* offline or rate-limited: keep the plain button */ }
+  }
+
   // --------------------------------------------------------------- shortcuts
   function initShortcuts() {
     document.addEventListener("keydown", (e) => {
@@ -1304,6 +1367,8 @@
 
     initAutoArrow();
     initShortcuts();
+    initTouchEditing();
+    loadStarCount();
     initSettingsUI();
     applySettings();
     initResizers();

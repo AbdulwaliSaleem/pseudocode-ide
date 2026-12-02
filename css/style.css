@@ -179,6 +179,22 @@ code { font-family: var(--font-mono); font-size: .92em; }
 .file-chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); transition: background .2s, box-shadow .2s; }
 .file-chip .dot.dirty { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }
 
+/* GitHub star button */
+.btn.star { text-decoration: none; margin-right: 4px; color: var(--text); border-color: var(--line-2); background: var(--panel); }
+.btn.star .gh { width: 16px; height: 16px; fill: currentColor; stroke: none; }
+.btn.star:hover { border-color: color-mix(in srgb, #f5c542 55%, transparent); color: var(--text); }
+.btn.star:hover .star-count svg { transform: rotate(-12deg) scale(1.15); }
+.star-count { display: inline-flex; align-items: center; gap: 4px; padding-left: 8px; margin-left: 2px; border-left: 1px solid var(--line-2); font-weight: 600; }
+.star-count svg { width: 13px; height: 13px; fill: #f5c542; transition: transform .2s var(--ease); }
+@media (max-width: 1280px) { .star-label { display: none; } }
+
+/* "Double-tap to edit" pill for touch screens */
+.edit-pill {
+  height: 24px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line-2);
+  background: var(--panel-2); color: var(--muted); font-size: 11px; font-weight: 600; cursor: pointer;
+}
+.edit-pill.editing { color: #fff; border-color: transparent; background: linear-gradient(135deg, #7c6cff, #5b8cff); }
+
 /* Dropdown menus */
 .menu { position: relative; }
 .dropdown {
@@ -557,6 +573,8 @@ body.resizing-h { cursor: row-resize; }
   .topbar { gap: 2px; padding: 0 8px; height: 54px; }
   .brand { padding-right: 2px; }
   .brand-text, .file-chip, #btnFormat, #btnJs, #btnShare, .statusbar { display: none; }
+  .btn.star { width: 32px; padding: 0; justify-content: center; border-color: transparent; background: transparent; margin-right: 0; }
+  .btn.star .star-count { display: none !important; }
   .btn.run { margin-left: 4px; padding: 0 12px 0 8px; }
   .btn.run kbd, .menus .btn .chev { display: none; }
   .menus .btn { padding: 0 8px; }

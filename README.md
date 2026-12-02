@@ -1,4 +1,6 @@
-﻿# PseudoIDE
+﻿<p align="center"><img src="assets/brand/logo-on-dark.png" alt="PseudoIDE" width="520"></p>
+
+# PseudoIDE
 
 A browser IDE that compiles and runs **Cambridge O Level Computer Science (2210)** pseudocode.
 Write code on the left, give the program its input on the right, and see the output underneath,

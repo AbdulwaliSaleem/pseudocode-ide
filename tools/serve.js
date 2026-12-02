@@ -3,7 +3,7 @@ const http = require("http"), fs = require("fs"), path = require("path");
 const root = path.join(__dirname, "..");
 const port = +process.argv[2] || 5173;
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json", ".txt": "text/plain" };
-http.createServer((req, res) => {
+const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split("?")[0]);
   if (p.endsWith("/")) p += "index.html";
   const file = path.join(root, p);
@@ -13,4 +13,21 @@ http.createServer((req, res) => {
     res.writeHead(200, { "Content-Type": (types[path.extname(file)] || "application/octet-stream") + "; charset=utf-8", "Cache-Control": "no-store" });
     res.end(data);
   });
-}).listen(port, () => console.log(`PseudoIDE running at http://localhost:${port}`));
+});
+
+// If the port is busy (e.g. another copy is already running), try the next one.
+let tryPort = port;
+server.on("error", (err) => {
+  if (err.code === "EADDRINUSE" && tryPort < port + 20) {
+    console.log(`Port ${tryPort} is busy, trying ${tryPort + 1}...`);
+    server.listen(++tryPort);
+  } else {
+    console.error(err.message);
+    process.exit(1);
+  }
+});
+server.on("listening", () => console.log(`
+  PseudoIDE running at http://localhost:${tryPort}
+  Press Ctrl+C to stop.
+`));
+server.listen(tryPort);

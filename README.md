@@ -2,6 +2,8 @@
 
 # PseudoIDE
 
+**Try it live: [pseudocodecompiler.vercel.app](https://pseudocodecompiler.vercel.app)**
+
 A browser IDE that compiles and runs **Cambridge O Level Computer Science (2210)** and **Cambridge IGCSE Computer Science (0478)** pseudocode.
 Both syllabuses use the same pseudocode guide, so everything here works for either one.
 Write code on the left, give the program its input on the right, and see the output underneath,

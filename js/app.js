@@ -868,7 +868,7 @@
     const list = $("#testsList");
     $("#testCount").textContent = tests.length;
     if (!tests.length) {
-      list.innerHTML = `<div class="files-empty">No tests yet.<br>Add a test with an input and the output you expect,<br>then press <b>Run all tests</b> to check your program.<br><br>Try the <b>Rainfall statistics</b> example: it comes with 10 tests.</div>`;
+      list.innerHTML = `<div class="files-empty">No tests yet.<br>Press <b>Generate tests</b> to make test cases from your code,<br>or <b>Add test</b> to write your own input and expected output.<br><br>Try the <b>Rainfall statistics</b> example: it comes with 10 tests.</div>`;
       updateSummary();
       return;
     }
@@ -877,7 +877,8 @@
     updateSummary();
   }
 
-  function verdictHtml(r) {
+  function verdictHtml(r, t) {
+    if (t && t.review && (!r || r.verdict === "ac")) return `<span class="verdict review">Needs review${r && r.ms !== undefined ? " · " + fmtMs(r.ms) : ""}</span>`;
     if (!r) return `<span class="verdict">Not run</span>`;
     const extra = r.verdict === "re" && r.line ? ` · line ${r.line}` : r.ms !== undefined && r.verdict !== "running" && r.verdict !== "tle" ? ` · ${fmtMs(r.ms)}` : "";
     return `<span class="verdict ${r.verdict}">${VERDICT[r.verdict]}${extra}</span>`;
@@ -898,13 +899,22 @@
     } else if (r && r.verdict === "tle") {
       detail = `<div class="tc-diff"><b>Stopped after ${fmtMs(r.ms)}</b><div>The program took too long. Is a loop never ending, or is it waiting for more input than the test gives?</div></div>`;
     }
+    if (t.review) {
+      const ok = !r || r.verdict === "ac";
+      detail += `<div class="tc-note">${ok
+        ? (r && r.silent ? "<b>Your program printed nothing for this input.</b> Is an OUTPUT missing? " : "")
+          + "This test was generated from your code, so the expected output is <b>what your program prints right now</b>. Read it carefully: if it is right, press <b>✓ Looks right</b> to lock it in. If it is wrong, fix the Expected output box (that locks it in too) and then fix your code."
+        : "This test was generated from your code and found a problem above, so there is no expected output yet. Fix your code, run the test again, then check the output."}</div>`;
+    }
     const outBlock = r && r.out !== undefined && r.verdict !== "running"
       ? `<details class="tc-out"><summary>Your output (${r.out.split("\n").length - (r.out.endsWith("\n") ? 1 : 0)} lines)</summary><pre>${esc(r.out)}</pre></details>` : "";
     card.innerHTML = `
       <div class="tc-head">
         <span class="tc-num">#${i + 1}</span>
         <input class="tc-name" value="${esc(t.name || "Test " + (i + 1))}" spellcheck="false" title="Click to rename">
-        ${verdictHtml(r)}
+        ${t.auto ? '<span class="tc-auto" title="Generated from your code">Auto</span>' : ""}
+        ${verdictHtml(r, t)}
+        ${t.review ? `<button class="btn approve" data-act="approve" title="The expected output is right: lock it in"><svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><span>Looks right</span></button>` : ""}
         <button class="btn icon sm" data-act="use" title="Copy this input into the Input box"><svg class="i" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></button>
         <button class="btn icon sm" data-act="run" title="Run this test"><svg class="i" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg></button>
         <button class="btn icon sm" data-act="delete" title="Delete test"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button>
@@ -919,7 +929,13 @@
       </div>`;
     $$("textarea", card).forEach((ta) => {
       ta.value = t[ta.dataset.f] || "";
-      ta.addEventListener("input", () => { t[ta.dataset.f] = ta.value; results.delete(t.id); saveTests(); });
+      ta.addEventListener("input", () => {
+        t[ta.dataset.f] = ta.value;
+        results.delete(t.id);
+        if (ta.dataset.f === "expected" && t.review) { t.review = false; t.editedOnce = true; }
+        saveTests();
+      });
+      ta.addEventListener("change", () => { if (t.editedOnce) { delete t.editedOnce; refreshCard(t); updateSummary(); } });
     });
     const name = $(".tc-name", card);
     name.addEventListener("click", (e) => e.stopPropagation());
@@ -928,6 +944,13 @@
     $(".tc-head", card).addEventListener("click", async (e) => {
       const act = e.target.closest("[data-act]");
       if (act) {
+        if (act.dataset.act === "approve") {
+          t.review = false;
+          saveTests();
+          refreshCard(t);
+          updateSummary();
+          return;
+        }
         if (act.dataset.act === "delete") {
           tests = tests.filter((x) => x !== t); results.delete(t.id); saveTests(); renderTests();
         } else if (act.dataset.act === "use") {
@@ -957,12 +980,113 @@
 
   function updateSummary() {
     const el = $("#testsSummary");
+    $("#btnApproveAll").hidden = !tests.some((t) => t.review);
     const done = tests.map((t) => results.get(t.id)).filter((r) => r && r.verdict !== "running");
     if (testsRunning) { el.className = "tests-summary busy"; el.textContent = `Running ${done.length + 1} / ${tests.length}`; return; }
     if (!done.length) { el.className = "tests-summary"; el.textContent = ""; return; }
     const ac = done.filter((r) => r.verdict === "ac").length;
-    el.className = "tests-summary " + (ac === tests.length ? "all" : "some");
-    el.textContent = ac === tests.length ? `All ${ac} passed ✓` : `${ac} / ${tests.length} passed`;
+    const toReview = tests.filter((t) => t.review).length;
+    const rv = toReview ? ` · ${toReview} to review` : "";
+    el.className = "tests-summary " + (ac === tests.length ? (toReview ? "review" : "all") : "some");
+    el.textContent = ac === tests.length ? `All ${ac} passed ✓${rv}` : `${ac} / ${tests.length} passed${rv}`;
+  }
+
+  // ------------------------------------------------------- generated tests
+  // Runs the program once with inputs chosen on the fly by the engine's test
+  // generator (spec), recording every value it typed in.
+  function genCase(code, spec, timeoutMs) {
+    return new Promise((resolve) => {
+      let out = "";
+      const inputs = [];
+      let w;
+      try { w = new Worker(getWorkerURL()); } catch (err) { resolve({ phase: "runtime", error: { message: err.message }, out, inputs }); return; }
+      const t0 = performance.now();
+      const timer = setTimeout(() => { w.terminate(); resolve({ tle: true, out, inputs, ms: performance.now() - t0 }); }, timeoutMs);
+      w.onmessage = (ev) => {
+        const m = ev.data;
+        if (m.type === "out") out += m.text;
+        else if (m.type === "gin") inputs.push(m.v);
+        else if (m.type === "done") { clearTimeout(timer); w.terminate(); resolve(Object.assign({}, m, { out, inputs })); }
+      };
+      w.onerror = (e) => { e.preventDefault(); clearTimeout(timer); w.terminate(); resolve({ phase: "runtime", error: { message: e.message || "The runner crashed" }, out, inputs }); };
+      w.postMessage({ type: "run", code, stdin: [], files: Object.assign({}, files), opts: { strict: settings.strict }, interactive: false, spec });
+    });
+  }
+
+  let generating = false;
+  async function generateTests() {
+    if (generating || testsRunning) return;
+    if (running) { toast("Stop the running program first", "err"); return; }
+    if (!needsPseudo("tested")) return;
+    const code = editor.getValue();
+    let an;
+    try {
+      E.compile(code, { strict: settings.strict });
+      an = E.analyzeInputs(code);
+    } catch (err) {
+      toast("Fix the errors in your code first: " + err.message, "err");
+      if (err.line) { showOnMobile("code"); editor.revealLine(err.line, err.col); }
+      return;
+    }
+    if (an.usesRandom) {
+      toast("Your program uses RANDOM, so its output changes every run. Tests can't check that, so none were made.", "err");
+      return;
+    }
+    generating = testsRunning = true;
+    const btn = $("#btnGenTests");
+    btn.classList.add("busy");
+    btn.disabled = true;
+    switchTab("top", "tests");
+    showOnMobile("input");
+    const sum = $("#testsSummary");
+    sum.className = "tests-summary busy";
+    sum.textContent = "Reading your code…";
+    try {
+      const first = { kind: "typical", seed: 1, name: an.vars.length ? "Typical values" : "Run with no input" };
+      const probe = await genCase(code, first, 5000);
+      const specs = an.vars.length ? E.planTests(an, probe.counts || {}) : [first];
+      const made = [{ spec: specs[0], m: probe }];
+      for (let i = 1; i < specs.length; i++) {
+        sum.textContent = `Generating ${i + 1} / ${specs.length}`;
+        made.push({ spec: specs[i], m: await genCase(code, specs[i], 5000) });
+      }
+      // replace earlier generated tests that were never reviewed; keep everything else
+      const keep = tests.filter((t) => !(t.auto && t.review));
+      const removed = tests.length - keep.length;
+      tests.filter((t) => t.auto && t.review).forEach((t) => results.delete(t.id));
+      tests = keep;
+      const seen = new Set(tests.map((t) => normOut(t.input || "")));
+      let added = 0, askedTooMuch = 0;
+      for (const { spec, m } of made) {
+        if (m.tooMuch) { askedTooMuch++; continue; }
+        const input = m.inputs.join("\n");
+        const key = normOut(input);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const t = { id: tid(), name: spec.name, input, expected: "", auto: true, review: true };
+        let r;
+        if (m.tle) r = { verdict: "tle", ms: m.ms, out: m.out };
+        else if (m.error) r = { verdict: m.phase === "compile" ? "ce" : "re", message: m.error.message, line: m.error.line, ms: m.ms, out: m.out };
+        else { t.expected = m.out; r = { verdict: "ac", ms: m.ms, out: m.out, silent: !m.out.trim() }; }
+        tests.push(t);
+        results.set(t.id, r);
+        added++;
+      }
+      saveTests();
+      renderTests();
+      const problems = tests.filter((t) => t.auto && t.review && results.get(t.id) && results.get(t.id).verdict !== "ac").length;
+      let msg = added ? `Made ${added} test${added > 1 ? "s" : ""} from your code` : "No new tests: these inputs are already covered";
+      if (removed) msg += ` (replaced ${removed} unreviewed)`;
+      if (problems) msg += `. ${problems} found a problem`;
+      else if (added) msg += ". Check each expected output, then press Looks right";
+      if (askedTooMuch) msg += `. ${askedTooMuch} skipped: the program kept asking for input`;
+      toast(msg, problems ? "err" : undefined);
+    } finally {
+      generating = testsRunning = false;
+      btn.classList.remove("busy");
+      btn.disabled = false;
+      updateSummary();
+    }
   }
 
   function runCase(code, input, timeoutMs) {
@@ -1135,9 +1259,19 @@
       let compiled;
       try { compiled = E.compile(m.code, m.opts); }
       catch (err) { postMessage({ type: "done", phase: "compile", error: E.describe(err) }); return; }
+      let prov = null, tooMuch = false;
+      if (m.spec) {
+        try { prov = E.makeProvider(E.analyzeInputs(m.code), m.spec); } catch (err) { prov = null; }
+      }
       const R = E.createRuntime({
         stdin: m.stdin,
         files: m.files,
+        nextInput: prov ? (name, type, line) => {
+          const v = prov.next(name, type, line);
+          if (v === null) { tooMuch = true; return null; }
+          postMessage({ type: "gin", v });
+          return v;
+        } : null,
         write(s) { buf += s; if (buf.length > 16384 || Date.now() - last > 30) flush(); },
         requestInput: m.interactive ? () => {
           flush();
@@ -1150,10 +1284,10 @@
       try {
         await new AsyncFunction("R", compiled.js)(R);
         flush();
-        postMessage({ type: "done", ok: true, ms: performance.now() - t0 - waited, files: R.fileSnapshot() });
+        postMessage({ type: "done", ok: true, ms: performance.now() - t0 - waited, files: R.fileSnapshot(), counts: prov && prov.counts });
       } catch (err) {
         flush();
-        postMessage({ type: "done", phase: "runtime", error: E.describe(err, R), ms: performance.now() - t0 - waited, files: R.fileSnapshot() });
+        postMessage({ type: "done", phase: "runtime", error: E.describe(err, R), ms: performance.now() - t0 - waited, files: R.fileSnapshot(), counts: prov && prov.counts, tooMuch });
       }
     };
   }
@@ -1799,6 +1933,15 @@
     $("#btnNewFile").addEventListener("click", newFile);
     $("#btnRunTests").addEventListener("click", runAllTests);
     $("#btnAddTest").addEventListener("click", addTest);
+    $("#btnGenTests").addEventListener("click", generateTests);
+    $("#btnApproveAll").addEventListener("click", () => {
+      const n = tests.filter((t) => t.review).length;
+      tests.forEach((t) => { if (t.review && (!results.get(t.id) || results.get(t.id).verdict === "ac")) t.review = false; });
+      saveTests();
+      renderTests();
+      const left = tests.filter((t) => t.review).length;
+      toast(left ? `Approved ${n - left}. ${left} with a problem still need fixing` : `Approved ${n} tests`);
+    });
     $("#btnClearTests").addEventListener("click", () => {
       if (!tests.length) return;
       const old = tests;

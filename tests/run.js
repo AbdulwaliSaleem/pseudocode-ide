@@ -123,6 +123,57 @@ function expect(name, cond, detail) {
   const f = E.format("IF x > 1\nTHEN\nOUTPUT 1\nELSE\nOUTPUT 2\nENDIF\nFOR i <- 1 TO 2\nCASE OF i\n1 : OUTPUT 1\nOTHERWISE\nOUTPUT 3\nENDCASE\nNEXT i");
   expect("format", f === "IF x > 1\n    THEN\n        OUTPUT 1\n    ELSE\n        OUTPUT 2\nENDIF\nFOR i <- 1 TO 2\n    CASE OF i\n        1 : OUTPUT 1\n        OTHERWISE\n            OUTPUT 3\n    ENDCASE\nNEXT i", f);
 
+  // Test generation: run a spec with the engine's input provider.
+  async function gen(code, spec) {
+    const an = E.analyzeInputs(code);
+    const prov = E.makeProvider(an, spec);
+    const inputs = [];
+    let out = "", error = null;
+    const R = E.createRuntime({ stdin: [], write: (x) => { out += x; }, nextInput: (n, t) => { const v = prov.next(n, t); if (v !== null) inputs.push(v); return v; } });
+    try { await new AsyncFunction("R", E.compile(code).js)(R); } catch (e) { error = E.describe(e, R).message; }
+    return { inputs, out, error, counts: prov.counts };
+  }
+  async function genAll(code) {
+    const an = E.analyzeInputs(code);
+    const probe = await gen(code, { kind: "typical", seed: 1 });
+    const specs = E.planTests(an, probe.counts);
+    const res = [];
+    for (const s of specs) res.push(Object.assign({ name: s.name }, await gen(code, s)));
+    return { an, res };
+  }
+  const exById = (id) => EXAMPLES.find((x) => x.id === id);
+  {
+    const { an, res } = await genAll(rain.code);
+    expect("gen rainfall: 365 inputs", res[0].inputs.length === 365, res[0].inputs.length);
+    expect("gen rainfall: finds the 15-day drought boundary", an.globalNums.includes(15) && res.some((r) => /First 15/.test(r.name) && /There was a drought/.test(r.out)) && res.some((r) => /First 14/.test(r.name) && /no drought/.test(r.out)), res.map((r) => r.name));
+    expect("gen rainfall: no errors", res.every((r) => !r.error), res.filter((r) => r.error));
+  }
+  {
+    const { an, res } = await genAll(exById("validation").code);
+    expect("gen validation: loop seen as validation", an.vars[0].loop && an.vars[0].loop.role === "validate");
+    const bad = res.filter((r) => /^Invalid/.test(r.name));
+    expect("gen validation: invalid -1 and 101 then a valid mark", bad.length === 2 && bad[0].inputs[0] === "-1" && bad[1].inputs[0] === "101" && bad.every((r) => r.inputs.length === 2 && /Invalid mark/.test(r.out)), bad);
+    expect("gen validation: boundaries 0 and 100", ["0", "100"].every((v) => res.some((r) => r.inputs.join() === v)));
+  }
+  {
+    const { res } = await genAll(exById("totals").code);
+    const zero = res.find((r) => r.name === "All inputs 0");
+    expect("gen totals: count 0 exposes division by zero", zero && /Division by zero/.test(zero.error || ""), zero);
+    expect("gen totals: count controls how many numbers are read", res[0].inputs.length === Number(res[0].inputs[0]) + 1, res[0].inputs);
+  }
+  {
+    const { res } = await genAll(exById("grades").code);
+    expect("gen grades: sweeps the CASE boundaries", res.some((r) => r.inputs.join() === "79,80,81") && res.some((r) => r.inputs.join() === "49,50,51"), res.map((r) => r.inputs.join()));
+  }
+  {
+    const code = ["DECLARE N, Total : INTEGER", "Total <- 0", "INPUT N", "WHILE N <> -1 DO", "  Total <- Total + N", "  INPUT N", "ENDWHILE", "OUTPUT Total"].join("\n");
+    const { an, res } = await genAll(code);
+    expect("gen sentinel: detected", an.vars[0].loop && an.vars[0].loop.role === "sentinel");
+    expect("gen sentinel: stop value straight away", res.some((r) => r.inputs.join() === "-1" && r.out === "0\n"),res.map((r) => r.inputs.join()));
+    expect("gen sentinel: every run ends", res.every((r) => !r.error && r.inputs[r.inputs.length - 1] === "-1"), res);
+  }
+  expect("gen random flagged", E.analyzeInputs(exById("guess").code).usesRandom === true);
+
   // Performance smoke test.
   const t0 = Date.now();
   const perf = await runSafe("DECLARE i, s : INTEGER\ns <- 0\nFOR i <- 1 TO 1000000\ns <- s + i MOD 7\nNEXT i\nOUTPUT s");

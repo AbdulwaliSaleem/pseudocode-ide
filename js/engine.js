@@ -903,7 +903,7 @@ function PseudoEngine() {
         case "assign": emit(`${L} ${setTarget(s.target, expr(s.value))}`); return;
         case "input":
           if (s.prompt !== null) emit(`${L} R.prompt(${q(s.prompt)});`);
-          for (const t of s.targets) emit(`${L} ${setTarget(t, `R.conv(await R.input(), ${q(elemType(t))}, ${q(t.name)})`)}`);
+          for (const t of s.targets) emit(`${L} ${setTarget(t, `R.conv(await R.input(${q(t.name)}, ${q(elemType(t))}), ${q(elemType(t))}, ${q(t.name)})`)}`);
           return;
         case "output": emit(`${L} R.out([${s.items.map(expr).join(", ")}]);`); return;
         case "if":
@@ -1223,7 +1223,11 @@ function PseudoEngine() {
     // ---- input / output ----------------------------------------------------
     R.out = (items) => write(items.map((x) => fmt(x)).join("") + "\n");
     R.prompt = (s) => write(s);
-    R.input = async () => {
+    R.input = async (name, type) => {
+      if (stdinPos >= stdin.length && io.nextInput) {
+        const v = io.nextInput(name, type, R.L);
+        if (v !== null && v !== undefined) stdin.push(String(v));
+      }
       if (stdinPos < stdin.length) {
         const s = stdin[stdinPos++];
         if (lastChar !== "\n") write("\n");
@@ -1421,8 +1425,448 @@ function PseudoEngine() {
     return out.join("\n");
   }
 
+  // ===========================================================================
+  // Test generation
+  // ---------------------------------------------------------------------------
+  // analyzeInputs reads a program and works out, for every variable it INPUTs:
+  // its type, the values the code compares it with (boundaries), whether a
+  // REPEAT/WHILE loop validates it or stops on a sentinel value, and whether it
+  // sets how many times a FOR loop runs. planTests turns that into a list of
+  // test "specs", and makeProvider answers the program's INPUT requests for one
+  // spec while it runs, so inputs inside loops of any length come out right.
+  // ===========================================================================
+  const GEN_UNKNOWN = { unknown: true };
+  const GEN_MAX_INPUTS = 5000;
+  const GEN_NAMES = ["Ali", "Sara", "Omar", "Zainab", "Hassan", "Aisha", "Bilal", "Maryam", "Yusuf", "Hana"];
+
+  function analyzeInputs(src) {
+    const { body } = parse(src);
+    const lc = (s) => String(s).toLowerCase();
+    const decl = new Map(), consts = new Map(), recs = new Map();
+    const inputs = [], countVars = new Set(), loops = [];
+    let usesRandom = false;
+    const rec = (name) => {
+      const k = lc(name);
+      if (!recs.has(k)) recs.set(k, { name, nums: new Set(), strs: new Set(), lens: new Set() });
+      return recs.get(k);
+    };
+    const constVal = (e) => {
+      if (!e) return undefined;
+      if (e.k === "num") return Number(e.v);
+      if (e.k === "str") return String(e.v);
+      if (e.k === "un" && e.op === "NEG" && e.e.k === "num") return -Number(e.e.v);
+      if (e.k === "var" && consts.has(lc(e.name))) return consts.get(lc(e.name));
+      return undefined;
+    };
+    const baseName = (e) => {
+      if (!e) return null;
+      if (e.k === "var") return consts.has(lc(e.name)) ? null : e.name;
+      if (e.k === "index") return e.name;
+      return null;
+    };
+    const addVal = (name, v) => {
+      const r = rec(name);
+      if (typeof v === "number") r.nums.add(v);
+      else if (typeof v === "string") r.strs.add(v);
+    };
+    const namesIn = (e, out) => {
+      out = out || new Set();
+      if (!e || typeof e !== "object") return out;
+      if (e.k === "var" || e.k === "index") out.add(lc(e.name));
+      for (const key of ["l", "r", "e"]) if (e[key]) namesIn(e[key], out);
+      for (const key of ["args", "idx"]) if (Array.isArray(e[key])) e[key].forEach((x) => namesIn(x, out));
+      return out;
+    };
+    function scan(e) {
+      if (!e || typeof e !== "object") return;
+      if (e.k === "call" && /^(RANDOM|RAND)$/i.test(e.name)) usesRandom = true;
+      if (e.k === "bin" && ["=", "<>", "<", ">", "<=", ">="].includes(e.op)) {
+        for (const [x, y] of [[e.l, e.r], [e.r, e.l]]) {
+          const n = baseName(x), v = constVal(y);
+          if (n && v !== undefined) addVal(n, v);
+          else if (x.k === "call" && /^LENGTH$/i.test(x.name) && x.args[0] && baseName(x.args[0]) && typeof v === "number") rec(baseName(x.args[0])).lens.add(v);
+        }
+      }
+      for (const key of ["l", "r", "e"]) if (e[key]) scan(e[key]);
+      for (const key of ["args", "idx"]) if (Array.isArray(e[key])) e[key].forEach(scan);
+    }
+    const isSimple = (list) => list.every((s) =>
+      s.k === "output" || s.k === "input" || s.k === "declare" ||
+      (s.k === "if" && isSimple(s.then) && (!s.else || isSimple(s.else))));
+    function walk(list, stack) {
+      for (const s of list) {
+        switch (s.k) {
+          case "declare":
+            for (const n of s.names) { decl.set(lc(n.value), s.type.base); rec(n.value).name = n.value; }
+            break;
+          case "const": {
+            const v = constVal(s.value);
+            if (v !== undefined) consts.set(lc(s.nameTok.value), v);
+            scan(s.value);
+            break;
+          }
+          case "assign": scan(s.value); (s.target.idx || []).forEach(scan); break;
+          case "input":
+            for (const t of s.targets) {
+              const k = lc(t.name);
+              rec(t.name);
+              if (!inputs.includes(k)) inputs.push(k);
+              for (const L of stack) L.inputs.add(k);
+            }
+            break;
+          case "output": s.items.forEach(scan); break;
+          case "if": scan(s.cond); walk(s.then, stack); if (s.else) walk(s.else, stack); break;
+          case "case": {
+            scan(s.subject);
+            const subj = baseName(s.subject);
+            for (const c of s.clauses) {
+              if (subj) for (const lab of c.labels) {
+                const lo = constVal(lab.lo), hi = lab.hi ? constVal(lab.hi) : undefined;
+                if (lo !== undefined) addVal(subj, lo);
+                if (hi !== undefined) addVal(subj, hi);
+              }
+              walk(c.body, stack);
+            }
+            if (s.otherwise) walk(s.otherwise, stack);
+            break;
+          }
+          case "for":
+            for (const e of [s.start, s.end, s.step]) if (e) { scan(e); namesIn(e).forEach((n) => countVars.add(n)); }
+            walk(s.body, stack);
+            break;
+          case "repeat": case "while": {
+            const L = { kind: s.k, cond: s.cond, inputs: new Set(), simple: isSimple(s.body) };
+            loops.push(L);
+            scan(s.cond);
+            walk(s.body, stack.concat([L]));
+            break;
+          }
+          case "sub": walk(s.body, stack); break;
+          case "call": s.call.args.forEach(scan); break;
+          case "return": if (s.value) scan(s.value); break;
+          case "writefile": scan(s.value); break;
+          default: break;
+        }
+      }
+    }
+    walk(body, []);
+
+    const vars = inputs.map((k) => {
+      const r = rec(k);
+      const type = decl.get(k) || (r.strs.size || r.lens.size ? "STRING" : "INTEGER");
+      const L = loops.find((x) => x.inputs.has(k) && namesIn(x.cond).has(k));
+      return {
+        key: k, name: r.name, type,
+        nums: [...r.nums].sort((a, b) => a - b), strs: [...r.strs], lens: [...r.lens].filter((n) => n >= 0 && n <= 60),
+        count: countVars.has(k),
+        loop: L ? { kind: L.kind, cond: L.cond, role: L.simple ? "validate" : "sentinel" } : null,
+      };
+    });
+    const inputSet = new Set(inputs);
+    const globalNums = new Set();
+    for (const [k, r] of recs) if (!inputSet.has(k)) r.nums.forEach((n) => { if (Number.isInteger(n) && n >= 2 && n <= 1000) globalNums.add(n); });
+    return { vars, consts: [...consts], usesRandom, globalNums: [...globalNums].sort((a, b) => a - b) };
+  }
+
+  function genEval(e, env) {
+    switch (e.k) {
+      case "num": return Number(e.v);
+      case "str": return e.v;
+      case "bool": return e.v;
+      case "var": case "index": {
+        const k = e.name.toLowerCase();
+        if (env.has(k)) return env.get(k);
+        throw GEN_UNKNOWN;
+      }
+      case "un": { const v = genEval(e.e, env); return e.op === "NOT" ? !v : -v; }
+      case "call": {
+        const n = e.name.toUpperCase();
+        const a = e.args.map((x) => genEval(x, env));
+        if (n === "LENGTH") return String(a[0]).length;
+        if (n === "UCASE" || n === "TO_UPPER") return String(a[0]).toUpperCase();
+        if (n === "LCASE" || n === "TO_LOWER") return String(a[0]).toLowerCase();
+        if (n === "INT") return Math.trunc(a[0]);
+        if (n === "DIV") return Math.trunc(a[0] / a[1]);
+        if (n === "MOD") return a[0] % a[1];
+        if (n === "SUBSTRING" || n === "MID") return String(a[0]).substr(a[1] - 1, a[2]);
+        if (n === "LEFT") return String(a[0]).slice(0, a[1]);
+        if (n === "RIGHT") return String(a[0]).slice(-a[1]);
+        throw GEN_UNKNOWN;
+      }
+      case "bin": {
+        const op = e.op;
+        if (op === "AND" || op === "OR") {
+          const side = (x) => { try { return { v: !!genEval(x, env) }; } catch (err) { if (err === GEN_UNKNOWN) return null; throw err; } };
+          const l = side(e.l), r = side(e.r);
+          if (op === "AND") { if ((l && !l.v) || (r && !r.v)) return false; if (!l || !r) throw GEN_UNKNOWN; return true; }
+          if ((l && l.v) || (r && r.v)) return true;
+          if (!l || !r) throw GEN_UNKNOWN;
+          return false;
+        }
+        const l = genEval(e.l, env), r = genEval(e.r, env);
+        switch (op) {
+          case "+": return l + r;
+          case "-": return l - r;
+          case "*": return l * r;
+          case "/": return l / r;
+          case "DIV": return Math.trunc(l / r);
+          case "MOD": return l % r;
+          case "^": return Math.pow(l, r);
+          case "&": return String(l) + String(r);
+          case "=": return l === r;
+          case "<>": return l !== r;
+          case "<": return l < r;
+          case ">": return l > r;
+          case "<=": return l <= r;
+          case ">=": return l >= r;
+          default: throw GEN_UNKNOWN;
+        }
+      }
+      default: throw GEN_UNKNOWN;
+    }
+  }
+
+  // Does value v make the loop around this variable finish? true / false / null (can't tell).
+  function genExits(an, v, value) {
+    if (!v.loop) return null;
+    const env = new Map(an.consts);
+    env.set(v.key, value);
+    try {
+      const c = !!genEval(v.loop.cond, env);
+      return v.loop.kind === "repeat" ? c : !c;
+    } catch (err) {
+      if (err === GEN_UNKNOWN) return null;
+      return null;
+    }
+  }
+
+  const genRound = (x) => Number(Number(x).toFixed(6));
+  const isNumType = (t) => t === "INTEGER" || t === "REAL";
+
+  function genCandidates(v) {
+    if (v.type === "BOOLEAN") return [true, false];
+    if (v.type === "STRING" || v.type === "CHAR") {
+      const out = [...v.strs];
+      const letters = "abcdefghijklmnopqrstuvwxyz";
+      for (const n of v.lens) for (const m of [n - 1, n, n + 1]) if (m >= 0) out.push(letters.repeat(3).slice(0, m));
+      if (v.type === "CHAR") out.push("A", "z", "7");
+      return [...new Set(out.filter((s) => v.type !== "CHAR" || s.length === 1))];
+    }
+    const step = v.type === "REAL" ? 0.1 : 1;
+    const out = [];
+    for (const c of v.nums) for (const x of [c - step, c, c + step]) out.push(genRound(v.type === "INTEGER" ? Math.round(x) : x));
+    const allowNeg = (v.loop && v.loop.role === "validate") || v.nums.some((c) => c < 0);
+    return [...new Set(out)].filter((x) => allowNeg || x >= 0).sort((a, b) => a - b);
+  }
+
+  // Is this value acceptable for the variable in normal (valid) data?
+  function genValid(an, v, value) {
+    if (!v.loop) return true;
+    const ex = genExits(an, v, value);
+    if (v.loop.role === "validate") return ex !== false;
+    return ex !== true; // sentinel: data values must not stop the loop
+  }
+
+  function genRange(an, v) {
+    if (!isNumType(v.type)) return null;
+    if (v.count) {
+      let lo = 1, hi = 6;
+      const ok = [1, 2, 3, 4, 5, 6].filter((x) => genValid(an, v, x));
+      if (ok.length) { lo = ok[0]; hi = ok[ok.length - 1]; }
+      return { lo, hi };
+    }
+    if (v.loop && v.loop.role === "validate") {
+      const ok = genCandidates(v).filter((x) => genExits(an, v, x) === true);
+      if (ok.length >= 2) return { lo: ok[0], hi: ok[ok.length - 1] };
+      if (ok.length === 1) return { lo: ok[0], hi: ok[0] + 20 };
+    }
+    const nums = v.nums.filter((x) => genValid(an, v, x));
+    if (!nums.length) return { lo: 1, hi: 50 };
+    let lo = Math.min(...nums), hi = Math.max(...nums);
+    if (hi - lo < 10) hi = lo + 10;
+    if (lo < 0 && !v.nums.some((c) => c < 0)) lo = 0;
+    return { lo, hi };
+  }
+
+  function genRng(seed) {
+    let a = 0;
+    for (const ch of String(seed)) a = (Math.imul(a ^ ch.charCodeAt(0), 2654435761) + 1) >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function genTypical(an, v, rnd) {
+    if (v.type === "BOOLEAN") return rnd() < 0.5;
+    if (v.type === "CHAR") {
+      const pool = v.strs.filter((s) => s.length === 1 && genValid(an, v, s));
+      return pool.length && rnd() < 0.6 ? pool[Math.floor(rnd() * pool.length)] : "ABCDEFGHJKMNPQRSTUVWXYZ"[Math.floor(rnd() * 23)];
+    }
+    if (v.type === "STRING") {
+      const pool = v.strs.filter((s) => genValid(an, v, s));
+      for (let tries = 0; tries < 30; tries++) {
+        let s;
+        if (pool.length && rnd() < 0.5) s = pool[Math.floor(rnd() * pool.length)];
+        else if (v.lens.length) { const n = Math.max(...v.lens) + 1 + Math.floor(rnd() * 4); s = "secret" + "abcdefghijklmnop".slice(0, Math.max(0, n - 6)); s = s.slice(0, Math.max(n, 1)); }
+        else s = GEN_NAMES[Math.floor(rnd() * GEN_NAMES.length)];
+        if (genValid(an, v, s)) return s;
+      }
+      return pool[0] || "Ali";
+    }
+    const { lo, hi } = genRange(an, v);
+    for (let tries = 0; tries < 40; tries++) {
+      let x = lo + rnd() * (hi - lo);
+      x = v.type === "INTEGER" ? Math.round(x) : Math.round(x * 10) / 10;
+      if (genValid(an, v, x)) return x;
+    }
+    return lo;
+  }
+
+  const genFmt = (x) => (x === true ? "TRUE" : x === false ? "FALSE" : String(x));
+
+  function genStopValue(an, v) {
+    const c = genCandidates(v).concat(v.type === "STRING" ? ["STOP", "stop", "END", "end", "XXX", ""] : [-1, 0, 999, 9999, -999]);
+    for (const x of c) if (genExits(an, v, x) === true) return x;
+    return null;
+  }
+
+  function planTests(an, counts) {
+    counts = counts || {};
+    const specs = [
+      { kind: "typical", seed: 1, name: "Typical values" },
+      { kind: "typical", seed: 2, name: "More typical values" },
+    ];
+    const boundary = [], invalid = [], runs = [], sentinel = [], extremes = [];
+    for (const v of an.vars) {
+      const n = counts[v.key] || 0;
+      if (!n) continue;
+      const cands = genCandidates(v);
+      const okVals = cands.filter((x) => genValid(an, v, x));
+      // boundary values
+      if (okVals.length) {
+        if (n === 1 || v.count) {
+          const exact = okVals.filter((x) => v.nums.includes(x) || v.strs.includes(x));
+          const near = okVals.filter((x) => !exact.includes(x));
+          const pick = exact.concat(near).slice(0, v.count ? 3 : 6);
+          for (const x of pick.sort((a, b) => (typeof a === "number" ? a - b : 0))) {
+            let why = "";
+            if (typeof x === "number" && v.nums.length) {
+              if (v.nums.includes(x)) why = " (boundary)";
+              else {
+                const c = v.nums.reduce((best, c) => (Math.abs(c - x) < Math.abs(best - x) ? c : best), v.nums[0]);
+                why = x < c ? ` (just below ${c})` : ` (just above ${c})`;
+              }
+            } else if (typeof x === "string" && v.lens.length && !v.strs.includes(x)) why = ` (${x.length} characters)`;
+            boundary.push({ kind: "fixed", var: v.key, value: x, name: `${v.name} = ${x === "" ? '""' : genFmt(x)}${why}` });
+          }
+        } else {
+          const vals = okVals.slice(0, n * 6);
+          for (let i = 0; i < vals.length; i += n) {
+            const chunk = vals.slice(i, i + n);
+            boundary.push({ kind: "sweep", var: v.key, values: chunk, name: `Boundary values for ${v.name}: ${chunk.map(genFmt).join(", ")}` });
+          }
+        }
+      }
+      // validation: one value too small, one too big
+      if (v.loop && v.loop.role === "validate") {
+        const bad = cands.filter((x) => genExits(an, v, x) === false);
+        const picks = bad.length > 1 && typeof bad[0] === "number" ? [bad[0], bad[bad.length - 1]] : bad.slice(0, 2);
+        if (!bad.length && v.type === "STRING") picks.push("");
+        for (const x of [...new Set(picks)]) {
+          if (genExits(an, v, x) !== false) continue;
+          invalid.push({ kind: "invalid", var: v.key, value: x, name: `Invalid ${v.name} first (${x === "" ? "empty" : genFmt(x)}), then a valid one` });
+        }
+        const r = genRange(an, v);
+        if (r && !v.count) {
+          extremes.push({ kind: "extreme", which: "max", var: v.key, name: `Largest allowed ${v.name} (${r.hi})` });
+          extremes.push({ kind: "extreme", which: "min", var: v.key, name: `Smallest allowed ${v.name} (${r.lo})` });
+        }
+      }
+      // long runs of one value (e.g. "15 dry days in a row")
+      if (isNumType(v.type) && n >= 3 && v.nums.length) {
+        const a = v.nums.includes(0) ? 0 : v.nums[0];
+        for (const c of an.globalNums) {
+          if (c > n || runs.length >= 3) continue;
+          runs.push({ kind: "runs", var: v.key, a, n: c, where: "first", total: n, name: `First ${c} ${v.name} values are ${a}, the rest are not` });
+          runs.push({ kind: "runs", var: v.key, a, n: c - 1, where: "first", total: n, name: `First ${c - 1} ${v.name} values are ${a}, the rest are not` });
+          runs.push({ kind: "runs", var: v.key, a, n: c, where: "last", total: n, name: `Last ${c} ${v.name} values are ${a}` });
+        }
+      }
+      // sentinel loops
+      if (v.loop && v.loop.role === "sentinel") {
+        const stop = genStopValue(an, v);
+        if (stop !== null) {
+          sentinel.push({ kind: "typical", seed: 3, k: 0, name: `Stop value (${genFmt(stop)}) straight away` });
+          sentinel.push({ kind: "typical", seed: 4, k: 1, name: `Just one ${v.name} before the stop value` });
+        }
+      }
+    }
+    const numeric = an.vars.some((v) => isNumType(v.type) && counts[v.key]);
+    const multi = an.vars.some((v) => (counts[v.key] || 0) > 1);
+    const tail = [];
+    if (numeric) tail.push({ kind: "zero", name: "All inputs 0" });
+    if (multi) tail.push({ kind: "same", name: "Every value the same" });
+    return specs.concat(boundary.slice(0, 8), invalid, runs, sentinel, extremes.slice(0, 2), tail).slice(0, 16);
+  }
+
+  function makeProvider(an, spec) {
+    const byKey = new Map(an.vars.map((v) => [v.key, v]));
+    const rnd = genRng("seed" + (spec.seed || 7) + spec.kind + (spec.name || ""));
+    const counts = {}, same = {};
+    let total = 0;
+    const stopCount = spec.k === undefined ? 4 : spec.k;
+    function valueFor(v, i) {
+      const sentinelVar = v.loop && v.loop.role === "sentinel";
+      const limit = spec.kind === "sweep" && spec.var === v.key ? Math.max(spec.values.length, stopCount) : stopCount;
+      if (sentinelVar && i >= limit) {
+        const stop = genStopValue(an, v);
+        if (stop !== null) return stop;
+      }
+      const mine = spec.var === v.key;
+      let x;
+      switch (spec.kind) {
+        case "fixed": x = mine ? spec.value : genTypical(an, v, rnd); break;
+        case "sweep": x = mine ? spec.values[i % spec.values.length] : genTypical(an, v, rnd); break;
+        case "invalid": if (mine && i === 0) return spec.value; x = genTypical(an, v, rnd); break;
+        case "runs":
+          if (!mine) { x = genTypical(an, v, rnd); break; }
+          if (spec.where === "first" ? i < spec.n : i >= spec.total - spec.n) return spec.a;
+          for (let t = 0; t < 20; t++) { x = genTypical(an, v, rnd); if (x !== spec.a) break; }
+          if (x === spec.a) x = typeof x === "number" ? x + 1 : x;
+          break;
+        case "extreme": {
+          if (!mine) { x = genTypical(an, v, rnd); break; }
+          const r = genRange(an, v);
+          x = r ? (spec.which === "max" ? r.hi : r.lo) : genTypical(an, v, rnd);
+          break;
+        }
+        case "zero": x = isNumType(v.type) ? 0 : genTypical(an, v, rnd); break;
+        case "same": if (!(v.key in same)) same[v.key] = genTypical(an, v, rnd); x = same[v.key]; break;
+        default: x = genTypical(an, v, rnd);
+      }
+      if (!genValid(an, v, x)) x = genTypical(an, v, rnd);
+      return x;
+    }
+    return {
+      counts,
+      next(name, type) {
+        if (++total > GEN_MAX_INPUTS) return null;
+        const k = String(name).toLowerCase();
+        let v = byKey.get(k);
+        if (!v) { v = { key: k, name, type: type || "INTEGER", nums: [], strs: [], lens: [], count: false, loop: null }; byKey.set(k, v); }
+        const i = counts[k] = (counts[k] || 0) + 1;
+        return genFmt(valueFor(v, i - 1));
+      },
+    };
+  }
+
   return {
     tokenize, parse, compile, createRuntime, describe, check, format, fmt,
+    analyzeInputs, planTests, makeProvider,
     BUILTINS, KEYWORDS: KEYWORD_LIST, TYPES: [...TYPES], PseudoError,
   };
 }

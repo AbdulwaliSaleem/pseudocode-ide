@@ -28,6 +28,12 @@ in the same layout as the USACO IDE.
 - **Codeforces-style tests.** A Tests tab holds test cases (input plus exact expected output). *Run all tests*
   gives each one a verdict (Accepted, Wrong answer, Runtime error, Time limit exceeded) and shows the first line that
   differs. The *Rainfall statistics* example comes with 10 tests, also saved as `.in` / `.out` files in `tests/cases/`.
+- **Generated tests.** *Generate tests* reads your program and makes test inputs from it: it follows your `INPUT`
+  statements and declared types (including inputs inside loops), tries the values on each side of every number your code
+  compares against, types an invalid value first into validation loops, stops sentinel loops, and adds typical,
+  all-zero and repeated-value data. Crashes and endless loops are flagged straight away. Each new test's expected output is
+  what your program prints now, marked **Needs review**: check it and press **Looks right** to lock it in (or correct it),
+  and from then on any change that breaks it shows *Wrong answer*. Programs that use `RANDOM` are skipped.
 - **Pasting from PDFs.** Arrows copied from past papers (Symbol-font and other look-alike characters) are turned into `←`,
   and strings that a PDF wrapped onto two lines are joined back together.
 - **Tabs.** Open as many programs as you like, each in its own tab with its own undo history. Close a tab with its

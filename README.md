@@ -51,6 +51,12 @@ node tools/serve.js 5791
 then visit http://localhost:5791. The Monaco editor and fonts load from a CDN; without a connection the IDE falls back
 to a plain text editor and everything else still works.
 
+## Analytics
+
+When the site is deployed on Vercel, `index.html` loads Vercel Web Analytics from `/_vercel/insights/script.js`
+(the plain-HTML setup, since there is no bundler). Turn on **Analytics** in the project's Vercel dashboard to see visits.
+The script is skipped on localhost.
+
 ## Tests
 
 ```

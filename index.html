@@ -81,15 +81,16 @@
           <span class="star-label">Star this on GitHub!</span>
           <span class="star-count" id="starCount" hidden><svg viewBox="0 0 24 24"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg><b>0</b></span>
         </a>
-        <button class="btn icon" id="btnTheme" title="Toggle light / dark theme">
-          <svg class="i sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-          <svg class="i moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <button class="btn icon" id="btnTheme" title="Themes">
+          <svg class="i" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 1 10-10c0 2.5-2 3.5-3.5 3.5H16a2 2 0 0 0-1.5 3.3c.4.5.5 1 .5 1.4 0 1-.9 1.8-3 1.8z"/><circle cx="7.5" cy="10.5" r="1.3"/><circle cx="11" cy="6.5" r="1.3"/><circle cx="16" cy="7.5" r="1.3"/></svg>
         </button>
         <div class="menu" data-menu="settings">
           <button class="btn icon" data-menu-btn title="Settings">
             <svg class="i" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
           </button>
           <div class="dropdown settings" role="menu">
+            <div class="set-title">Look</div>
+            <button class="set-row set-theme" id="btnThemeRow"><span>Theme<small id="themeNameOut">Midnight</small></span><span class="theme-dots" id="themeDots"></span></button>
             <div class="set-title">Editor</div>
             <label class="set-row"><span>Font size</span>
               <span class="stepper"><button data-font="-1">−</button><output id="fontSizeOut">15</output><button data-font="1">+</button></span>
@@ -292,11 +293,30 @@
     </div>
   </div>
 
+  <div class="modal" id="themeModal" hidden>
+    <div class="modal-card theme-modal">
+      <div class="modal-head">
+        <div>
+          <div class="modal-title">Themes</div>
+          <div class="modal-sub">Pick a look for the whole IDE and the code colours. Your choice is saved in this browser.</div>
+        </div>
+        <button class="btn icon" data-close title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div class="theme-body">
+        <div class="theme-group">Dark</div>
+        <div class="theme-grid" id="themeGridDark"></div>
+        <div class="theme-group">Light</div>
+        <div class="theme-grid" id="themeGridLight"></div>
+      </div>
+    </div>
+  </div>
+
   <input type="file" id="openFile" accept=".txt,.pseudo,.pse,.psc,.md,.markdown,text/*" multiple hidden>
   <div class="toasts" id="toasts"></div>
 
   <script src="js/engine.js"></script>
   <script src="js/examples.js"></script>
+  <script src="js/themes.js"></script>
   <script src="js/app.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
   <script>

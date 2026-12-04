@@ -14,7 +14,7 @@
   };
 
   // --------------------------------------------------------------- settings
-  const DEFAULTS = { theme: "dark", fontSize: 15, autoArrow: true, wordWrap: false, minimap: false, strict: false, interactive: true, clearOnRun: true };
+  const DEFAULTS = { theme: "midnight", fontSize: 15, autoArrow: true, wordWrap: false, minimap: false, strict: false, interactive: true, clearOnRun: true };
   const settings = Object.assign({}, DEFAULTS, store.get("settings", {}));
   const saveSettings = () => store.set("settings", settings);
 
@@ -112,85 +112,7 @@
       },
     });
 
-    const dark = {
-      base: "vs-dark", inherit: true,
-      rules: [
-        { token: "keyword", foreground: "c792ea", fontStyle: "bold" },
-        { token: "keyword.io", foreground: "82aaff", fontStyle: "bold" },
-        { token: "keyword.operator", foreground: "89ddff", fontStyle: "bold" },
-        { token: "type", foreground: "ffcb6b" },
-        { token: "predefined", foreground: "82aaff" },
-        { token: "constant", foreground: "f78c6c", fontStyle: "bold" },
-        { token: "number", foreground: "f78c6c" },
-        { token: "string", foreground: "c3e88d" },
-        { token: "string.char", foreground: "c3e88d" },
-        { token: "comment", foreground: "5f6b82", fontStyle: "italic" },
-        { token: "operator", foreground: "89ddff" },
-        { token: "operator.assign", foreground: "ff5c8a", fontStyle: "bold" },
-        { token: "identifier", foreground: "e7eaf2" },
-        { token: "delimiter", foreground: "8b93a7" },
-      ],
-      colors: {
-        "editor.background": "#0d1118",
-        "editor.foreground": "#e7eaf2",
-        "editor.lineHighlightBackground": "#151b26",
-        "editor.lineHighlightBorder": "#00000000",
-        "editorLineNumber.foreground": "#3a4357",
-        "editorLineNumber.activeForeground": "#aab2c5",
-        "editor.selectionBackground": "#3b3f7a88",
-        "editor.inactiveSelectionBackground": "#3b3f7a44",
-        "editorCursor.foreground": "#a99dff",
-        "editorIndentGuide.background1": "#1b2230",
-        "editorIndentGuide.activeBackground1": "#323d55",
-        "editorWhitespace.foreground": "#1f2635",
-        "editorGutter.background": "#0d1118",
-        "editorWidget.background": "#10151e",
-        "editorWidget.border": "#263044",
-        "editorSuggestWidget.background": "#10151e",
-        "editorSuggestWidget.border": "#263044",
-        "editorSuggestWidget.selectedBackground": "#1d2436",
-        "editorHoverWidget.background": "#10151e",
-        "editorHoverWidget.border": "#263044",
-        "scrollbarSlider.background": "#ffffff14",
-        "scrollbarSlider.hoverBackground": "#ffffff22",
-        "editorBracketMatch.background": "#8b7bff22",
-        "editorBracketMatch.border": "#8b7bff66",
-        "minimap.background": "#0d1118",
-      },
-    };
-    const light = {
-      base: "vs", inherit: true,
-      rules: [
-        { token: "keyword", foreground: "7c3aed", fontStyle: "bold" },
-        { token: "keyword.io", foreground: "2563eb", fontStyle: "bold" },
-        { token: "keyword.operator", foreground: "0e7490", fontStyle: "bold" },
-        { token: "type", foreground: "b45309" },
-        { token: "predefined", foreground: "2563eb" },
-        { token: "constant", foreground: "c2410c", fontStyle: "bold" },
-        { token: "number", foreground: "c2410c" },
-        { token: "string", foreground: "15803d" },
-        { token: "string.char", foreground: "15803d" },
-        { token: "comment", foreground: "94a3b8", fontStyle: "italic" },
-        { token: "operator", foreground: "0e7490" },
-        { token: "operator.assign", foreground: "db2777", fontStyle: "bold" },
-        { token: "identifier", foreground: "171a24" },
-        { token: "delimiter", foreground: "64748b" },
-      ],
-      colors: {
-        "editor.background": "#ffffff",
-        "editor.lineHighlightBackground": "#f4f5fb",
-        "editor.lineHighlightBorder": "#00000000",
-        "editorLineNumber.foreground": "#c3c8d6",
-        "editorLineNumber.activeForeground": "#4a5268",
-        "editorCursor.foreground": "#6d5cf6",
-        "editor.selectionBackground": "#6d5cf633",
-        "editorIndentGuide.background1": "#eceef5",
-        "editorIndentGuide.activeBackground1": "#d4d9e6",
-        "editorGutter.background": "#ffffff",
-      },
-    };
-    monaco.editor.defineTheme("pseudo-dark", dark);
-    monaco.editor.defineTheme("pseudo-light", light);
+    for (const t of THEMES) monaco.editor.defineTheme("pseudo-" + t.id, monacoTheme(t));
 
     // Autocomplete: snippets, keywords, built-ins and names from the program.
     const SNIPPETS = [
@@ -271,7 +193,7 @@
       const ed = monaco.editor.create(host, Object.assign({
         value: opts.value || "",
         language: opts.language || "pseudo",
-        theme: settings.theme === "light" ? "pseudo-light" : "pseudo-dark",
+        theme: "pseudo-" + currentTheme().id,
         automaticLayout: true,
         fontFamily: "'JetBrains Mono', Consolas, monospace",
         fontLigatures: false,
@@ -1606,7 +1528,7 @@
     if (monaco) {
       const v = monaco.editor.create(host, {
         value: res.js, language: "javascript", readOnly: true, automaticLayout: true,
-        theme: settings.theme === "light" ? "pseudo-light" : "pseudo-dark",
+        theme: "pseudo-" + currentTheme().id,
         fontFamily: "'JetBrains Mono', Consolas, monospace", fontSize: 13, minimap: { enabled: false },
         scrollBeyondLastLine: false, padding: { top: 12 }, renderLineHighlight: "none",
       });
@@ -1691,14 +1613,146 @@
     drag($("#gutterH"), "h");
   }
 
+  // ------------------------------------------------------------------ themes
+  const THEMES = window.PSEUDO_THEMES || [];
+  const LEGACY_THEMES = { dark: "midnight", light: "daylight" };
+  function currentTheme() {
+    const id = LEGACY_THEMES[settings.theme] || settings.theme;
+    return THEMES.find((t) => t.id === id) || THEMES[0];
+  }
+  function monacoTheme(t) {
+    const s = t.syntax, u = t.ui, h = (c) => c.replace("#", "").slice(0, 6);
+    const light = t.mode === "light";
+    return {
+      base: light ? "vs" : "vs-dark", inherit: true,
+      rules: [
+        { token: "keyword", foreground: h(s.kw), fontStyle: "bold" },
+        { token: "keyword.io", foreground: h(s.io), fontStyle: "bold" },
+        { token: "keyword.operator", foreground: h(s.op), fontStyle: "bold" },
+        { token: "type", foreground: h(s.ty) },
+        { token: "predefined", foreground: h(s.fn) },
+        { token: "constant", foreground: h(s.num), fontStyle: "bold" },
+        { token: "number", foreground: h(s.num) },
+        { token: "string", foreground: h(s.str) },
+        { token: "string.char", foreground: h(s.str) },
+        { token: "comment", foreground: h(s.com), fontStyle: "italic" },
+        { token: "operator", foreground: h(s.op) },
+        { token: "operator.assign", foreground: h(s.as), fontStyle: "bold" },
+        { token: "identifier", foreground: h(s.id) },
+        { token: "delimiter", foreground: h(s.delim) },
+        // Markdown files
+        { token: "keyword.md", foreground: h(s.kw), fontStyle: "bold" },
+        { token: "strong", fontStyle: "bold" },
+        { token: "emphasis", fontStyle: "italic" },
+        { token: "variable", foreground: h(s.fn) },
+        { token: "string.link", foreground: h(s.io) },
+      ],
+      colors: {
+        "editor.background": u.panel,
+        "editor.foreground": u.text,
+        "editor.lineHighlightBackground": u.lineHi,
+        "editor.lineHighlightBorder": "#00000000",
+        "editorLineNumber.foreground": "#" + h(u.muted) + "99",
+        "editorLineNumber.activeForeground": u.text2,
+        "editor.selectionBackground": u.sel,
+        "editor.inactiveSelectionBackground": "#" + h(u.sel) + "44",
+        "editorCursor.foreground": u.accent,
+        "editorIndentGuide.background1": u.line,
+        "editorIndentGuide.activeBackground1": u.line2,
+        "editorWhitespace.foreground": u.line,
+        "editorGutter.background": u.panel,
+        "editorWidget.background": u.panel2,
+        "editorWidget.border": u.line2,
+        "editorSuggestWidget.background": u.panel2,
+        "editorSuggestWidget.border": u.line2,
+        "editorSuggestWidget.selectedBackground": u.lineHi,
+        "editorHoverWidget.background": u.panel2,
+        "editorHoverWidget.border": u.line2,
+        "scrollbarSlider.background": light ? "#0000001a" : "#ffffff14",
+        "scrollbarSlider.hoverBackground": light ? "#0000002e" : "#ffffff22",
+        "editorBracketMatch.background": "#" + h(u.accent) + "22",
+        "editorBracketMatch.border": "#" + h(u.accent) + "66",
+        "minimap.background": u.panel,
+      },
+    };
+  }
+  function applyTheme() {
+    const t = currentTheme();
+    if (!t) return;
+    const root = document.documentElement, u = t.ui, s = t.syntax;
+    root.dataset.theme = t.mode;
+    root.dataset.themeId = t.id;
+    const set = (k, v) => root.style.setProperty(k, v);
+    const mix = (c, p) => `color-mix(in srgb, ${c} ${p}%, transparent)`;
+    set("--bg", u.bg); set("--panel", u.panel); set("--panel-2", u.panel2); set("--head", u.head);
+    set("--line", u.line); set("--line-2", u.line2);
+    set("--text", u.text); set("--text-2", u.text2); set("--muted", u.muted);
+    set("--accent", u.accent); set("--accent-2", u.accent2); set("--on-accent", u.onAccent);
+    set("--accent-soft", mix(u.accent, t.mode === "light" ? 11 : 15));
+    set("--ok", u.ok); set("--ok-soft", mix(u.ok, 13));
+    set("--err", u.err); set("--err-soft", mix(u.err, 11));
+    set("--warn", u.warn); set("--warn-soft", mix(u.warn, 13));
+    set("--console-in", u.consoleIn);
+    set("--bg-grad", `radial-gradient(1200px 600px at 10% -10%, ${mix(u.accent, 11)}, transparent 60%), radial-gradient(900px 500px at 110% 120%, ${mix(u.accent2, 8)}, transparent 60%)`);
+    for (const k of ["kw", "io", "op", "ty", "fn", "num", "str", "com", "as"]) set("--tk-" + k, s[k]);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = u.bg;
+    if (monaco) monaco.editor.setTheme("pseudo-" + t.id);
+    const name = $("#themeNameOut");
+    if (name) name.textContent = t.name;
+    const dots = $("#themeDots");
+    if (dots) dots.innerHTML = [u.panel, u.accent, u.accent2, s.str].map((c) => `<i style="background:${c}"></i>`).join("");
+    $$(".theme-tile").forEach((el) => el.classList.toggle("active", el.dataset.theme === t.id));
+  }
+  function setTheme(id) {
+    settings.theme = id;
+    saveSettings();
+    applyTheme();
+    if (mdPreviewVisible()) renderMdPreview();
+  }
+  const mdPreviewVisible = () => !$("#mdPreview").hidden;
+  function themeTile(t) {
+    const u = t.ui, s = t.syntax;
+    const c = (col, txt, b) => `<span style="color:${col}${b ? ";font-weight:700" : ""}">${txt}</span>`;
+    const code = [
+      `${c(s.kw, "DECLARE", 1)} ${c(s.id, "Mark")} : ${c(s.ty, "INTEGER")}`,
+      `${c(s.io, "INPUT", 1)} ${c(s.id, "Mark")}`,
+      `${c(s.kw, "IF", 1)} ${c(s.id, "Mark")} ${c(s.op, "&gt;=")} ${c(s.num, "50")} ${c(s.kw, "THEN", 1)}`,
+      `  ${c(s.id, "Pass")} ${c(s.as, "←", 1)} ${c(s.op, "TRUE")}`,
+      `  ${c(s.io, "OUTPUT", 1)} ${c(s.str, '"Well done"')}`,
+      c(s.kw, "ENDIF", 1),
+    ].join("\n");
+    const pane = (body, cls) => `<div class="tt-pane" style="background:${u.panel};border-color:${u.line}"><div class="tt-bar" style="background:${u.head};border-bottom:1px solid ${u.line}"><i style="background:${u.accent}"></i><i style="background:${u.line2}"></i></div><div class="${cls}">${body}</div></div>`;
+    return `<button class="theme-tile" data-theme="${t.id}" title="Use the ${esc(t.name)} theme">
+      <div class="tt-preview" style="background:${u.bg}">
+        ${pane(code, "tt-code")}
+        <div class="tt-side">
+          ${pane(`<span style="color:${u.muted}">72</span>`, "tt-out")}
+          ${pane(`<span style="color:${u.text}">Well done</span>\n<span style="color:${u.ok}">✓ Finished</span>`, "tt-out")}
+        </div>
+        <span class="tt-run" style="background:linear-gradient(135deg, ${u.accent}, ${u.accent2})"></span>
+      </div>
+      <div class="tt-meta"><div><div class="tt-name">${esc(t.name)}</div><div class="tt-tag">${esc(t.tag)}</div></div>
+        <span class="tt-check"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span></div>
+    </button>`;
+  }
+  function openThemes() {
+    $("#themeGridDark").innerHTML = THEMES.filter((t) => t.mode === "dark").map(themeTile).join("");
+    $("#themeGridLight").innerHTML = THEMES.filter((t) => t.mode === "light").map(themeTile).join("");
+    $("#themeModal").hidden = false;
+    applyTheme();
+    const active = $(".theme-tile.active");
+    if (active) active.focus();
+  }
+  function closeThemes() { $("#themeModal").hidden = true; }
+
   // ---------------------------------------------------------------- settings UI
   function applySettings() {
-    document.documentElement.dataset.theme = settings.theme;
+    applyTheme();
     $("#fontSizeOut").textContent = settings.fontSize;
     $$("[data-setting]").forEach((el) => { el.checked = !!settings[el.dataset.setting]; });
     $("#sbMode").textContent = settings.strict ? "Strict declarations" : "Lenient declarations";
     if (monaco) {
-      monaco.editor.setTheme(settings.theme === "light" ? "pseudo-light" : "pseudo-dark");
       editor.raw.updateOptions({
         fontSize: settings.fontSize, lineHeight: Math.round(settings.fontSize * 1.65),
         wordWrap: settings.wordWrap ? "on" : "off", minimap: { enabled: settings.minimap },
@@ -1723,10 +1777,12 @@
       saveSettings();
       applySettings();
     }));
-    $("#btnTheme").addEventListener("click", () => {
-      settings.theme = settings.theme === "dark" ? "light" : "dark";
-      saveSettings();
-      applySettings();
+    $("#btnTheme").addEventListener("click", openThemes);
+    $("#btnThemeRow").addEventListener("click", (e) => { e.preventDefault(); closeMenus(); openThemes(); });
+    $("#themeModal").addEventListener("click", (e) => {
+      if (e.target === e.currentTarget || e.target.closest("[data-close]")) { closeThemes(); return; }
+      const tile = e.target.closest(".theme-tile");
+      if (tile) setTheme(tile.dataset.theme);
     });
   }
 
@@ -1844,7 +1900,7 @@
         e.preventDefault();
         toggleMdPreview();
       }
-      else if (e.key === "Escape") { closeMenus(); closeModal(); }
+      else if (e.key === "Escape") { closeMenus(); closeModal(); closeThemes(); }
     });
     if (editor.kind === "monaco") {
       const K = monaco.KeyMod, C = monaco.KeyCode;
@@ -1861,7 +1917,7 @@
   async function start(m) {
     monaco = m;
     if (monaco) defineLanguage();
-    document.documentElement.dataset.theme = settings.theme;
+    applyTheme();
 
     const firstVisit = store.get("tabs", null) === null && store.get("code", null) === null;
     const welcome = window.PSEUDO_EXAMPLES[0];

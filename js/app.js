@@ -14,7 +14,7 @@
   };
 
   // --------------------------------------------------------------- settings
-  const DEFAULTS = { theme: "midnight", fontSize: 15, autoArrow: true, wordWrap: false, minimap: false, strict: false, interactive: true, clearOnRun: true };
+  const DEFAULTS = { theme: "midnight", fontSize: 15, autoArrow: true, wordWrap: false, minimap: false, strict: false, interactive: true, clearOnRun: true, buddy: true, buddyChatty: true };
   const settings = Object.assign({}, DEFAULTS, store.get("settings", {}));
   const saveSettings = () => store.set("settings", settings);
 
@@ -1079,6 +1079,7 @@
     updateSummary();
     if (firstBad && !openTests.has(firstBad.id)) { openTests.add(firstBad.id); refreshCard(firstBad); }
     toast(ac === tests.length ? `All ${ac} tests passed` : `${ac} of ${tests.length} tests passed`, ac === tests.length ? undefined : "err");
+    if (window.Buddy) Buddy.event("tests", { passed: ac, total: tests.length });
   }
 
   function addTest() {
@@ -1338,11 +1339,13 @@
       sysLine(`<span class="pill ok">✓ Finished</span><span>in ${t}</span>`, "done");
       setStatus("ok", `Finished · ${t}`);
       $("#sbTime").textContent = `Last run: ${t}`;
+      if (window.Buddy) Buddy.event("run-ok");
     } else {
       showError(m.error, m.phase);
       markErrorLine(m.error.line);
       if (m.error.line && m.phase === "compile" && !mobileQuery.matches) editor.revealLine(m.error.line, m.error.col || 1);
       setStatus("error", m.phase === "compile" ? "Didn't compile" : `Error · line ${m.error.line}`);
+      if (window.Buddy) Buddy.event("run-error", { error: m.error, phase: m.phase });
     }
   }
 
@@ -1648,9 +1651,9 @@
         { token: "string.link", foreground: h(s.io) },
       ],
       colors: {
-        "editor.background": u.panel,
+        "editor.background": hasPanelTexture(t) ? "#00000000" : u.panel,
         "editor.foreground": u.text,
-        "editor.lineHighlightBackground": u.lineHi,
+        "editor.lineHighlightBackground": hasPanelTexture(t) ? "#" + h(u.lineHi) + "b3" : u.lineHi,
         "editor.lineHighlightBorder": "#00000000",
         "editorLineNumber.foreground": "#" + h(u.muted) + "99",
         "editorLineNumber.activeForeground": u.text2,
@@ -1660,7 +1663,7 @@
         "editorIndentGuide.background1": u.line,
         "editorIndentGuide.activeBackground1": u.line2,
         "editorWhitespace.foreground": u.line,
-        "editorGutter.background": u.panel,
+        "editorGutter.background": hasPanelTexture(t) ? "#00000000" : u.panel,
         "editorWidget.background": u.panel2,
         "editorWidget.border": u.line2,
         "editorSuggestWidget.background": u.panel2,
@@ -1673,9 +1676,45 @@
         "editorBracketMatch.background": "#" + h(u.accent) + "22",
         "editorBracketMatch.border": "#" + h(u.accent) + "66",
         "minimap.background": u.panel,
+        "editorStickyScroll.background": u.panel,
       },
     };
   }
+  // Builds a CSS background-image list from a theme's texture layers.
+  const texCache = new Map();
+  function textureCss(layers) {
+    if (!layers || !layers.length) return "none";
+    const key = JSON.stringify(layers);
+    if (texCache.has(key)) return texCache.get(key);
+    const rgb = (hex) => { const n = parseInt(hex.slice(1, 7), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255].map((x) => x.toFixed(3)); };
+    const css = layers.map((L) => {
+      let w = L.w || 300, h = L.h || 300, body = "";
+      if (L.t === "noise") {
+        const [r, g, b] = rgb(L.c);
+        body = `<filter id='f' x='0' y='0' width='100%' height='100%'><feTurbulence type='${L.type}' baseFrequency='${L.f[0]} ${L.f[1]}' numOctaves='${L.o}' seed='${L.s}' stitchTiles='stitch'/>`
+          + `<feColorMatrix type='matrix' values='0 0 0 0 ${r} 0 0 0 0 ${g} 0 0 0 0 ${b} ${L.a[0]} 0 0 0 ${L.a[1]}'/></filter>`
+          + `<rect width='100%' height='100%' filter='url(#f)'/>`;
+      } else if (L.t === "grid") {
+        w = h = L.size;
+        body = `<path d='M ${L.size} 0 L 0 0 0 ${L.size}' fill='none' stroke='${L.c}' stroke-opacity='${L.op}' stroke-width='1'/>`;
+      } else if (L.t === "lines") {
+        w = 8; h = L.gap;
+        body = `<rect width='8' height='1' fill='${L.c}' fill-opacity='${L.op}'/>`;
+      } else if (L.t === "dots") {
+        w = h = L.size;
+        body = `<circle cx='${L.size / 2}' cy='${L.size / 2}' r='1' fill='${L.c}' fill-opacity='${L.op}'/>`;
+      } else if (L.t === "linen") {
+        w = h = L.gap * 2;
+        body = `<path d='M0 0.5 H${w} M0.5 0 V${h}' stroke='${L.c}' stroke-opacity='${L.op}' stroke-width='1'/><path d='M0 ${L.gap + 0.5} H${w}' stroke='${L.c}' stroke-opacity='${L.op / 2}' stroke-width='1'/>`;
+      }
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'>${body}</svg>`;
+      return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+    }).join(", ");
+    texCache.set(key, css);
+    return css;
+  }
+  const hasPanelTexture = (t) => !!(t.texture && t.texture.panel && t.texture.panel.length);
+
   function applyTheme() {
     const t = currentTheme();
     if (!t) return;
@@ -1695,6 +1734,9 @@
     set("--console-in", u.consoleIn);
     set("--bg-grad", `radial-gradient(1200px 600px at 10% -10%, ${mix(u.accent, 11)}, transparent 60%), radial-gradient(900px 500px at 110% 120%, ${mix(u.accent2, 8)}, transparent 60%)`);
     for (const k of ["kw", "io", "op", "ty", "fn", "num", "str", "com", "as"]) set("--tk-" + k, s[k]);
+    set("--tex-page", textureCss(t.texture && t.texture.page));
+    set("--tex-panel", textureCss(t.texture && t.texture.panel));
+    root.classList.toggle("textured", hasPanelTexture(t));
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = u.bg;
     if (monaco) monaco.editor.setTheme("pseudo-" + t.id);
@@ -1709,6 +1751,7 @@
     saveSettings();
     applyTheme();
     if (mdPreviewVisible()) renderMdPreview();
+    if (window.Buddy) Buddy.setTheme(currentTheme(), true);
   }
   const mdPreviewVisible = () => !$("#mdPreview").hidden;
   function themeTile(t) {
@@ -1763,6 +1806,25 @@
       editor.raw.style.whiteSpace = settings.wordWrap ? "pre-wrap" : "pre";
     }
     $("#console").style.fontSize = Math.max(11, settings.fontSize - 1.5) + "px";
+    if (buddyReady) Buddy.setOptions({ enabled: settings.buddy, chatty: settings.buddyChatty });
+  }
+  let buddyReady = false;
+  function initBuddy() {
+    if (!window.Buddy) return;
+    Buddy.init({
+      E,
+      getTheme: currentTheme,
+      options: () => ({ enabled: settings.buddy, chatty: settings.buddyChatty }),
+      getCode: () => (isMdTab() ? "" : editor.getValue()),
+      getProblems: () => lastProblems,
+      getLine: codeLine,
+      revealLine: (n) => { showOnMobile("code"); editor.revealLine(n, 1); },
+      insertCode: (code) => { showOnMobile("code"); editor.insert(code + "\n"); },
+      hasTests: () => tests.length > 0,
+      runTests: runAllTests,
+      generateTests: () => { switchTab("top", "tests"); showOnMobile("input"); generateTests(); },
+    });
+    buddyReady = true;
   }
   function initSettingsUI() {
     $$("[data-setting]").forEach((el) => el.addEventListener("change", () => {
@@ -1971,6 +2033,7 @@
     switchTab("bottom", "output");
     await loadFromHash();
     runDiagnostics();
+    initBuddy();
     editor.focus();
 
     // Toolbar wiring

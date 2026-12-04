@@ -44,9 +44,15 @@ in the same layout as the USACO IDE.
 - **Markdown notes.** Name a tab `something.md` and press **Ctrl+Shift+V** (or the Preview button) to see it formatted,
   with headings, lists, task lists, tables, quotes, links and syntax-coloured code blocks.
 - **Virtual files.** A Files tab holds text files that programs can read and write; create, edit, upload and download them.
-- **Themes.** Twelve original themes (Midnight, Emerald Board, Walnut, Ocean Depths, Neon Arcade, Glacier, Ember,
-  High Contrast, Daylight, Sakura, Parchment and Mint) restyle the whole IDE and the code colours. Pick one from the
-  palette button; the choice is saved in the browser.
+- **Themes and textures.** Thirteen original themes (Midnight, Marble, Emerald Board, Walnut, Ocean Depths, Neon Arcade,
+  Glacier, Ember, High Contrast, Daylight, Sakura, Parchment and Mint) restyle the whole IDE and the code colours. Most
+  have a texture (marble veins, wood grain, paper, frost, scanlines…) drawn in the browser with SVG noise, so no images
+  are downloaded. Pick one from the palette button; the choice is saved in the browser.
+- **Compiler buddy.** A small character in the corner that changes with the theme: Nyx the owl, Castell the marble rook,
+  Hazel the fox, BYTE-7 the robot and nine more, each with its own look and way of talking. It reacts to errors, fixes
+  and test results, explains errors in plain words, gives hints (unclosed blocks, `=` instead of `←`, totals with no
+  starting value, WHILE loops that never stop) and answers common pseudocode questions with snippets you can insert.
+  It runs on simple rules in the browser. Turn it off, or stop it popping up, in Settings.
 - **Editor comforts.** Monaco editor with syntax colouring, autocomplete and snippets, hover docs for built-ins,
   `<-` turning into `←` as you type, one-click formatting to Cambridge indentation, 12 example programs,
   a syntax guide with insertable snippets, light and dark themes, share links, autosave and resizable panels.
@@ -84,6 +90,7 @@ node tests/run.js --show   # also print each example's output
 | `js/engine.js` | Tokenizer, parser, compiler to JavaScript, runtime and formatter |
 | `js/app.js` | IDE: editor setup, runner, console, files, settings |
 | `js/examples.js` | Example programs and the syntax guide content |
-| `js/themes.js` | Colour palettes for the themes |
+| `js/themes.js` | Colour palettes and textures for the themes |
+| `js/buddy.js` | The compiler buddy: characters, reactions, hints and answers |
 | `tests/run.js` | Engine tests |
 | `tools/serve.js` | Tiny local web server |

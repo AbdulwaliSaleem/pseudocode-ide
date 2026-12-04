@@ -91,6 +91,8 @@
           <div class="dropdown settings" role="menu">
             <div class="set-title">Look</div>
             <button class="set-row set-theme" id="btnThemeRow"><span>Theme<small id="themeNameOut">Midnight</small></span><span class="theme-dots" id="themeDots"></span></button>
+            <label class="set-row"><span>Compiler buddy<small>A helper that changes with the theme</small></span><input type="checkbox" class="switch" data-setting="buddy"></label>
+            <label class="set-row"><span>Buddy pops up with tips</span><input type="checkbox" class="switch" data-setting="buddyChatty"></label>
             <div class="set-title">Editor</div>
             <label class="set-row"><span>Font size</span>
               <span class="stepper"><button data-font="-1">−</button><output id="fontSizeOut">15</output><button data-font="1">+</button></span>
@@ -317,6 +319,7 @@
   <script src="js/engine.js"></script>
   <script src="js/examples.js"></script>
   <script src="js/themes.js"></script>
+  <script src="js/buddy.js"></script>
   <script src="js/app.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
   <script>

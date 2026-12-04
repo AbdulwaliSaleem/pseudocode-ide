@@ -95,5 +95,85 @@
       syntax: { kw: "#ffd400", io: "#00e5ff", op: "#ffffff", ty: "#ff9df5", fn: "#00e5ff", num: "#ffab40", str: "#3dff7a", com: "#a6a6a6", as: "#ff4d4d", id: "#ffffff", delim: "#d9d9d9" },
     },
   ];
+  // A second dark stone theme, inspired by marble boards.
+  THEMES.splice(2, 0, {
+    id: "marble", name: "Marble", mode: "dark", tag: "Veined grey stone",
+    ui: { bg: "#1d1d1f", panel: "#2a2a2d", panel2: "#303034", head: "#2e2e31", line: "#3d3d42", line2: "#505057",
+      text: "#f1f0ee", text2: "#c9c7c3", muted: "#8e8b86", accent: "#d9d4ca", accent2: "#9aa3ad", onAccent: "#1d1d1f",
+      ok: "#9fd3a0", err: "#f08a8a", warn: "#e8c77a", consoleIn: "#e3dccf", lineHi: "#333337", sel: "#77706688" },
+    syntax: { kw: "#e8e2d6", io: "#b9c6d3", op: "#c8bfb0", ty: "#e3c98f", fn: "#b9c6d3", num: "#e0a68a", str: "#b5d1a8", com: "#7d7a75", as: "#f2a6a0", id: "#f1f0ee", delim: "#a29f9a" },
+  });
+
+  // Textures are drawn in code (SVG noise filters and patterns), one layer list
+  // for the page background and one for the panels.
+  //   noise: type (fractalNoise | turbulence), f (frequency x, y), o (octaves),
+  //          s (seed), c (colour), a ([slope, offset]: alpha = slope * noise + offset)
+  //   grid / lines / dots: simple repeating patterns
+  const TEXTURES = {
+    midnight: {
+      page: [{ t: "noise", type: "turbulence", f: [0.9, 0.9], o: 1, s: 3, c: "#ffffff", a: [14, -11.2], w: 420, h: 420 },
+             { t: "noise", type: "fractalNoise", f: [0.8, 0.8], o: 2, s: 1, c: "#ffffff", a: [0.09, -0.02] }],
+      panel: [{ t: "noise", type: "fractalNoise", f: [0.85, 0.85], o: 2, s: 5, c: "#ffffff", a: [0.07, -0.015] }],
+    },
+    emerald: {
+      page: [{ t: "noise", type: "fractalNoise", f: [0.008, 0.008], o: 3, s: 7, c: "#000000", a: [0.9, -0.25], w: 600, h: 600 },
+             { t: "noise", type: "turbulence", f: [0.005, 0.012], o: 4, s: 11, c: "#d6ecc4", a: [-4.2, 0.62], w: 600, h: 600 }],
+      panel: [{ t: "noise", type: "turbulence", f: [0.004, 0.01], o: 4, s: 21, c: "#d6ecc4", a: [-3.6, 0.3], w: 700, h: 700 },
+              { t: "noise", type: "fractalNoise", f: [0.012, 0.012], o: 3, s: 9, c: "#000000", a: [0.6, -0.2], w: 700, h: 700 }],
+    },
+    marble: {
+      page: [{ t: "noise", type: "fractalNoise", f: [0.007, 0.007], o: 4, s: 2, c: "#000000", a: [1.1, -0.3], w: 640, h: 640 },
+             { t: "noise", type: "turbulence", f: [0.004, 0.009], o: 5, s: 4, c: "#f4f1ea", a: [-4.6, 0.75], w: 640, h: 640 },
+             { t: "noise", type: "fractalNoise", f: [0.6, 0.6], o: 2, s: 8, c: "#ffffff", a: [0.12, -0.03] }],
+      panel: [{ t: "noise", type: "turbulence", f: [0.003, 0.008], o: 5, s: 14, c: "#f4f1ea", a: [-4, 0.34], w: 760, h: 760 },
+              { t: "noise", type: "fractalNoise", f: [0.009, 0.009], o: 4, s: 6, c: "#000000", a: [0.8, -0.24], w: 760, h: 760 }],
+    },
+    walnut: {
+      page: [{ t: "noise", type: "fractalNoise", f: [0.004, 0.1], o: 3, s: 5, c: "#000000", a: [1.4, -0.5], w: 600, h: 300 },
+             { t: "noise", type: "turbulence", f: [0.003, 0.07], o: 3, s: 9, c: "#e0a15a", a: [-2.6, 0.32], w: 600, h: 300 }],
+      panel: [{ t: "noise", type: "fractalNoise", f: [0.003, 0.08], o: 3, s: 12, c: "#000000", a: [1, -0.38], w: 700, h: 300 },
+              { t: "noise", type: "turbulence", f: [0.002, 0.06], o: 3, s: 17, c: "#e0a15a", a: [-2, 0.14], w: 700, h: 300 }],
+    },
+    ocean: {
+      page: [{ t: "noise", type: "turbulence", f: [0.011, 0.016], o: 2, s: 4, c: "#5ec8ff", a: [-3.2, 0.42], w: 500, h: 500 }],
+      panel: [{ t: "noise", type: "turbulence", f: [0.009, 0.013], o: 2, s: 8, c: "#5ec8ff", a: [-3, 0.16], w: 560, h: 560 }],
+    },
+    neon: {
+      page: [{ t: "grid", c: "#ff4fd8", size: 34, op: 0.09 }, { t: "lines", c: "#3df5ff", gap: 4, op: 0.035 }],
+      panel: [{ t: "lines", c: "#ffffff", gap: 3, op: 0.025 }],
+    },
+    glacier: {
+      page: [{ t: "noise", type: "fractalNoise", f: [0.035, 0.035], o: 5, s: 3, c: "#ffffff", a: [0.55, -0.2] },
+             { t: "noise", type: "turbulence", f: [0.02, 0.05], o: 3, s: 6, c: "#cfe6ff", a: [-2.4, 0.2] }],
+      panel: [{ t: "noise", type: "fractalNoise", f: [0.04, 0.04], o: 4, s: 9, c: "#ffffff", a: [0.32, -0.12] }],
+    },
+    ember: {
+      page: [{ t: "noise", type: "fractalNoise", f: [0.015, 0.015], o: 4, s: 2, c: "#000000", a: [1, -0.32] },
+             { t: "noise", type: "turbulence", f: [0.5, 0.5], o: 1, s: 7, c: "#ff7a2f", a: [16, -12.6], w: 380, h: 380 }],
+      panel: [{ t: "noise", type: "fractalNoise", f: [0.6, 0.6], o: 3, s: 4, c: "#ffffff", a: [0.08, -0.02] }],
+    },
+    daylight: {
+      page: [{ t: "dots", c: "#1e2a55", size: 22, op: 0.07 }],
+      panel: null,
+    },
+    sakura: {
+      page: [{ t: "noise", type: "turbulence", f: [0.012, 0.18], o: 2, s: 5, c: "#d6457f", a: [-3, 0.22] },
+             { t: "noise", type: "fractalNoise", f: [0.5, 0.5], o: 2, s: 3, c: "#a0405f", a: [0.1, -0.03] }],
+      panel: [{ t: "noise", type: "turbulence", f: [0.01, 0.16], o: 2, s: 8, c: "#d6457f", a: [-2.6, 0.09] }],
+    },
+    parchment: {
+      page: [{ t: "noise", type: "fractalNoise", f: [0.006, 0.006], o: 3, s: 2, c: "#7a4a1a", a: [0.7, -0.22], w: 600, h: 600 },
+             { t: "noise", type: "fractalNoise", f: [0.06, 0.06], o: 5, s: 6, c: "#6b4a1f", a: [0.5, -0.17] }],
+      panel: [{ t: "noise", type: "fractalNoise", f: [0.05, 0.05], o: 5, s: 9, c: "#6b4a1f", a: [0.34, -0.12] },
+              { t: "noise", type: "fractalNoise", f: [0.008, 0.008], o: 3, s: 4, c: "#7a4a1a", a: [0.4, -0.15], w: 600, h: 600 }],
+    },
+    mint: {
+      page: [{ t: "linen", c: "#0f9d74", gap: 5, op: 0.06 }],
+      panel: [{ t: "linen", c: "#0f9d74", gap: 5, op: 0.025 }],
+    },
+    contrast: null,
+  };
+  THEMES.forEach((t) => { t.texture = TEXTURES[t.id] || null; });
+
   window.PSEUDO_THEMES = THEMES;
 })();

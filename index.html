@@ -45,6 +45,8 @@
             <button data-action="download"><span>Download code (.txt)</span></button>
             <div class="sep"></div>
             <button data-action="share"><span>Copy share link</span></button>
+            <button data-action="flowchart"><span>Flowchart</span></button>
+            <button data-action="exam"><span>Exam mode</span></button>
             <button data-action="viewjs"><span>View compiled JavaScript</span></button>
             <button data-action="format"><span>Format code</span><kbd>Shift Alt F</kbd></button>
             <button data-action="mdpreview"><span>Markdown preview</span><kbd>Ctrl Shift V</kbd></button>
@@ -69,6 +71,9 @@
       <div class="actions">
         <button class="btn icon" id="btnFormat" title="Format code (Shift+Alt+F)">
           <svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M8 12h12M8 18h12M4 12h.01M4 18h.01"/></svg>
+        </button>
+        <button class="btn icon" id="btnExam" title="Exam mode: a timed question, marked against a mark scheme">
+          <svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6M12 2v3"/></svg>
         </button>
         <button class="btn icon" id="btnFlow" title="Flowchart of this program">
           <svg class="i" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="5" rx="2.5"/><path d="M12 7v3M12 10l5 4-5 4-5-4z"/><path d="M12 18v4"/></svg>
@@ -346,6 +351,36 @@
       </div>
       <div class="flow-body" id="flowBody"><div class="flow-canvas" id="flowCanvas"></div></div>
     </div>
+  </div>
+
+  <div class="modal" id="examModal" hidden>
+    <div class="modal-card exam-modal">
+      <div class="modal-head">
+        <div>
+          <div class="modal-title">Exam mode</div>
+          <div class="modal-sub">A new Paper 2 style question against the clock. When you submit, your answer is run on hidden tests and marked against a mark scheme.</div>
+        </div>
+        <button class="btn icon" data-close title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div class="exam-form">
+        <label class="ex-field"><span>Topic</span><select id="examTopic"><option value="mixed">Mixed scenario (Paper 2 style)</option><option value="totalling">Totalling and counting</option><option value="maxmin">Max, min and average</option><option value="validation">Validation</option><option value="arrays">1D arrays</option><option value="arrays2d">2D arrays</option><option value="strings">String handling</option><option value="search">Linear search</option><option value="sort">Bubble sort</option><option value="selection">IF and CASE</option><option value="loops">Loops</option><option value="subroutines">Procedures and functions</option><option value="files">File handling</option></select></label>
+        <div class="ex-field"><span>Length</span>
+          <label class="ex-len"><input type="radio" name="examLen" value="short" checked><b>Short</b><small>about 6 marks · 12 minutes</small></label>
+          <label class="ex-len"><input type="radio" name="examLen" value="long"><b>Long</b><small>15 marks · 30 minutes, like the last question of Paper 2</small></label>
+        </div>
+        <ul class="ex-rules"><li>The question opens in a new tab, with an empty answer tab next to it.</li><li>You can run your code, but the buddy won't give hints and the tests stay hidden.</li><li>When time runs out, your answer is submitted for you.</li></ul>
+        <div class="ex-noai" id="examNoAi" hidden>Exam mode needs the AI switched on for this site (a Gemini key in Vercel).</div>
+        <div class="ex-actions"><span id="examMsg"></span><button class="btn accent" id="examStart">Start the exam</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="exam-bar" id="examBar" hidden>
+    <svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>
+    <span class="ex-title" id="examTitle"></span>
+    <span class="ex-clock" id="examClock">0:00</span>
+    <button class="ex-submit" id="examSubmit">Submit</button>
+    <button class="ex-quit" id="examQuit" title="Quit the exam">×</button>
   </div>
 
   <div class="modal" id="themeModal" hidden>

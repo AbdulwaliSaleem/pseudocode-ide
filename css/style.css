@@ -656,7 +656,8 @@ body.resizing-h { cursor: row-resize; }
   .app { height: 100vh; height: 100dvh; }
   .topbar { gap: 2px; padding: 0 8px; height: 54px; }
   .brand { padding-right: 2px; }
-  .brand-text, .file-chip, #btnFormat, #btnJs, #btnShare, .statusbar { display: none; }
+  .brand-text, .file-chip, #btnFormat, #btnJs, #btnShare, #btnFlow, #btnExam, .statusbar { display: none; }
+  .actions .btn.star { display: none !important; }
   .btn.star { width: 32px; padding: 0; justify-content: center; border-color: transparent; background: transparent; margin-right: 0; }
   .btn.star .star-count { display: none !important; }
   .btn.run { margin-left: 4px; padding: 0 12px 0 8px; }
@@ -991,3 +992,44 @@ table.trace tr.err td { background: var(--err-soft); }
 .fc-node[data-line] { cursor: pointer; }
 .fc-node[data-line]:hover .fc-shape { filter: brightness(1.25); stroke-width: 2.4; }
 @media (max-width: 860px) { .flow-modal { width: 100vw; height: 100%; } }
+
+/* ---------------------------------------------------------------- exam mode */
+.exam-modal { width: min(560px, 100%); }
+.exam-form { padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 14px; }
+.ex-field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.ex-field select { height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 500; }
+.ex-len { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line-2); cursor: pointer; color: var(--text); font-size: 13.5px; }
+.ex-len input { grid-row: span 2; accent-color: var(--accent); }
+.ex-len small { color: var(--muted); font-weight: 400; font-size: 12px; }
+.ex-len:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.ex-rules { margin: 0; padding-left: 18px; color: var(--text-2); font-size: 12.5px; line-height: 1.7; }
+.ex-noai { padding: 10px 12px; border-radius: 9px; background: var(--warn-soft); color: var(--text); font-size: 12.5px; }
+.ex-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+#examMsg { font-size: 12.5px; color: var(--muted); margin-right: auto; }
+
+.topbar .exam-bar { position: static; transform: none; margin: 0 auto; flex: 0 1 auto; min-width: 0; box-shadow: none; }
+.exam-bar {
+  position: fixed; top: 9px; left: 50%; transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 10px;
+  height: 38px; padding: 0 6px 0 12px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--panel-2); box-shadow: 0 8px 24px rgba(0,0,0,.3); max-width: 46vw;
+}
+.exam-bar[hidden] { display: none; }
+.exam-bar .i { width: 16px; height: 16px; color: var(--accent); flex: none; }
+.ex-title { font-size: 12.5px; font-weight: 600; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ex-clock { font-family: var(--mono, ui-monospace, monospace); font-weight: 700; font-size: 14px; color: var(--text); font-variant-numeric: tabular-nums; }
+.exam-bar.warn .ex-clock { color: var(--warn); }
+.exam-bar.late { border-color: var(--err); animation: ex-pulse 1s ease-in-out infinite; }
+.exam-bar.late .ex-clock { color: var(--err); }
+@keyframes ex-pulse { 50% { box-shadow: 0 0 0 4px var(--err-soft); } }
+.ex-submit { height: 28px; padding: 0 14px; border-radius: 999px; border: none; cursor: pointer; font-weight: 700; font-size: 12.5px; background: var(--accent); color: var(--on-accent, #fff); white-space: nowrap; }
+.ex-submit:disabled { opacity: .6; cursor: progress; }
+.ex-quit { width: 26px; height: 26px; border-radius: 50%; border: none; background: transparent; color: var(--muted); font-size: 17px; cursor: pointer; }
+.ex-quit:hover { background: var(--active); color: var(--text); }
+@media (max-width: 860px) {
+  .exam-bar { top: auto; bottom: calc(86px + env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); }
+  body.in-exam .buddy { bottom: calc(136px + env(safe-area-inset-bottom)); }
+  body.debugging.in-exam .dbg-bar { bottom: calc(132px + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 861px) and (max-width: 1240px) {
+  body.in-exam #btnFormat, body.in-exam #btnJs, body.in-exam #btnShare, body.in-exam .btn.star { display: none; }
+  .topbar .ex-title { display: none; }
+}

@@ -1837,6 +1837,179 @@
       host.appendChild(pre);
     }
   }
+  // ------------------------------------------------------------- exam mode
+  // A timed, exam-style question written by the AI. On submit the answer is run on
+  // hidden tests and marked by the AI against a mark-scheme-style list of points.
+  const Exam = (() => {
+    const LENGTHS = { short: { mins: 12, label: "Short question · about 6 marks · 12 minutes" }, long: { mins: 30, label: "Long question · 15 marks · 30 minutes" } };
+    let state = store.get("exam", null), timer = null, confirmAt = { submit: 0, quit: 0 }, busy = false;
+    const save = () => store.set("exam", state);
+    const fmtClock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+
+    function openStart() {
+      if (state) { toast("An exam is already running. Submit or quit it first.", "err"); return; }
+      const ai = window.Buddy && Buddy.aiOn && Buddy.aiOn();
+      $("#examNoAi").hidden = !!ai;
+      $("#examStart").disabled = !ai;
+      $("#examMsg").textContent = "";
+      $("#examModal").hidden = false;
+    }
+    async function start() {
+      if (busy) return;
+      const topic = $("#examTopic").value, size = $("input[name=examLen]:checked").value;
+      busy = true;
+      $("#examStart").disabled = true;
+      $("#examMsg").textContent = size === "long" ? "Writing your exam question… this can take up to a minute." : "Writing your exam question…";
+      let j = {}, r = null;
+      try {
+        r = await fetch("/api/buddy", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "practice", topic, size, exam: true }) });
+        j = await r.json().catch(() => ({}));
+      } catch { r = null; }
+      busy = false;
+      $("#examStart").disabled = false;
+      const task = j.task;
+      if (!r || !r.ok || !task || !task.markScheme || !task.markScheme.length) {
+        $("#examMsg").textContent = r && r.status === 429 ? "Too many requests just now. Wait a few minutes and try again." : (j.error || "Couldn't make the exam question. Please try again.");
+        return;
+      }
+      // Expected outputs for the hidden tests come from running the model answer.
+      const tests = [];
+      for (const t of task.tests || []) {
+        let expected = t.expected || "";
+        if (task.solution) { const m = await runCase(task.solution, t.input, 5000); if (!m.tle && !m.error) expected = m.out; }
+        tests.push({ name: t.name, input: t.input, expected });
+      }
+      const base = slugName(task.title);
+      const marks = task.markScheme.reduce((a, m) => a + m.marks, 0);
+      const mdTab = openTab(base + "-exam.md", `# ${task.title} (${marks} marks)\n\n${task.question.trim()}\n\n---\n*Exam mode: write your answer in **${base}-exam.pseudo**. You can run your code, but the tests are hidden until you submit. Time allowed: ${LENGTHS[size].mins} minutes.*\n`);
+      if (mdTab) mdTab.preview = true;
+      const ansTab = openTab(base + "-exam.pseudo", task.starter && task.starter.trim() ? task.starter : "// Write your answer here\n");
+      state = { title: task.title, question: task.question, markScheme: task.markScheme, marks, solution: task.solution, tests, size,
+        startedAt: Date.now(), endsAt: Date.now() + LENGTHS[size].mins * 60000, tabId: ansTab.id };
+      save();
+      $("#examModal").hidden = true;
+      renderTabs();
+      showOnMobile("code");
+      showBar();
+      if (window.Buddy) Buddy.setExam(true);
+      toast(`Exam started: ${LENGTHS[size].mins} minutes. Good luck!`);
+    }
+
+    function showBar() {
+      const bar = $("#examBar");
+      if (!state) { bar.hidden = true; clearInterval(timer); document.body.classList.remove("in-exam"); return; }
+      bar.hidden = false;
+      document.body.classList.add("in-exam");
+      $("#examTitle").textContent = state.title;
+      clearInterval(timer);
+      const tick = () => {
+        const left = state.endsAt - Date.now();
+        $("#examClock").textContent = fmtClock(left);
+        bar.classList.toggle("warn", left < 5 * 60000);
+        bar.classList.toggle("late", left < 60000);
+        if (left <= 0 && !busy) { clearInterval(timer); toast("Time's up! Submitting your answer…"); submit(true); }
+      };
+      tick();
+      timer = setInterval(tick, 1000);
+    }
+
+    function answerCode() {
+      const t = fileTabs.find((x) => x.id === state.tabId);
+      if (!t) return "";
+      if (t === activeTab) syncActiveTab();
+      return t.code || "";
+    }
+
+    async function submit(force) {
+      if (!state || busy) return;
+      if (!force && Date.now() - confirmAt.submit > 3500) {
+        confirmAt.submit = Date.now();
+        $("#examSubmit").textContent = "Sure? Submit";
+        setTimeout(() => { $("#examSubmit").textContent = "Submit"; }, 3500);
+        return;
+      }
+      busy = true;
+      $("#examSubmit").textContent = "Marking…";
+      $("#examSubmit").disabled = true;
+      const code = answerCode();
+      const used = Math.min(Date.now(), state.endsAt) - state.startedAt;
+      // 1. hidden tests
+      const results = [];
+      for (const t of state.tests) {
+        const m = await runCase(code, t.input, 5000);
+        const got = m.tle ? "(took too long)" : m.error ? `(error: ${m.error.message})` : m.out;
+        results.push({ name: t.name, input: t.input, expected: t.expected, got, pass: !m.tle && !m.error && normOut(m.out) === normOut(t.expected) });
+      }
+      const passed = results.filter((r) => r.pass).length;
+      const testText = results.map((r) => `${r.pass ? "PASS" : "FAIL"} ${r.name} | input: ${r.input.replace(/\n/g, ", ")} | expected: ${r.expected.trim().replace(/\n/g, " / ")} | got: ${String(r.got).trim().replace(/\n/g, " / ")}`).join("\n");
+      // 2. AI marking
+      let res = null, err = "";
+      try {
+        const r = await fetch("/api/buddy", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "mark", question: state.question, markScheme: state.markScheme, code, tests: testText }) });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok && j.result) res = j.result; else err = r.status === 429 ? "Too many requests just now." : (j.error || "Marking failed.");
+      } catch { err = "Couldn't reach the marker."; }
+      busy = false;
+      $("#examSubmit").disabled = false;
+      $("#examSubmit").textContent = "Submit";
+      if (!res) {
+        toast(`${err} Your answer is safe: press Submit again to retry.`, "err");
+        return;
+      }
+      const rows = res.points.map((p) => `| ${p.awarded >= p.marks ? "✅" : p.awarded > 0 ? "🟡" : "❌"} ${p.point.replace(/\|/g, "/")} | ${p.awarded}/${p.marks} | ${(p.comment || "").replace(/\|/g, "/")} |`).join("\n");
+      const testRows = results.map((r) => `| ${r.pass ? "✅" : "❌"} ${r.name.replace(/\|/g, "/")} | ${r.input.replace(/\n/g, ", ").replace(/\|/g, "/") || "(none)"} | ${r.expected.trim().replace(/\n/g, " / ").replace(/\|/g, "/")} | ${String(r.got).trim().replace(/\n/g, " / ").replace(/\|/g, "/")} |`).join("\n");
+      const pct = Math.round((res.score / res.outOf) * 100);
+      const md = `# Exam result: ${state.title}\n\n**Score: ${res.score} / ${res.outOf}** (${pct}%) · time used ${fmtClock(used)} of ${LENGTHS[state.size].mins}:00 · hidden tests passed ${passed} / ${results.length}\n\n${res.summary || ""}\n\n## Mark scheme\n\n| Marking point | Marks | Examiner's comment |\n|---|---|---|\n${rows}\n` +
+        (res.improve && res.improve.length ? `\n## To improve\n\n${res.improve.map((x) => "- " + x).join("\n")}\n` : "") +
+        (results.length ? `\n## Hidden tests\n\n| Test | Input | Expected | Your output |\n|---|---|---|---|\n${testRows}\n` : "") +
+        (state.solution ? `\n## Model answer\n\nOne possible answer. Yours can be different and still get full marks.\n\n\`\`\`pseudo\n${state.solution.trim()}\n\`\`\`\n` : "") +
+        `\n---\n*Marked by AI against an AI-written mark scheme, so treat the score as a guide, not an official grade.*\n`;
+      const detail = { title: state.title, score: res.score, outOf: res.outOf, passed, total: results.length, size: state.size, ms: used };
+      state = null;
+      save();
+      showBar();
+      if (window.Buddy) { Buddy.setExam(false); Buddy.event("exam", detail); }
+      const tab = openTab(slugName(detail.title) + "-result.md", md);
+      if (tab) { tab.preview = true; updateMdUI(); saveState(); }
+      window.dispatchEvent(new CustomEvent("pide:exam", { detail }));
+    }
+
+    function quit() {
+      if (!state) return;
+      if (Date.now() - confirmAt.quit > 3500) {
+        confirmAt.quit = Date.now();
+        toast("Press × again to quit the exam without marking");
+        return;
+      }
+      state = null;
+      save();
+      showBar();
+      if (window.Buddy) Buddy.setExam(false);
+      toast("Exam ended without marking");
+    }
+
+    function init() {
+      // On wide screens the exam bar sits in the top bar, between the menus and the buttons.
+      const place = () => {
+        const bar = $("#examBar");
+        if (!mobileQuery.matches) { if (bar.parentElement !== $(".topbar")) $(".topbar").insertBefore(bar, $(".topbar .actions")); }
+        else if (bar.parentElement !== document.body) document.body.appendChild(bar);
+      };
+      place();
+      mobileQuery.addEventListener("change", place);
+      $("#btnExam").addEventListener("click", openStart);
+      $("#examStart").addEventListener("click", start);
+      $("#examSubmit").addEventListener("click", () => submit(false));
+      $("#examQuit").addEventListener("click", quit);
+      $("#examModal").addEventListener("click", (e) => { if (e.target.closest("[data-close]") || e.target === $("#examModal")) { if (!busy) $("#examModal").hidden = true; } });
+      if (state) {
+        if (window.Buddy) Buddy.setExam(true);
+        showBar();
+      }
+    }
+    return { init, active: () => !!state };
+  })();
+
   // ------------------------------------------------------------- flowchart
   let flowZoom = 1, flowSize = null;
   function openFlowchart() {
@@ -1915,6 +2088,7 @@
 
   function closeModal() {
     $("#flowModal").hidden = true;
+    $("#examModal").hidden = true;
     const modal = $("#jsModal");
     if (modal.hidden) return;
     if (modal._dispose) { modal._dispose(); modal._dispose = null; }
@@ -2441,6 +2615,7 @@
     initBuddy();
     Dbg.init();
     initFlowchart();
+    Exam.init();
     editor.focus();
 
     // Toolbar wiring
@@ -2487,6 +2662,8 @@
       else if (a === "download") download(isMdTab() ? activeTab.name : activeTab.name.replace(/\.pseudo$/, "") + ".txt", editor.getValue());
       else if (a === "share") share();
       else if (a === "viewjs") viewJs();
+      else if (a === "flowchart") openFlowchart();
+      else if (a === "exam") $("#btnExam").click();
       else if (a === "format") { showOnMobile("code"); formatCode(); }
     }));
     $("#openFile").addEventListener("change", async (e) => {

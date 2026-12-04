@@ -69,6 +69,11 @@ in the same layout as the USACO IDE.
   (terminator, process, input/output, decision, subroutine), one chart for the main program and one for each procedure
   and function. FOR, WHILE, REPEAT, IF and CASE become decisions with loop-back arrows. Click a shape to jump to its
   line, zoom in and out, and download it as SVG or PNG.
+- **Exam mode.** The stopwatch button (or File → Exam mode) starts a timed Paper 2 style question written by the AI:
+  short (about 6 marks, 12 minutes) or long (15 marks, 30 minutes), on a topic you pick. The buddy gives no hints and
+  the tests stay hidden until you submit (or time runs out). Your answer is then run on the hidden tests and marked by
+  the AI against a mark-scheme-style list of points, and a result tab shows the score, each marking point, what to
+  improve, the test results and a model answer. Treat the score as a guide, not an official grade.
 - **Past papers and practice.** Ask the buddy for "past papers 0478 2023" (or press **Past papers**) and it lists links
   to that session on PapaCambridge, plus the by-topic page and Cambridge's own subject page. Papers are linked, never
   copied. With AI on, **Practice question** writes a new exam-style question (pick a topic, short or 15 marks) and

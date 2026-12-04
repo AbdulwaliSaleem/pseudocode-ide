@@ -92,6 +92,21 @@ function practicePrompt(body) {
       ? `Write a 15-mark scenario question (like the final question of Paper 2) about ${topic}. Several requirements, a realistic context, and a model answer of about 25 to 45 lines.`
       : `Write a short question worth 4 to 6 marks about ${topic}. One clear task, and a model answer of about 8 to 20 lines.`,
     TASK_RULES,
+    body.exam ? [
+      'This is for a timed exam, so ALSO include "markScheme": a list of marking points like a Cambridge mark scheme, each { "point": what earns the mark, "marks": 1 }.',
+      `The marks in the mark scheme must add up to "marks" (${long ? "15" : "the question's mark total"}). For the 15-mark question, cover: input and validation, the main processing (loops, totals, arrays), correct use of selection, outputs with suitable messages, and good practice (meaningful names, comments).`,
+      'In exam mode "starter" must only contain a comment line saying where to write the answer, with no outline of the steps.',
+    ].join("\n") : "",
+  ].join("\n");
+}
+
+function markPrompt() {
+  return [
+    "You are an experienced Cambridge O Level Computer Science 2210 / IGCSE 0478 examiner marking a student's pseudocode answer.",
+    "Mark strictly but fairly against the mark scheme. Award a marking point only if the student's code clearly does it; accept any correct method, and do not penalise small syntax slips that do not change the logic.",
+    "You also get the results of running the student's program on hidden tests; use them as evidence about correctness.",
+    'Return ONLY JSON: { "score": number, "outOf": number, "points": [ { "point": the marking point, "marks": marks available, "awarded": marks given, "comment": one short sentence } ], "summary": two or three sentences of overall feedback, "improve": a list of up to three specific things to improve }.',
+    "Speak to the student directly and kindly. Do not rewrite their whole program.",
   ].join("\n");
 }
 
@@ -144,6 +159,7 @@ function parseTask(text) {
     question: str(j.question, 12000),
     starter: str(j.starter, 8000),
     solution: str(j.solution, 12000),
+    markScheme: (Array.isArray(j.markScheme) ? j.markScheme : []).slice(0, 30).map((m) => ({ point: str(m && m.point, 300), marks: Number(m && m.marks) || 1 })).filter((m) => m.point),
     tests: (Array.isArray(j.tests) ? j.tests : []).slice(0, 8).map((t, i) => ({
       name: str(t && t.name, 80) || `Test ${i + 1}`,
       input: Array.isArray(t && t.input) ? t.input.join("\n") : String((t && t.input) ?? ""),
@@ -176,6 +192,35 @@ module.exports = async function handler(req, res) {
 
   // ---- A: an original practice question on a topic
   // ---- B: turn a question the student already has into a practice task
+  // ---- Exam marking against the mark scheme
+  if (body.mode === "mark") {
+    const scheme = Array.isArray(body.markScheme) ? body.markScheme.slice(0, 30).map((m) => ({ point: clip(m && m.point, 300), marks: Number(m && m.marks) || 1 })) : [];
+    if (!scheme.length) return res.status(400).json({ error: "Missing mark scheme" });
+    const outOf = scheme.reduce((a, m) => a + m.marks, 0);
+    const prompt = [
+      `Question:\n${clip(body.question, 8000)}`,
+      `Mark scheme (total ${outOf}):\n${scheme.map((m, i) => `${i + 1}. [${m.marks}] ${m.point}`).join("\n")}`,
+      `Student's answer:\n\`\`\`\n${clip(body.code, 8000)}\n\`\`\``,
+      `Hidden test results:\n${clip(body.tests, 3000) || "(not run)"}`,
+    ].join("\n\n");
+    const out = await callGemini(key, {
+      systemInstruction: { parts: [{ text: markPrompt() }] },
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: { maxOutputTokens: 4000, temperature: 0.2, responseMimeType: "application/json" },
+    }, 55000);
+    let j = null;
+    try { j = JSON.parse(String(out || "").replace(/^```(?:json)?\s*|\s*```$/g, "")); } catch { j = null; }
+    if (!j || !Array.isArray(j.points)) return res.status(502).json({ error: "The AI could not mark this time. Try again." });
+    const points = j.points.slice(0, 30).map((p, i) => ({
+      point: clip(p && p.point, 300) || (scheme[i] && scheme[i].point) || "",
+      marks: Number(p && p.marks) || (scheme[i] && scheme[i].marks) || 1,
+      awarded: Math.max(0, Number(p && p.awarded) || 0),
+      comment: clip(p && p.comment, 300),
+    }));
+    const score = Math.min(outOf, points.reduce((a, p) => a + Math.min(p.awarded, p.marks), 0));
+    return res.status(200).json({ result: { score, outOf, points, summary: clip(j.summary, 1200), improve: (Array.isArray(j.improve) ? j.improve : []).slice(0, 3).map((x) => clip(x, 300)) } });
+  }
+
   if (body.mode === "practice" || body.mode === "convert") {
     const parts = [];
     if (body.mode === "practice") parts.push({ text: "Write the practice question now." });

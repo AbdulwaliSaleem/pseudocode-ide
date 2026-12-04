@@ -584,7 +584,10 @@
     return voice("I'm not sure about that one yet. Try asking about loops, arrays, IF, CASE, procedures, files, or a built-in like SUBSTRING. Or press **Give me a hint**.");
   }
 
+  let examOn = false;
+  const examBlock = () => say(voice(pick(["It's exam time, so no help from me until you submit. You've got this!", "No hints during the exam. Trust yourself, and submit when you're ready."])));
   function handleChip(id) {
+    if (examOn && id !== "papers" && id !== "line" && id !== "tests") { examBlock(); return; }
     if (id === "explain") {
       addMsg("user", "Explain my error");
       const hasErr = lastError || (host.getProblems() || []).some((p) => p.sev === "error");
@@ -762,6 +765,11 @@
       setMood("happy");
       if (hadError) { hadError = false; lastError = null; say(voice(pick(persona.fixed))); bounce(); }
       else if (Math.random() < 0.3) say(voice(pick(persona.ok)), { quiet: true });
+    } else if (type === "exam") {
+      const pct = data.outOf ? data.score / data.outOf : 0;
+      setMood(pct >= 0.5 ? "happy" : "think");
+      if (pct >= 0.7) bounce();
+      say(voice(`${pct >= 0.85 ? pick(persona.allPass) : pct >= 0.5 ? pick(["Good effort!", "Nice work, that's a solid answer.", "Well done, you're getting there."]) : pick(persona.somePass)} You scored ${data.score} out of ${data.outOf}. Your marked answer is open in a new tab.`));
     } else if (type === "tests") {
       if (!data.total) return;
       if (data.passed === data.total) { setMood("happy"); bounce(); say(voice(pick(persona.allPass))); }
@@ -854,6 +862,7 @@
       inputEl.value = "";
       addMsg("user", q);
       setMood("think");
+      if (examOn && !isPaperQuery(q)) { setTimeout(examBlock, 200); return; }
       if (isPaperQuery(q)) { setMood("happy"); setTimeout(() => addMsg("bot", pastPapers(q)), 200); return; }
       reply(q, () => answer(q));
     });
@@ -869,5 +878,6 @@
     }
   }
 
-  window.Buddy = { init, event, setTheme, setOptions, answer, codeHints, pastPapers, PERSONAS };
+  window.Buddy = { init, event, setTheme, setOptions, answer, codeHints, pastPapers, PERSONAS,
+    aiOn: () => ai, setExam: (on) => { examOn = !!on; } };
 })();

@@ -106,6 +106,10 @@
             <label class="set-row"><span>Clear output on run</span><input type="checkbox" class="switch" data-setting="clearOnRun"></label>
           </div>
         </div>
+        <button class="btn debug-btn" id="btnDebug" title="Debug: step through line by line (F5)">
+          <svg class="i" viewBox="0 0 24 24"><path d="M8 6V5a4 4 0 0 1 8 0v1"/><rect x="6" y="6" width="12" height="14" rx="6"/><path d="M12 11v9M3 13h3M18 13h3M4 7l2.5 2M20 7l-2.5 2M4 20l2.5-2.5M20 20l-2.5-2.5"/></svg>
+          <span>Debug</span>
+        </button>
         <button class="btn run" id="btnRun" title="Run (Ctrl+Enter)">
           <span class="run-icon"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg></span>
           <span class="stop-icon"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></span>
@@ -136,6 +140,15 @@
           </div>
         </div>
         <div class="panel-body">
+          <div class="dbg-bar" id="dbgBar" hidden>
+            <span class="dbg-state" id="dbgState">Paused</span>
+            <button class="dbg-b" id="dbgContinue" title="Continue to the next breakpoint (F8)"><svg viewBox="0 0 24 24"><path d="M6 4.5v15l12-7.5z"/><path d="M19 5v14"/></svg><span>Continue</span></button>
+            <button class="dbg-b" id="dbgStep" title="Step: run one line, going into procedures (F11)"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5"/><circle cx="12" cy="20" r="1.6"/></svg><span>Step</span></button>
+            <button class="dbg-b" id="dbgOver" title="Step over: run one line, without going into procedures (F10)"><svg viewBox="0 0 24 24"><path d="M4 13a8 8 0 0 1 15-3.5"/><path d="M20 5v5h-5"/><circle cx="12" cy="19" r="1.6"/></svg><span>Over</span></button>
+            <button class="dbg-b" id="dbgOut" title="Step out: finish this procedure or function (Shift+F11)"><svg viewBox="0 0 24 24"><path d="M12 20V9M7 14l5-5 5 5"/><path d="M5 4h14"/></svg><span>Out</span></button>
+            <button class="dbg-b" id="dbgCursor" title="Run to the line the cursor is on"><svg viewBox="0 0 24 24"><path d="M4 12h12M12 7l5 5-5 5"/><path d="M20 5v14"/></svg><span>To cursor</span></button>
+            <button class="dbg-b stop" id="dbgStop" title="Stop debugging (Shift+F5)"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+          </div>
           <div id="editor" class="editor-host">
             <div class="editor-loading"><div class="spinner"></div><span>Loading editor…</span></div>
           </div>
@@ -224,6 +237,10 @@
                 <svg class="i" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m6 9 3 3-3 3M12 15h5"/></svg>
                 Output
               </button>
+              <button class="tab" data-tab="debug" id="tabDebug">
+                <svg class="i" viewBox="0 0 24 24"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18"/></svg>
+                Trace
+              </button>
               <button class="tab" data-tab="reference">
                 <svg class="i" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
                 Syntax guide
@@ -247,6 +264,19 @@
                   <div class="ce-title">Run your program to see its output</div>
                   <div class="ce-sub">Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> or click <b>Run</b></div>
                 </div>
+              </div>
+            </div>
+            <div class="view" data-view="debug">
+              <div class="dbg-view">
+                <div class="dbg-seg" role="tablist">
+                  <button class="active" data-dview="vars">Variables</button>
+                  <button data-dview="trace">Trace table</button>
+                  <button data-dview="disk">Files</button>
+                  <span class="dbg-seg-note" id="dbgNote"></span>
+                </div>
+                <div class="dbg-pane active" data-dpane="vars" id="dbgVars"></div>
+                <div class="dbg-pane" data-dpane="trace" id="dbgTrace"></div>
+                <div class="dbg-pane" data-dpane="disk" id="dbgDisk"></div>
               </div>
             </div>
             <div class="view" data-view="reference">

@@ -890,20 +890,31 @@ function PseudoEngine() {
 
     function block(stmts) { ind++; for (const s of stmts) stmt(s); ind--; }
 
+    // Debug mode: before each statement the runtime gets a chance to pause and to
+    // read the variables in scope (through $sg for globals or $sl inside a subroutine).
+    const DBG = !!(opts && opts.debug);
+    const snapFn = () => (scope ? "$sl" : "$sg");
+    const dbgX = (line) => (DBG ? `await R.dbg(${line}, ${snapFn()}), ` : "");
+    function snapEntries(sc) {
+      return [...sc.values()].filter((e) => e.kind !== "const").map((e) =>
+        `${q(e.name)}: ${e.kind === "ref" ? `R.pk(() => ${js(e.name)}.g())` : js(e.name)}`).join(", ");
+    }
+
     function stmt(s) {
-      const L = `R.L = ${s.line};`;
+      const L0 = `R.L = ${s.line};`;
+      const L = (DBG ? `await R.dbg(${s.line}, ${snapFn()}); ` : "") + L0;
       switch (s.k) {
         case "declare":
           if (s.type.array) {
             const bounds = s.type.bounds.map(([lo, hi]) => `[${expr(lo)}, ${expr(hi)}]`).join(", ");
-            for (const nt of s.names) emit(`${L} ${js(nt.value)} = R.arr([${bounds}], ${q(s.type.base)}, ${q(nt.value)});`);
+            s.names.forEach((nt, i) => emit(`${i ? L0 : L} ${js(nt.value)} = R.arr([${bounds}], ${q(s.type.base)}, ${q(nt.value)});`));
           }
           return;
         case "const": emit(`${L} ${js(s.nameTok.value)} = ${expr(s.value)};`); return;
         case "assign": emit(`${L} ${setTarget(s.target, expr(s.value))}`); return;
         case "input":
           if (s.prompt !== null) emit(`${L} R.prompt(${q(s.prompt)});`);
-          for (const t of s.targets) emit(`${L} ${setTarget(t, `R.conv(await R.input(${q(t.name)}, ${q(elemType(t))}), ${q(elemType(t))}, ${q(t.name)})`)}`);
+          s.targets.forEach((t, i) => emit(`${i || s.prompt !== null ? L0 : L} ${setTarget(t, `R.conv(await R.input(${q(t.name)}, ${q(elemType(t))}), ${q(elemType(t))}, ${q(t.name)})`)}`));
           return;
         case "output": emit(`${L} R.out([${s.items.map(expr).join(", ")}]);`); return;
         case "if":
@@ -936,13 +947,13 @@ function PseudoEngine() {
           const st = T(), en = T();
           const tg = { name: s.varTok.value, tok: s.varTok, idx: null };
           const g = getVar(tg.name, tg.tok);
-          emit(`${L} { const ${en} = R.n(${expr(s.end)}, "FOR … TO"), ${st} = R.step(${s.step ? expr(s.step) : "1"});`);
+          emit(`${DBG ? `await R.dbg(${s.line}, ${snapFn()}, true); ` : ""}${L0} { const ${en} = R.n(${expr(s.end)}, "FOR … TO"), ${st} = R.step(${s.step ? expr(s.step) : "1"});`);
           ind++;
           emit(setTarget(tg, `R.n(${expr(s.start)}, "FOR")`));
-          emit(`while (R.L = ${s.line}, ${st} > 0 ? ${g} <= ${en} : ${g} >= ${en}) {`);
+          emit(`while (${dbgX(s.line)}R.L = ${s.line}, ${st} > 0 ? ${g} <= ${en} : ${g} >= ${en}) {`);
           block(s.body);
           ind++;
-          emit(`R.L = ${s.line}; ${setTarget(tg, `${g} + ${st}`)}`);
+          emit(`${DBG ? `await R.dbg(${s.line}, ${snapFn()}, true); ` : ""}R.L = ${s.line}; ${setTarget(tg, `${g} + ${st}`)}`);
           ind--;
           emit("}");
           ind--;
@@ -952,10 +963,10 @@ function PseudoEngine() {
         case "repeat":
           emit(`${L} do {`);
           block(s.body);
-          emit(`} while (R.L = ${s.untilLine}, !R.b(${expr(s.cond)}, "UNTIL"));`);
+          emit(`} while (${dbgX(s.untilLine)}R.L = ${s.untilLine}, !R.b(${expr(s.cond)}, "UNTIL"));`);
           return;
         case "while":
-          emit(`while (R.L = ${s.line}, R.b(${expr(s.cond)}, "WHILE")) {`);
+          emit(`while (${dbgX(s.line)}R.L = ${s.line}, R.b(${expr(s.cond)}, "WHILE")) {`);
           block(s.body);
           emit("}");
           return;
@@ -983,6 +994,7 @@ function PseudoEngine() {
     emit("// Compiled by PseudoIDE: Cambridge 2210 / 0478 pseudocode → JavaScript");
     const gnames = [...globals.keys()].map((n) => "v_" + n);
     if (gnames.length) emit(`let ${gnames.join(", ")};`);
+    if (DBG) emit(`const $sg = () => ({ ${snapEntries(globals)} });`);
     for (const [ln, s] of subs) {
       scope = subScopes.get(ln);
       cur = s;
@@ -995,6 +1007,7 @@ function PseudoEngine() {
       ind++;
       const locals = [...scope.entries()].filter(([, e]) => e.kind !== "param" && e.kind !== "ref").map(([n]) => "v_" + n);
       if (locals.length) emit(`let ${locals.join(", ")};`);
+      if (DBG) emit(`const $sl = () => Object.assign($sg(), { ${snapEntries(scope)} });`);
       for (const prm of s.params) {
         if (prm.mode === "BYVAL" && !prm.type.array) emit(`${js(prm.name)} = R.chk(${js(prm.name)}, ${q(prm.type.base)}, ${q(prm.name)});`);
       }
@@ -1012,6 +1025,7 @@ function PseudoEngine() {
     emit("");
     emit("// Main program");
     for (const s of body) stmt(s);
+    if (DBG) emit("await R.dbg(-1, $sg);");
 
     return { js: out.join("\n"), warnings, subs: [...subs.values()].map((s) => ({ name: s.name, kind: s.kind, line: s.line })) };
   }
@@ -1058,6 +1072,8 @@ function PseudoEngine() {
       return e;
     };
     R.fail = fail;
+    R.dbg = io.debug || (async () => {});
+    R.pk = (f) => { try { return f(); } catch (e) { return undefined; } };
 
     const write = (s) => {
       if (!s) return;

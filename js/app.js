@@ -377,6 +377,7 @@
     activeTab = t;
     if (editor.kind === "monaco") {
       editor.raw.setModel(t.model);
+      Dbg.tabChanged();
       if (t.view) editor.raw.restoreViewState(t.view);
     } else editor.raw.value = t.code;
     $("#fileName").value = t.name;
@@ -1172,21 +1173,86 @@
 
   // ---------------------------------------------------------------- runner
   function workerMain(E) {
-    let pending = null, buf = "", last = 0, waited = 0;
+    let pending = null, buf = "", last = 0, waited = 0, dbg = null;
     const flush = () => { if (buf) { postMessage({ type: "out", text: buf }); buf = ""; } last = Date.now(); };
+    // Debugger: turns the variables in scope into display text, one flat entry per
+    // scalar and per array element, so changes can be listed like a trace table.
+    function snapVars(obj) {
+      const scal = {}, arrs = {}, flat = {};
+      for (const [k, v] of Object.entries(obj)) {
+        if (v && v.__arr) {
+          const n = Math.min(v.data.length, 400), data = [];
+          const cols = v.lo.length > 1 ? v.hi[1] - v.lo[1] + 1 : 1;
+          for (let i = 0; i < n; i++) {
+            const d = v.data[i] === undefined ? "" : E.fmt(v.data[i]);
+            data.push(d);
+            const label = v.lo.length > 1 ? `${v.lo[0] + Math.floor(i / cols)}, ${v.lo[1] + (i % cols)}` : `${v.lo[0] + i}`;
+            flat[`${k}[${label}]`] = d;
+          }
+          arrs[k] = { lo: v.lo, hi: v.hi, type: v.type, size: v.data.length, data };
+        } else {
+          const d = v === undefined ? "" : E.fmt(v);
+          scal[k] = d;
+          flat[k] = d;
+        }
+      }
+      return { scal, arrs, flat };
+    }
     const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
     self.onmessage = async (ev) => {
       const m = ev.data;
       if (m.type === "input") { if (pending) { const r = pending; pending = null; r(m.value); } return; }
+      if (m.type === "dbg-cmd") {
+        if (!dbg) return;
+        dbg.mode = m.cmd;
+        dbg.depth = dbg.curDepth;
+        dbg.target = m.target || null;
+        if (m.bps) dbg.bps = new Set(m.bps);
+        const r = dbg.resume;
+        dbg.resume = null;
+        if (r) r();
+        return;
+      }
       if (m.type !== "run") return;
       let compiled;
-      try { compiled = E.compile(m.code, m.opts); }
+      try { compiled = E.compile(m.code, Object.assign({}, m.opts, { debug: !!m.debug })); }
       catch (err) { postMessage({ type: "done", phase: "compile", error: E.describe(err) }); return; }
       let prov = null, tooMuch = false;
       if (m.spec) {
         try { prov = E.makeProvider(E.analyzeInputs(m.code), m.spec); } catch (err) { prov = null; }
       }
+      dbg = m.debug ? { mode: m.debug.mode, bps: new Set(m.debug.bps || []), depth: 0, curDepth: 0, prev: null, prevLine: 0, rows: [], outSince: "", resume: null, steps: 0, target: null, last: null } : null;
       const R = E.createRuntime({
+        debug: dbg ? async (line, snap, recordOnly) => {
+          const st = snapVars(snap());
+          if (dbg.prev) {
+            const ch = {};
+            let any = false;
+            for (const k in st.flat) {
+              if (dbg.prev[k] !== st.flat[k] && !(dbg.prev[k] === undefined && st.flat[k] === "")) { ch[k] = st.flat[k]; any = true; }
+            }
+            if (any || dbg.outSince) {
+              if (dbg.rows.length < 5000) dbg.rows.push({ line: dbg.prevLine, ch, out: dbg.outSince.replace(/\n$/, "") });
+              dbg.outSince = "";
+            }
+          }
+          dbg.prev = st.flat;
+          dbg.prevLine = line;
+          dbg.last = st;
+          if (line < 0 || recordOnly) return;
+          dbg.steps++;
+          const depth = R.stack.length;
+          const pause = dbg.mode === "step" || (dbg.mode === "over" && depth <= dbg.depth) || (dbg.mode === "out" && depth < dbg.depth) || dbg.bps.has(line) || dbg.target === line;
+          if (!pause) {
+            if (dbg.steps % 4000 === 0) { flush(); await new Promise((r) => setTimeout(r, 0)); }
+            return;
+          }
+          dbg.target = null;
+          dbg.curDepth = depth;
+          flush();
+          postMessage({ type: "dbg", line, depth, stack: R.stack.map((f) => f.name), scal: st.scal, arrs: st.arrs, rows: dbg.rows.splice(0), files: R.fileSnapshot() });
+          await new Promise((res) => { dbg.resume = res; });
+        } : null,
         stdin: m.stdin,
         files: m.files,
         nextInput: prov ? (name, type, line) => {
@@ -1195,7 +1261,7 @@
           postMessage({ type: "gin", v });
           return v;
         } : null,
-        write(s) { buf += s; if (buf.length > 16384 || Date.now() - last > 30) flush(); },
+        write(s) { buf += s; if (dbg) dbg.outSince += s; if (buf.length > 16384 || Date.now() - last > 30) flush(); },
         requestInput: m.interactive ? () => {
           flush();
           postMessage({ type: "input-request" });
@@ -1207,10 +1273,11 @@
       try {
         await new AsyncFunction("R", compiled.js)(R);
         flush();
-        postMessage({ type: "done", ok: true, ms: performance.now() - t0 - waited, files: R.fileSnapshot(), counts: prov && prov.counts });
+        postMessage({ type: "done", ok: true, ms: performance.now() - t0 - waited, files: R.fileSnapshot(), counts: prov && prov.counts, dbg: dbg && { rows: dbg.rows, last: dbg.last && { scal: dbg.last.scal, arrs: dbg.last.arrs } } });
       } catch (err) {
         flush();
-        postMessage({ type: "done", phase: "runtime", error: E.describe(err, R), ms: performance.now() - t0 - waited, files: R.fileSnapshot(), counts: prov && prov.counts, tooMuch });
+        if (dbg && (dbg.outSince || dbg.prev)) dbg.rows.push({ line: dbg.prevLine, ch: {}, out: dbg.outSince.replace(/\n$/, ""), err: true });
+        postMessage({ type: "done", phase: "runtime", error: E.describe(err, R), ms: performance.now() - t0 - waited, files: R.fileSnapshot(), counts: prov && prov.counts, tooMuch, dbg: dbg && { rows: dbg.rows, last: dbg.last && { scal: dbg.last.scal, arrs: dbg.last.arrs } } });
       }
     };
   }
@@ -1235,9 +1302,226 @@
     return (ms / 1000).toFixed(ms < 10000 ? 2 : 1) + " s";
   }
 
+  let debugNext = false;
+
+  // ------------------------------------------------------------- debugger
+  // Step-through debugging: breakpoints in the gutter, a highlighted current line,
+  // a live trace table (one row each time something changes, like a Paper 2 trace
+  // table), boxes for arrays that light up when they change, and the files on "disk".
+  const Dbg = (() => {
+    const bpMap = new Map();
+    let bpDecos = null, lineDecos = null, active = false, pausedLine = 0, finished = false;
+    let rows = [], cols = [], view = { scal: {}, arrs: {}, stack: [] }, prevView = null, startFiles = {}, nowFiles = {}, dview = "vars";
+    const MAX_ROWS = 1500;
+
+    const bpSet = () => {
+      if (!activeTab) return new Set();
+      if (!bpMap.has(activeTab.id)) bpMap.set(activeTab.id, new Set());
+      return bpMap.get(activeTab.id);
+    };
+    const breakpoints = () => [...bpSet()].sort((a, b) => a - b);
+    function renderBps() {
+      if (!monaco || !editor || editor.kind !== "monaco") return;
+      const d = breakpoints().map((l) => ({
+        range: new monaco.Range(l, 1, l, 1),
+        options: { glyphMarginClassName: "bp-glyph", glyphMarginHoverMessage: { value: "Breakpoint: the debugger pauses here. Click to remove." }, stickiness: 1 },
+      }));
+      if (bpDecos) bpDecos.set(d); else bpDecos = editor.raw.createDecorationsCollection(d);
+    }
+    function syncBps() {
+      if (!bpDecos || !activeTab) return;
+      const s = bpSet();
+      s.clear();
+      bpDecos.getRanges().forEach((r) => s.add(r.startLineNumber));
+    }
+    function toggle(line) {
+      if (isMdTab() || !line) return;
+      const s = bpSet();
+      if (s.has(line)) s.delete(line); else s.add(line);
+      renderBps();
+    }
+    function tabChanged() {
+      if (bpDecos) { bpDecos.clear(); bpDecos = null; }
+      if (lineDecos) { lineDecos.clear(); lineDecos = null; }
+      renderBps();
+    }
+    function showLine(line) {
+      if (!monaco || editor.kind !== "monaco") return;
+      const d = line > 0 ? [{ range: new monaco.Range(line, 1, line, 1), options: { isWholeLine: true, className: "dbg-line", glyphMarginClassName: "dbg-arrow", overviewRuler: { color: "#f6c343", position: monaco.editor.OverviewRulerLane.Full } } }] : [];
+      if (lineDecos) lineDecos.set(d); else lineDecos = editor.raw.createDecorationsCollection(d);
+      if (line > 0) editor.raw.revealLineInCenterIfOutsideViewport(line);
+    }
+
+    function setBar(text, canStep) {
+      $("#dbgState").textContent = text;
+      $$("#dbgBar .dbg-b:not(.stop)").forEach((b) => { b.disabled = !canStep; });
+    }
+    function start() {
+      active = true; finished = false; pausedLine = 0;
+      rows = []; cols = [];
+      view = { scal: {}, arrs: {}, stack: [] }; prevView = null;
+      startFiles = Object.assign({}, files); nowFiles = startFiles;
+      $("#dbgBar").hidden = false;
+      app.classList.add("debugging");
+      setBar(breakpoints().length ? "Running to the first breakpoint…" : "Starting…", false);
+      switchTab("bottom", "debug");
+      render();
+    }
+    function addRows(list) {
+      for (const r of list || []) {
+        for (const k of Object.keys(r.ch)) if (!cols.includes(k)) cols.push(k);
+        rows.push(r);
+      }
+    }
+    function paused(m) {
+      pausedLine = m.line;
+      addRows(m.rows);
+      prevView = view;
+      view = { scal: m.scal, arrs: m.arrs, stack: m.stack };
+      nowFiles = m.files || nowFiles;
+      showLine(m.line);
+      const where = m.stack.length ? ` in ${m.stack[m.stack.length - 1]}` : "";
+      setBar(`Paused on line ${m.line}${where}`, true);
+      setStatus("waiting", `Paused · line ${m.line}`);
+      render();
+    }
+    function cmd(c, target) {
+      if (!active || !worker || !pausedLine) return;
+      worker.postMessage({ type: "dbg-cmd", cmd: c, target: target || null, bps: breakpoints() });
+      pausedLine = 0;
+      showLine(0);
+      setBar(c === "run" ? (target ? `Running to line ${target}…` : "Running…") : "Stepping…", false);
+      setStatus("running", "Running");
+    }
+    function done(d, f) {
+      addRows(d.rows);
+      if (d.last) { prevView = view; view = { scal: d.last.scal, arrs: d.last.arrs, stack: [] }; }
+      if (f) nowFiles = f;
+      finished = true;
+      render();
+    }
+    function end() {
+      if (!active) return;
+      active = false; pausedLine = 0;
+      $("#dbgBar").hidden = true;
+      app.classList.remove("debugging");
+      showLine(0);
+      render();
+    }
+
+    // ---- rendering
+    const changed = (k, v) => prevView && prevView.scal[k] !== v && !(prevView.scal[k] === undefined && v === "");
+    const cell = (v) => (v === "" ? '<span class="dv-empty">–</span>' : esc(v));
+    function renderVars() {
+      const el = $("#dbgVars");
+      const names = Object.keys(view.scal), arrs = Object.keys(view.arrs);
+      if (!names.length && !arrs.length) {
+        el.innerHTML = `<div class="dbg-empty"><b>Step through your program line by line.</b><br>Press <b>Debug</b> to start. Click just left of a line number to add a <span class="bp-dot"></span> breakpoint, and the debugger will run to it.<br>Variables, arrays and the trace table appear here.</div>`;
+        return;
+      }
+      let h = "";
+      if (view.stack && view.stack.length) h += `<div class="dv-stack">In ${["Main program", ...view.stack].map(esc).join(" › ")}</div>`;
+      if (names.length) {
+        h += `<div class="dv-scal">${names.map((k) => `<div class="dv-var${changed(k, view.scal[k]) ? " chg" : ""}"><span class="dv-name">${esc(k)}</span><span class="dv-val">${cell(view.scal[k])}</span></div>`).join("")}</div>`;
+      }
+      for (const k of arrs) {
+        const a = view.arrs[k], pa = prevView && prevView.arrs[k];
+        const bounds = a.lo.map((l, i) => `${l}:${a.hi[i]}`).join(", ");
+        const box = (i, label) => `<div class="dv-box${pa && pa.data[i] !== a.data[i] ? " chg" : ""}${a.data[i] === "" ? " empty" : ""}"><span class="dv-i">${label}</span><span class="dv-v">${a.data[i] === "" ? "" : esc(a.data[i])}</span></div>`;
+        let body = "";
+        if (a.lo.length === 1) body = `<div class="dv-row">${a.data.map((_, i) => box(i, a.lo[0] + i)).join("")}</div>`;
+        else {
+          const nc = a.hi[1] - a.lo[1] + 1, nr = Math.ceil(a.data.length / nc);
+          body = `<div class="dv-grid" style="grid-template-columns: auto repeat(${nc}, minmax(44px, auto))"><span></span>${Array.from({ length: nc }, (_, c) => `<span class="dv-h">${a.lo[1] + c}</span>`).join("")}`;
+          for (let r = 0; r < nr; r++) body += `<span class="dv-h">${a.lo[0] + r}</span>` + Array.from({ length: nc }, (_, c) => box(r * nc + c, "")).join("");
+          body += "</div>";
+        }
+        h += `<div class="dv-arr"><div class="dv-arr-title"><b>${esc(k)}</b> ARRAY[${bounds}] OF ${esc(a.type)}${a.size > a.data.length ? ` <small>(first ${a.data.length} of ${a.size} shown)</small>` : ""}</div>${body}</div>`;
+      }
+      el.innerHTML = h;
+    }
+    function renderTrace() {
+      const el = $("#dbgTrace");
+      if (!rows.length) {
+        el.innerHTML = `<div class="dbg-empty">The trace table fills in as your program runs: a new row each time a variable changes or something is output, just like a Paper 2 trace table.</div>`;
+        return;
+      }
+      const shown = rows.length > MAX_ROWS ? rows.slice(-MAX_ROWS) : rows;
+      const hasOut = rows.some((r) => r.out);
+      let h = `<table class="trace"><thead><tr><th class="tl">Line</th>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}${hasOut ? "<th>OUTPUT</th>" : ""}</tr></thead><tbody>`;
+      for (const r of shown) {
+        h += `<tr${r.err ? ' class="err"' : ""}><td class="tl"><a data-line="${r.line}">${r.line > 0 ? r.line : ""}</a></td>${cols.map((c) => `<td>${c in r.ch ? cell(r.ch[c]) : ""}</td>`).join("")}${hasOut ? `<td class="to">${esc(r.out || "").replace(/\n/g, "<br>")}</td>` : ""}</tr>`;
+      }
+      h += "</tbody></table>";
+      if (rows.length > MAX_ROWS) h = `<div class="dbg-note">Showing the last ${MAX_ROWS} of ${rows.length} rows</div>` + h;
+      el.innerHTML = h;
+      el.scrollTop = el.scrollHeight;
+    }
+    function renderDisk() {
+      const el = $("#dbgDisk");
+      const names = Object.keys(nowFiles);
+      if (!names.length) {
+        el.innerHTML = `<div class="dbg-empty">No files on the disk yet. A program can make one with <code>OPENFILE "Data.txt" FOR WRITE</code>, and you can add files in the <b>Files</b> tab.</div>`;
+        return;
+      }
+      el.innerHTML = `<div class="disk">${names.map((n) => {
+        const now = String(nowFiles[n]).replace(/\n$/, "").split("\n"), was = startFiles[n] === undefined ? null : String(startFiles[n]).replace(/\n$/, "").split("\n");
+        const lines = now.slice(0, 300).map((l, i) => `<div class="dk-line${was && was[i] === l ? "" : " chg"}"><span>${i + 1}</span>${esc(l) || "&nbsp;"}</div>`).join("");
+        return `<div class="dk-file"><div class="dk-name"><svg class="i" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>${esc(n)}${was === null ? '<span class="dk-tag">new</span>' : now.join("\n") !== was.join("\n") ? '<span class="dk-tag">changed</span>' : ""}<small>${now.length} line${now.length === 1 ? "" : "s"}</small></div>${lines}</div>`;
+      }).join("")}</div>`;
+    }
+    function render() {
+      renderVars();
+      renderTrace();
+      renderDisk();
+      $("#dbgNote").textContent = active ? (pausedLine ? `Line ${pausedLine}` : "") : finished ? "Finished" : "";
+    }
+    function setView(v) {
+      dview = v;
+      $$(".dbg-seg [data-dview]").forEach((b) => b.classList.toggle("active", b.dataset.dview === v));
+      $$(".dbg-pane").forEach((p) => p.classList.toggle("active", p.dataset.dpane === v));
+    }
+
+    function init() {
+      $("#btnDebug").addEventListener("click", () => { if (running) { if (active) stop(); return; } debugNext = true; run(); });
+      $("#dbgContinue").addEventListener("click", () => cmd("run"));
+      $("#dbgStep").addEventListener("click", () => cmd("step"));
+      $("#dbgOver").addEventListener("click", () => cmd("over"));
+      $("#dbgOut").addEventListener("click", () => cmd("out"));
+      $("#dbgCursor").addEventListener("click", () => cmd("run", editor.kind === "monaco" ? editor.raw.getPosition().lineNumber : 0));
+      $("#dbgStop").addEventListener("click", () => stop());
+      $$(".dbg-seg [data-dview]").forEach((b) => b.addEventListener("click", () => setView(b.dataset.dview)));
+      $("#dbgTrace").addEventListener("click", (e) => {
+        const a = e.target.closest("[data-line]");
+        if (a && +a.dataset.line > 0) { showOnMobile("code"); editor.revealLine(+a.dataset.line, 1); }
+      });
+      if (editor.kind === "monaco") {
+        const MT = monaco.editor.MouseTargetType;
+        editor.raw.onMouseDown((e) => {
+          if (e.target.type === MT.GUTTER_GLYPH_MARGIN || e.target.type === MT.GUTTER_LINE_DECORATIONS) toggle(e.target.position.lineNumber);
+        });
+        editor.raw.onDidChangeModelContent(syncBps);
+        const K = monaco.KeyMod, C = monaco.KeyCode;
+        editor.raw.addCommand(C.F9, () => toggle(editor.raw.getPosition().lineNumber));
+        editor.raw.addCommand(C.F5, () => { if (active) cmd("run"); else if (!running) { debugNext = true; run(); } });
+      }
+      document.addEventListener("keydown", (e) => {
+        if (!active) return;
+        const k = { F8: "run", F10: "over", F11: e.shiftKey ? "out" : "step" }[e.key];
+        if (e.key === "F5" && e.shiftKey) { e.preventDefault(); stop(); }
+        else if (k) { e.preventDefault(); cmd(k); }
+      });
+      renderBps();
+      render();
+    }
+    return { init, start, paused, done, end, breakpoints, tabChanged, toggle, isActive: () => active, isPaused: () => active && pausedLine > 0 };
+  })();
+
   function run() {
     if (running) { stop(); return; }
-    if (!needsPseudo("run")) return;
+    const debugging = debugNext;
+    debugNext = false;
+    if (!needsPseudo(debugging ? "debugged" : "run")) return;
     const code = editor.getValue();
     saveState();
     clearErrorLine();
@@ -1246,7 +1530,8 @@
     if (settings.clearOnRun) clearConsole();
     const stdinText = inputEditor.getValue().replace(/\r\n/g, "\n");
     const stdin = stdinText === "" ? [] : stdinText.replace(/\n$/, "").split("\n");
-    sysLine(`<span>▶ Running <b>${esc($("#fileName").value || "program")}</b>${stdin.length ? ` with ${stdin.length} input line${stdin.length > 1 ? "s" : ""}` : ""}</span>`);
+    if (debugging) Dbg.start();
+    sysLine(`<span>${debugging ? "🐞 Debugging" : "▶ Running"} <b>${esc($("#fileName").value || "program")}</b>${stdin.length ? ` with ${stdin.length} input line${stdin.length > 1 ? "s" : ""}` : ""}</span>`);
 
     running = true;
     app.classList.add("running");
@@ -1254,7 +1539,7 @@
     setStatus("running", "Running");
     runStart = performance.now();
     tick = setInterval(() => {
-      if (askEl) return;
+      if (askEl || Dbg.isPaused()) return;
       const s = (performance.now() - runStart) / 1000;
       if (s > 0.5) setStatus("running", `Running · ${s.toFixed(1)} s`);
     }, 100);
@@ -1269,13 +1554,15 @@
       const m = ev.data;
       if (m.type === "out") { appendOut(m.text); markOutputUnseen(); }
       else if (m.type === "input-request") { showOnMobile("output"); ask(); }
+      else if (m.type === "dbg") Dbg.paused(m);
       else if (m.type === "done") onDone(m);
     };
     worker.onerror = (e) => {
       e.preventDefault();
       onDone({ phase: "runtime", error: { message: "Internal error: " + (e.message || "the runner crashed"), kind: "internal", line: 0 } });
     };
-    worker.postMessage({ type: "run", code, stdin, files, opts: { strict: settings.strict }, interactive: settings.interactive });
+    worker.postMessage({ type: "run", code, stdin, files, opts: { strict: settings.strict }, interactive: settings.interactive,
+      debug: debugging ? { mode: Dbg.breakpoints().length ? "run" : "step", bps: Dbg.breakpoints() } : null });
   }
 
   function ask() {
@@ -1312,6 +1599,7 @@
 
   function finish() {
     running = false;
+    Dbg.end();
     app.classList.remove("running");
     $("#btnRun .run-label").textContent = "Run";
     clearInterval(tick);
@@ -1321,6 +1609,7 @@
 
   function onDone(m) {
     if (!running) return;
+    if (m.dbg) Dbg.done(m.dbg, m.files);
     finish();
     if (m.files) {
       const before = JSON.stringify(files);
@@ -2067,6 +2356,7 @@
     await loadFromHash();
     runDiagnostics();
     initBuddy();
+    Dbg.init();
     editor.focus();
 
     // Toolbar wiring

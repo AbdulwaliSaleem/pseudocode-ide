@@ -13,6 +13,7 @@ async function run(code, input = "", opts = {}) {
     stdin: input ? input.split(/\r?\n/) : [],
     files: opts.files || {},
     write: (s) => (out += s),
+    debug: opts.onDebug || null,
   });
   try {
     await new AsyncFunction("R", c.js)(R);
@@ -34,6 +35,20 @@ function expect(name, cond, detail) {
 }
 
 (async () => {
+  // Debug mode must not change what any example outputs, and must see every variable.
+  for (const ex of EXAMPLES) {
+    if (ex.id === "guess") continue;
+    const a = await runSafe(ex.code, ex.input);
+    let calls = 0;
+    const b = await runSafe(ex.code, ex.input, { debug: true, onDebug: async (line, snap) => { calls++; snap(); } });
+    expect(`example ${ex.id} gives the same output in debug mode`, a.out === b.out && !b.error === !a.error, { a: a.out.slice(0, 80), b: b.out.slice(0, 80), e: b.error });
+    expect(`example ${ex.id} calls the debugger`, calls > 0);
+  }
+  {
+    const lines = [];
+    await run("Total <- 0\nFOR I <- 1 TO 2\n  Total <- Total + I\nNEXT I", "", { debug: true, onDebug: async (line, snap, rec) => { if (!rec) lines.push(line); } });
+    expect("debugger pauses on each line and each loop check", lines.join(",") === "1,2,3,2,3,2,-1", lines.join(","));
+  }
   for (const ex of EXAMPLES) {
     if (ex.id === "guess") continue;
     const r = await runSafe(ex.code, ex.input);

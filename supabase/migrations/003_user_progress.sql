@@ -3,7 +3,7 @@
 
 create table if not exists public.user_progress (
   user_id uuid primary key default auth.uid() references auth.users (id) on delete cascade,
-  data jsonb not null default '{}',
+  data jsonb not null default '{}' check (pg_column_size(data) < 1048576),
   updated_at timestamptz not null default now()
 );
 

@@ -1841,6 +1841,58 @@
       host.appendChild(pre);
     }
   }
+  // ------------------------------------------------------------- marking
+  // Runs an answer on its tests, then asks the AI to mark it against the mark scheme.
+  // Used by exam mode and by "Mark my answer" for practice questions.
+  async function gradeAnswer(o) {
+    const results = [];
+    for (const t of o.tests || []) {
+      const m = await runCase(o.code, t.input, 5000);
+      const got = m.tle ? "(took too long)" : m.error ? `(error: ${m.error.message})` : m.out;
+      results.push({ name: t.name, input: t.input, expected: t.expected, got, pass: !m.tle && !m.error && normOut(m.out) === normOut(t.expected) });
+    }
+    const passed = results.filter((r) => r.pass).length;
+    const testText = results.map((r) => `${r.pass ? "PASS" : "FAIL"} ${r.name} | input: ${r.input.replace(/\n/g, ", ")} | expected: ${r.expected.trim().replace(/\n/g, " / ")} | got: ${String(r.got).trim().replace(/\n/g, " / ")}`).join("\n");
+    let res = null, err = "";
+    try {
+      const r = await fetch("/api/buddy", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "mark", question: o.question, markScheme: o.markScheme, code: o.code, tests: testText }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.result) res = j.result; else err = r.status === 429 ? "Too many requests just now." : (j.error || "Marking failed.");
+    } catch { err = "Couldn't reach the marker."; }
+    if (!res) return { error: err };
+    const cellText = (x) => String(x).trim().replace(/\n/g, " / ").replace(/\|/g, "/");
+    const rows = res.points.map((p) => `| ${p.awarded >= p.marks ? "✅" : p.awarded > 0 ? "🟡" : "❌"} ${cellText(p.point)} | ${p.awarded}/${p.marks} | ${cellText(p.comment || "")} |`).join("\n");
+    const testRows = results.map((r) => `| ${r.pass ? "✅" : "❌"} ${cellText(r.name)} | ${r.input.replace(/\n/g, ", ").replace(/\|/g, "/") || "(none)"} | ${cellText(r.expected)} | ${cellText(r.got)} |`).join("\n");
+    const pct = Math.round((res.score / res.outOf) * 100);
+    const md = `# ${o.heading}: ${o.title}\n\n**Score: ${res.score} / ${res.outOf}** (${pct}%)${o.meta ? " · " + o.meta : ""}${results.length ? ` · tests passed ${passed} / ${results.length}` : ""}\n\n${res.summary || ""}\n\n## ${o.official ? "Official mark scheme" : "Mark scheme"}\n\n| Marking point | Marks | Examiner's comment |\n|---|---|---|\n${rows}\n` +
+      (res.improve && res.improve.length ? `\n## To improve\n\n${res.improve.map((x) => "- " + x).join("\n")}\n` : "") +
+      (results.length ? `\n## Tests\n\n| Test | Input | Expected | Your output |\n|---|---|---|---|\n${testRows}\n` : "") +
+      (o.solution ? `\n## Model answer\n\nOne possible answer. Yours can be different and still get full marks.\n\n\`\`\`pseudo\n${o.solution.trim()}\n\`\`\`\n` : "") +
+      `\n---\n*${o.official ? "Marked by AI, point by point, against the official mark scheme you gave. A teacher's marking may differ slightly." : "Marked by AI against an AI-written mark scheme, so treat the score as a guide, not an official grade."}*\n`;
+    const tab = openTab(slugName(o.title) + "-marked.md", md);
+    if (tab) { tab.preview = true; updateMdUI(); saveState(); }
+    return { score: res.score, outOf: res.outOf, passed, total: results.length };
+  }
+
+  // "Mark my answer" for a practice question: marks the question's code tab against its mark scheme.
+  let marking = false;
+  async function markPractice(task) {
+    if (marking) return null;
+    if (!task || !task.markScheme || !task.markScheme.length) return { error: "This question has no mark scheme. Load a new practice question, or use your own question with its mark scheme." };
+    const base = slugName(task.title);
+    const own = fileTabs.find((t) => t.id === task.codeTab) || fileTabs.find((t) => t.name === base + ".pseudo") ||
+      (!isMdTab() ? activeTab : fileTabs.find((t) => /\.pseudo$/.test(t.name)));
+    if (!own) return { error: "I can't find your answer tab." };
+    if (own === activeTab) syncActiveTab();
+    if (!(own.code || "").trim() || /^\s*(\/\/[^\n]*\s*|DECLARE[^\n]*\s*)*$/i.test(own.code)) return { error: `Write your answer in ${own.name} first.` };
+    marking = true;
+    const r = await gradeAnswer({ heading: "Marked answer", title: task.title, question: task.question, markScheme: task.markScheme,
+      code: own.code, tests: task.tests || [], solution: "", official: !!task.msOfficial, meta: `answer in ${own.name}` });
+    marking = false;
+    if (!r.error) { showOnMobile("code"); renderTabs(); Badges.bump("marked"); }
+    return r;
+  }
+
   // ------------------------------------------------------------- exam mode
   // A timed, exam-style question written by the AI. On submit the answer is run on
   // hidden tests and marked by the AI against a mark-scheme-style list of points.
@@ -1937,44 +1989,20 @@
       $("#examSubmit").disabled = true;
       const code = answerCode();
       const used = Math.min(Date.now(), state.endsAt) - state.startedAt;
-      // 1. hidden tests
-      const results = [];
-      for (const t of state.tests) {
-        const m = await runCase(code, t.input, 5000);
-        const got = m.tle ? "(took too long)" : m.error ? `(error: ${m.error.message})` : m.out;
-        results.push({ name: t.name, input: t.input, expected: t.expected, got, pass: !m.tle && !m.error && normOut(m.out) === normOut(t.expected) });
-      }
-      const passed = results.filter((r) => r.pass).length;
-      const testText = results.map((r) => `${r.pass ? "PASS" : "FAIL"} ${r.name} | input: ${r.input.replace(/\n/g, ", ")} | expected: ${r.expected.trim().replace(/\n/g, " / ")} | got: ${String(r.got).trim().replace(/\n/g, " / ")}`).join("\n");
-      // 2. AI marking
-      let res = null, err = "";
-      try {
-        const r = await fetch("/api/buddy", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "mark", question: state.question, markScheme: state.markScheme, code, tests: testText }) });
-        const j = await r.json().catch(() => ({}));
-        if (r.ok && j.result) res = j.result; else err = r.status === 429 ? "Too many requests just now." : (j.error || "Marking failed.");
-      } catch { err = "Couldn't reach the marker."; }
+      const r = await gradeAnswer({ heading: "Exam result", title: state.title, question: state.question, markScheme: state.markScheme,
+        code, tests: state.tests, solution: state.solution, meta: `time used ${fmtClock(used)} of ${LENGTHS[state.size].mins}:00` });
       busy = false;
       $("#examSubmit").disabled = false;
       $("#examSubmit").textContent = "Submit";
-      if (!res) {
-        toast(`${err} Your answer is safe: press Submit again to retry.`, "err");
+      if (r.error) {
+        toast(`${r.error} Your answer is safe: press Submit again to retry.`, "err");
         return;
       }
-      const rows = res.points.map((p) => `| ${p.awarded >= p.marks ? "✅" : p.awarded > 0 ? "🟡" : "❌"} ${p.point.replace(/\|/g, "/")} | ${p.awarded}/${p.marks} | ${(p.comment || "").replace(/\|/g, "/")} |`).join("\n");
-      const testRows = results.map((r) => `| ${r.pass ? "✅" : "❌"} ${r.name.replace(/\|/g, "/")} | ${r.input.replace(/\n/g, ", ").replace(/\|/g, "/") || "(none)"} | ${r.expected.trim().replace(/\n/g, " / ").replace(/\|/g, "/")} | ${String(r.got).trim().replace(/\n/g, " / ").replace(/\|/g, "/")} |`).join("\n");
-      const pct = Math.round((res.score / res.outOf) * 100);
-      const md = `# Exam result: ${state.title}\n\n**Score: ${res.score} / ${res.outOf}** (${pct}%) · time used ${fmtClock(used)} of ${LENGTHS[state.size].mins}:00 · hidden tests passed ${passed} / ${results.length}\n\n${res.summary || ""}\n\n## Mark scheme\n\n| Marking point | Marks | Examiner's comment |\n|---|---|---|\n${rows}\n` +
-        (res.improve && res.improve.length ? `\n## To improve\n\n${res.improve.map((x) => "- " + x).join("\n")}\n` : "") +
-        (results.length ? `\n## Hidden tests\n\n| Test | Input | Expected | Your output |\n|---|---|---|---|\n${testRows}\n` : "") +
-        (state.solution ? `\n## Model answer\n\nOne possible answer. Yours can be different and still get full marks.\n\n\`\`\`pseudo\n${state.solution.trim()}\n\`\`\`\n` : "") +
-        `\n---\n*Marked by AI against an AI-written mark scheme, so treat the score as a guide, not an official grade.*\n`;
-      const detail = { title: state.title, score: res.score, outOf: res.outOf, passed, total: results.length, size: state.size, ms: used };
+      const detail = { title: state.title, score: r.score, outOf: r.outOf, passed: r.passed, total: r.total, size: state.size, ms: used };
       state = null;
       save();
       showBar();
       if (window.Buddy) { Buddy.setExam(false); Buddy.event("exam", detail); }
-      const tab = openTab(slugName(detail.title) + "-result.md", md);
-      if (tab) { tab.preview = true; updateMdUI(); saveState(); }
       window.dispatchEvent(new CustomEvent("pide:exam", { detail }));
     }
 
@@ -2179,6 +2207,7 @@
       { id: "tracer", icon: "🔍", name: "Tracer", desc: "Take 20 steps through code in the debugger", need: 20, count: "steps" },
       { id: "artist", icon: "🗺️", name: "Flow artist", desc: "Draw a flowchart of your program", need: 1, count: "flows" },
       { id: "practice", icon: "📝", name: "Practice makes perfect", desc: "Load 3 practice questions from the buddy", need: 3, count: "practice" },
+      { id: "marked", icon: "🖊️", name: "Under the microscope", desc: "Get an answer marked against its mark scheme", need: 1, count: "marked" },
       { id: "examinee", icon: "⏱️", name: "Beat the clock", desc: "Finish an exam in exam mode", need: 1, count: "exams" },
       { id: "distinction", icon: "🏅", name: "Distinction", desc: "Score 80% or more in an exam", need: 1, count: "distinctions" },
       { id: "perfect", icon: "👑", name: "Full marks", desc: "Get full marks on a long exam question", need: 1, count: "perfect" },
@@ -2487,7 +2516,9 @@
       }
       made.push({ id: tid(), name: t.name, input: t.input, expected, auto: true, review });
     }
-    openTab(base + ".pseudo", task.starter || "// Write your answer here\n");
+    const codeTab = openTab(base + ".pseudo", task.starter || "// Write your answer here\n");
+    task.codeTab = codeTab.id;
+    task.tests = made.map((t) => ({ name: t.name, input: t.input, expected: t.expected }));
     if (made.length) {
       const old = tests;
       tests.forEach((t) => results.delete(t.id));
@@ -2517,6 +2548,7 @@
       generateTests: () => { switchTab("top", "tests"); showOnMobile("input"); generateTests(); },
       openPractice,
       openThemes,
+      markPractice,
       openSolution: (task) => { openTab(slugName(task.title) + "-answer.pseudo", task.solution); showOnMobile("code"); },
     });
     buddyReady = true;

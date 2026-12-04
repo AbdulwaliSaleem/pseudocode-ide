@@ -95,11 +95,9 @@ function practicePrompt(body) {
       ? `Write a 15-mark scenario question (like the final question of Paper 2) about ${topic}. Several requirements, a realistic context, and a model answer of about 25 to 45 lines.`
       : `Write a short question worth 4 to 6 marks about ${topic}. One clear task, and a model answer of about 8 to 20 lines.`,
     TASK_RULES,
-    body.exam ? [
-      'This is for a timed exam, so ALSO include "markScheme": a list of marking points like a Cambridge mark scheme, each { "point": what earns the mark, "marks": 1 }.',
-      `The marks in the mark scheme must add up to "marks" (${long ? "15" : "the question's mark total"}). For the 15-mark question, cover: input and validation, the main processing (loops, totals, arrays), correct use of selection, outputs with suitable messages, and good practice (meaningful names, comments).`,
-      'In exam mode "starter" must only contain a comment line saying where to write the answer, with no outline of the steps.',
-    ].join("\n") : "",
+    'ALSO include "markScheme": a list of marking points like a Cambridge mark scheme, each { "point": what earns the mark, "marks": 1 }.',
+    `The marks in the mark scheme must add up to "marks" (${long ? "15" : "the question's mark total"}). For the 15-mark question, cover: input and validation, the main processing (loops, totals, arrays), correct use of selection, outputs with suitable messages, and good practice (meaningful names, comments).`,
+    body.exam ? 'In exam mode "starter" must only contain a comment line saying where to write the answer, with no outline of the steps.' : "",
   ].join("\n");
 }
 
@@ -120,6 +118,9 @@ function convertPrompt() {
     "Copy the question wording faithfully into \"question\" (tidy it into Markdown). If there are several questions, use the one that asks for an algorithm or program. If no algorithm or program is asked for, set \"question\" to a short note saying so, and leave the other fields empty.",
     "If the question says some data is already stored (for example arrays already filled), adapt it so the program first INPUTs that data, and say so in a short note at the end of \"question\".",
     TASK_RULES,
+    'ALSO include "markScheme": a list of marking points, each { "point": what earns the mark, "marks": number }, adding up to "marks".',
+    'If the student also gave the official mark scheme, take the marking points for THIS question from it, faithfully and in order (keep the examiner wording, one entry per marking point; if it says "max N", keep the total at N by noting it in the last point), set "marks" to that total, and set "msOfficial": true.',
+    'If no mark scheme was given, write one in the Cambridge style and set "msOfficial": false.',
   ].join("\n");
 }
 
@@ -162,7 +163,8 @@ function parseTask(text) {
     question: str(j.question, 12000),
     starter: str(j.starter, 8000),
     solution: str(j.solution, 12000),
-    markScheme: (Array.isArray(j.markScheme) ? j.markScheme : []).slice(0, 30).map((m) => ({ point: str(m && m.point, 300), marks: Number(m && m.marks) || 1 })).filter((m) => m.point),
+    markScheme: (Array.isArray(j.markScheme) ? j.markScheme : []).slice(0, 30).map((m) => ({ point: str(m && m.point, 500), marks: Number(m && m.marks) || 1 })).filter((m) => m.point),
+    msOfficial: j.msOfficial === true,
     tests: (Array.isArray(j.tests) ? j.tests : []).slice(0, 8).map((t, i) => ({
       name: str(t && t.name, 80) || `Test ${i + 1}`,
       input: Array.isArray(t && t.input) ? t.input.join("\n") : String((t && t.input) ?? ""),
@@ -197,7 +199,7 @@ module.exports = async function handler(req, res) {
   // ---- B: turn a question the student already has into a practice task
   // ---- Exam marking against the mark scheme
   if (body.mode === "mark") {
-    const scheme = Array.isArray(body.markScheme) ? body.markScheme.slice(0, 30).map((m) => ({ point: clip(m && m.point, 300), marks: Number(m && m.marks) || 1 })) : [];
+    const scheme = Array.isArray(body.markScheme) ? body.markScheme.slice(0, 30).map((m) => ({ point: clip(m && m.point, 500), marks: Number(m && m.marks) || 1 })) : [];
     if (!scheme.length) return res.status(400).json({ error: "Missing mark scheme" });
     const outOf = scheme.reduce((a, m) => a + m.marks, 0);
     const prompt = [
@@ -215,7 +217,7 @@ module.exports = async function handler(req, res) {
     try { j = JSON.parse(String(out || "").replace(/^```(?:json)?\s*|\s*```$/g, "")); } catch { j = null; }
     if (!j || !Array.isArray(j.points)) return res.status(502).json({ error: "The AI could not mark this time. Try again." });
     const points = j.points.slice(0, 30).map((p, i) => ({
-      point: clip(p && p.point, 300) || (scheme[i] && scheme[i].point) || "",
+      point: clip(p && p.point, 500) || (scheme[i] && scheme[i].point) || "",
       marks: Number(p && p.marks) || (scheme[i] && scheme[i].marks) || 1,
       awarded: Math.max(0, Number(p && p.awarded) || 0),
       comment: clip(p && p.comment, 300),
@@ -233,8 +235,14 @@ module.exports = async function handler(req, res) {
       const okMime = file && /^(image\/(png|jpeg|webp|heic|heif)|application\/pdf)$/.test(file.mime || "");
       if (file && (!okMime || typeof file.data !== "string" || file.data.length > 4_000_000)) return res.status(400).json({ error: "Use a PNG, JPEG or PDF under 3 MB" });
       if (!text.trim() && !file) return res.status(400).json({ error: "Paste a question or add a photo" });
+      const msText = clip(body.msText, 10000);
+      const msFile = body.msFile && typeof body.msFile === "object" ? body.msFile : null;
+      const msOk = msFile && /^(image\/(png|jpeg|webp|heic|heif)|application\/pdf)$/.test(msFile.mime || "");
+      if (msFile && (!msOk || typeof msFile.data !== "string" || msFile.data.length + (file ? file.data.length : 0) > 4_000_000)) return res.status(400).json({ error: "Keep the question and mark scheme files under 3 MB together" });
       if (file) parts.push({ inline_data: { mime_type: file.mime, data: file.data } });
       parts.push({ text: text.trim() ? "Here is the question:\n" + text : "The question is in the attached file." });
+      if (msFile) parts.push({ text: "The official mark scheme is in the next file." }, { inline_data: { mime_type: msFile.mime, data: msFile.data } });
+      if (msText.trim()) parts.push({ text: "Here is the official mark scheme:\n" + msText });
     }
     const out = await callGemini(key, {
       systemInstruction: { parts: [{ text: body.mode === "practice" ? practicePrompt(body) : convertPrompt() }] },

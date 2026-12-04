@@ -74,7 +74,7 @@ in the same layout as the USACO IDE.
   the tests stay hidden until you submit (or time runs out). Your answer is then run on the hidden tests and marked by
   the AI against a mark-scheme-style list of points, and a result tab shows the score, each marking point, what to
   improve, the test results and a model answer. Treat the score as a guide, not an official grade.
-- **Badges and rare themes.** Settings → Badges (or File → Badges) shows 12 badges you earn as you code: your first
+- **Badges and rare themes.** Settings → Badges (or File → Badges) shows 13 badges you earn as you code: your first
   clean run, fixing errors, passing a full test set, stepping through code in the debugger, drawing a flowchart,
   practice questions, exams, coding late at night, coding on different days and trying themes. Three of them unlock rare
   themes, each with its own buddy: **Aurora** with Lumi the jellyfish (All green), **Retro Terminal** with Floppy the
@@ -84,7 +84,9 @@ in the same layout as the USACO IDE.
   copied. With AI on, **Practice question** writes a new exam-style question (pick a topic, short or 15 marks) and
   **Use my question** turns a question you paste, photograph or upload as a PDF into the same setup: a question tab, a
   starter code tab, and tests whose expected outputs come from running a hidden model answer (**Show model answer**
-  reveals it). Loading practice tests replaces the current tests, with an Undo.
+  reveals it). Loading practice tests replaces the current tests, with an Undo. **Use my question** also takes the
+  official mark scheme (pasted, a photo or a PDF). **Mark my answer** runs your code on the tests and marks it point
+  by point against the mark scheme (the official one if you gave it), in a new tab.
 - **Editor comforts.** Monaco editor with syntax colouring, autocomplete and snippets, hover docs for built-ins,
   `<-` turning into `←` as you type, one-click formatting to Cambridge indentation, 12 example programs,
   a syntax guide with insertable snippets, light and dark themes, share links, autosave and resizable panels.

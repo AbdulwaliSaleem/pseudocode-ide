@@ -669,6 +669,7 @@
     else if (id === "papers") { addMsg("user", "Past papers"); say(pastPapers("past papers")); }
     else if (id === "practice") { addMsg("user", "Practice question"); practiceForm(); }
     else if (id === "convert") { addMsg("user", "Use my question"); convertForm(); }
+    else if (id === "mark") markMine(false);
     else if (id === "solution") {
       if (!lastTask || !lastTask.solution) return;
       addMsg("user", "Show model answer");
@@ -731,7 +732,26 @@
     ["search", "Linear search"], ["sort", "Bubble sort"], ["selection", "IF and CASE"], ["loops", "Loops"],
     ["subroutines", "Procedures and functions"], ["files", "File handling"],
   ];
-  let lastTask = null;
+  let lastTask = (() => { try { return JSON.parse(localStorage.getItem("pide.lastTask")) || null; } catch { return null; } })();
+  const saveTask = () => { try { localStorage.setItem("pide.lastTask", JSON.stringify(lastTask)); } catch { /* storage full */ } };
+  const isMarkQuery = (s) => /\bmark (my|this)\b|mark ?scheme|check (it |my (answer|code) )?against/i.test(s) && !/past ?papers?|papa/i.test(s);
+  async function markMine(typed) {
+    if (!typed) addMsg("user", "Mark my answer");
+    if (!ai) { say(voice("Marking needs the AI switched on for this site.")); return; }
+    if (!lastTask) { say(voice("Load a question first: press **Practice question**, or **Use my question** and add its mark scheme. Then write your answer and I'll mark it.")); return; }
+    setMood("think");
+    const typing = showTyping();
+    typing.querySelector(".bd-text").insertAdjacentHTML("beforeend", `<span class="bd-wait">${esc(`Marking your answer to “${lastTask.title}” against the ${lastTask.msOfficial ? "official " : ""}mark scheme…`)}</span>`);
+    const r = await host.markPractice(lastTask);
+    typing.remove();
+    if (!r) return;
+    if (r.error) { setMood("think"); say(voice(r.error)); return; }
+    const pct = r.outOf ? r.score / r.outOf : 0;
+    setMood(pct >= 0.5 ? "happy" : "think");
+    if (pct >= 0.85) bounce();
+    say(voice(`${pct >= 0.85 ? pick(persona.allPass) : pct >= 0.5 ? pick(["Good effort!", "Nice work, that's a solid answer."]) : pick(persona.somePass)} You got **${r.score} out of ${r.outOf}**. Each marking point is in the new tab, with what to improve.`),
+      { chips: [{ id: "mark", label: "Mark it again" }, ...(lastTask.solution ? [{ id: "solution", label: "Show model answer" }] : [])] });
+  }
   function formMsg(html) {
     const el = document.createElement("div");
     el.className = "bd-msg bot";
@@ -764,24 +784,29 @@
     if (needAi()) return;
     const el = formMsg(`<div class="bd-fc-title">${esc(voice("Paste the question, or add a photo or PDF page of it."))}</div>
       <textarea class="bd-paste" rows="5" maxlength="10000" placeholder="Paste the question text here…"></textarea>
-      <label class="bd-file"><input type="file" accept="image/png,image/jpeg,image/webp,application/pdf"><span>Add a photo or PDF (up to 3 MB)</span></label>
+      <label class="bd-file"><input type="file" class="bd-qfile" accept="image/png,image/jpeg,image/webp,application/pdf"><span>Add a photo or PDF (up to 3 MB)</span></label>
+      <details class="bd-ms"><summary>Add the mark scheme (optional)</summary>
+        <textarea class="bd-ms-text" rows="4" maxlength="10000" placeholder="Paste the mark scheme for this question…"></textarea>
+        <label class="bd-file"><input type="file" class="bd-msfile" accept="image/png,image/jpeg,image/webp,application/pdf"><span>Add a photo or PDF of the mark scheme</span></label>
+        <small>With the official mark scheme, I mark your answer point by point against it.</small>
+      </details>
       <button class="bd-go">Load it</button>`);
-    const fileIn = el.querySelector("input[type=file]");
+    const fileIn = el.querySelector(".bd-qfile"), msIn = el.querySelector(".bd-msfile");
+    msIn.addEventListener("change", () => { msIn.nextElementSibling.textContent = msIn.files[0] ? msIn.files[0].name : "Add a photo or PDF of the mark scheme"; });
     fileIn.addEventListener("change", () => { el.querySelector(".bd-file span").textContent = fileIn.files[0] ? fileIn.files[0].name : "Add a photo or PDF (up to 3 MB)"; });
     el.querySelector(".bd-go").addEventListener("click", async (e) => {
       const text = el.querySelector(".bd-paste").value.trim();
       const f = fileIn.files[0];
       if (!text && !f) { el.querySelector(".bd-paste").focus(); return; }
-      if (f && f.size > 3 * 1024 * 1024) { say(voice("That file is over 3 MB. Try a smaller photo or a single PDF page.")); return; }
-      let file = null;
-      if (f) {
-        const data = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.onerror = () => res(""); r.readAsDataURL(f); });
-        file = { mime: f.type || "application/pdf", data };
-      }
+      const mf = msIn.files[0], msText = el.querySelector(".bd-ms-text").value.trim();
+      if ((f ? f.size : 0) + (mf ? mf.size : 0) > 3 * 1024 * 1024) { say(voice("The files are over 3 MB together. Try smaller photos or single PDF pages.")); return; }
+      const read = (x) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.onerror = () => res(""); r.readAsDataURL(x); });
+      const file = f ? { mime: f.type || "application/pdf", data: await read(f) } : null;
+      const msFile = mf ? { mime: mf.type || "application/pdf", data: await read(mf) } : null;
       e.target.disabled = true;
       el.querySelectorAll("textarea,input").forEach((x) => { x.disabled = true; });
-      addMsg("user", f ? `Use my question (${f.name})` : "Use my question");
-      await runTask({ mode: "convert", text, file }, "Reading your question…");
+      addMsg("user", (f ? `Use my question (${f.name})` : "Use my question") + (msFile || msText ? " with its mark scheme" : ""));
+      await runTask({ mode: "convert", text, file, msText, msFile }, msFile || msText ? "Reading your question and mark scheme…" : "Reading your question…");
     });
   }
   async function runTask(payload, waitText) {
@@ -806,11 +831,13 @@
     if (!task.starter && !task.solution) { setMood("think"); say(task.question || voice("I couldn't find a programming question in that.")); return; }
     lastTask = task;
     const res = await host.openPractice(task);
+    saveTask();
     setMood("happy");
     bounce();
     say(voice(`Ready: **${task.title}**${task.marks ? ` (${task.marks} marks)` : ""}. The question is in a new tab, your starter code is next to it, and ${res.tests} test${res.tests === 1 ? "" : "s"} are in the Tests tab.`) +
       (res.checked ? "" : "\nI couldn't run the model answer, so check the expected outputs before trusting them."),
-      { chips: [{ id: "solution", label: "Show model answer" }, { id: "hint", label: "Give me a hint" }] });
+      { chips: [...(task.markScheme && task.markScheme.length ? [{ id: "mark", label: "Mark my answer" }] : []), { id: "solution", label: "Show model answer" }, { id: "hint", label: "Give me a hint" }] });
+    if (task.msOfficial) say(voice(`I've got the official mark scheme (${task.markScheme.length} marking points). When you've written your answer, press **Mark my answer**.`), { quiet: true });
   }
 
   // ------------------------------------------------------------------ events
@@ -894,6 +921,7 @@
           <button data-chip="check">Check my code</button>
           <button data-chip="practice">Practice question</button>
           <button data-chip="convert">Use my question</button>
+          <button data-chip="mark">Mark my answer</button>
           <button data-chip="papers">Past papers</button>
           <button data-chip="howto">How do I…</button>
         </div>
@@ -929,6 +957,7 @@
       addMsg("user", q);
       setMood("think");
       if (examOn && !isPaperQuery(q)) { setTimeout(examBlock, 200); return; }
+      if (isMarkQuery(q)) { setTimeout(() => markMine(true), 200); return; }
       if (isPaperQuery(q)) { setMood("happy"); setTimeout(() => addMsg("bot", pastPapers(q)), 200); return; }
       reply(q, () => answer(q));
     });

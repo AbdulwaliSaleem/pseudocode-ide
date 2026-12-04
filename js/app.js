@@ -1837,7 +1837,84 @@
       host.appendChild(pre);
     }
   }
+  // ------------------------------------------------------------- flowchart
+  let flowZoom = 1, flowSize = null;
+  function openFlowchart() {
+    if (!needsPseudo("drawn as a flowchart")) return;
+    let ast;
+    try { ast = E.parse(editor.getValue()); E.compile(editor.getValue(), { strict: false }); }
+    catch (err) {
+      toast("Fix the errors first: " + err.message, "err");
+      if (err.line) { showOnMobile("code"); editor.revealLine(err.line, err.col); }
+      return;
+    }
+    const fc = Flowchart.build(ast);
+    flowSize = fc;
+    $("#flowCanvas").innerHTML = fc.svg;
+    $("#flowModal").hidden = false;
+    fitFlow();
+  }
+  function setFlowZoom(z) {
+    flowZoom = Math.min(3, Math.max(0.2, z));
+    const svg = $("#flowCanvas svg");
+    if (!svg || !flowSize) return;
+    svg.setAttribute("width", Math.round(flowSize.width * flowZoom));
+    svg.setAttribute("height", Math.round(flowSize.height * flowZoom));
+  }
+  function fitFlow() {
+    const body = $("#flowBody");
+    if (!flowSize) return;
+    setFlowZoom(Math.min(1.2, (body.clientWidth - 24) / flowSize.width, Math.max(0.55, (body.clientHeight - 24) / flowSize.height)));
+  }
+  // The flowchart's colours come from the theme; for downloads they are written in.
+  function flowExport() {
+    const svg = $("#flowCanvas svg");
+    const cs = getComputedStyle(svg);
+    const clone = svg.cloneNode(true);
+    clone.setAttribute("width", flowSize.width);
+    clone.setAttribute("height", flowSize.height);
+    const rules = `.fc-shape{fill:${cs.getPropertyValue("--panel-2")};stroke:${cs.getPropertyValue("--text-2")};stroke-width:1.6}.fc-shape-line{stroke:${cs.getPropertyValue("--text-2")};stroke-width:1.6}.fc-term{fill:${cs.getPropertyValue("--accent")};stroke:none}.fc-dec{fill:${cs.getPropertyValue("--panel")}}.fc-line{fill:none;stroke:${cs.getPropertyValue("--muted")};stroke-width:1.6}.fc-arrowhead{fill:${cs.getPropertyValue("--muted")}}.fc-text{font:13px 'JetBrains Mono',Consolas,monospace;fill:${cs.getPropertyValue("--text")}}.fc-term+.fc-text,.fc-node .fc-term~text{fill:${cs.getPropertyValue("--on-accent")}}.fc-label{font:600 11px sans-serif;fill:${cs.getPropertyValue("--muted")}}.fc-title{font:700 14px sans-serif;fill:${cs.getPropertyValue("--text")}}`;
+    clone.insertAdjacentHTML("afterbegin", `<style>${rules}</style><rect width="100%" height="100%" fill="${cs.getPropertyValue("--bg")}"/>`);
+    return new XMLSerializer().serializeToString(clone);
+  }
+  function flowName(ext) { return (activeTab ? activeTab.name.replace(/\.[^.]+$/, "") : "program") + "-flowchart." + ext; }
+  function downloadBlob(blob, name) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  function initFlowchart() {
+    $("#btnFlow").addEventListener("click", openFlowchart);
+    $$("[data-fzoom]").forEach((b) => b.addEventListener("click", () => { const d = +b.dataset.fzoom; if (d === 0) fitFlow(); else setFlowZoom(flowZoom * (d > 0 ? 1.25 : 0.8)); }));
+    $("#flowBody").addEventListener("wheel", (e) => { if (!e.ctrlKey) return; e.preventDefault(); setFlowZoom(flowZoom * (e.deltaY < 0 ? 1.1 : 0.9)); }, { passive: false });
+    $("#flowCanvas").addEventListener("click", (e) => {
+      const g = e.target.closest("[data-line]");
+      if (!g || !+g.dataset.line) return;
+      $("#flowModal").hidden = true;
+      showOnMobile("code");
+      editor.revealLine(+g.dataset.line, 1);
+    });
+    $("#flowSvg").addEventListener("click", () => downloadBlob(new Blob([flowExport()], { type: "image/svg+xml" }), flowName("svg")));
+    $("#flowPng").addEventListener("click", () => {
+      const img = new Image();
+      const scale = 2;
+      img.onload = () => {
+        const c = document.createElement("canvas");
+        c.width = flowSize.width * scale; c.height = flowSize.height * scale;
+        const g = c.getContext("2d");
+        g.scale(scale, scale);
+        g.drawImage(img, 0, 0);
+        c.toBlob((b) => downloadBlob(b, flowName("png")));
+      };
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(flowExport());
+    });
+    $("#flowModal").addEventListener("click", (e) => { if (e.target.closest("[data-close]") || e.target === $("#flowModal")) $("#flowModal").hidden = true; });
+  }
+
   function closeModal() {
+    $("#flowModal").hidden = true;
     const modal = $("#jsModal");
     if (modal.hidden) return;
     if (modal._dispose) { modal._dispose(); modal._dispose = null; }
@@ -2363,6 +2440,7 @@
     runDiagnostics();
     initBuddy();
     Dbg.init();
+    initFlowchart();
     editor.focus();
 
     // Toolbar wiring

@@ -968,3 +968,26 @@ table.trace tr.err td { background: var(--err-soft); }
   body > .dbg-bar { position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 70; }
   body.debugging .buddy { display: none; }
 }
+
+/* ---------------------------------------------------------------- flowchart */
+.flow-modal { width: min(1200px, 96vw); height: min(860px, 92vh); display: flex; flex-direction: column; }
+.flow-tools { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.flow-tools .btn.sm:not(.icon) { height: 30px; padding: 0 10px; font-size: 12px; font-weight: 700; }
+.flow-body { flex: 1; min-height: 0; overflow: auto; border-top: 1px solid var(--line); background-color: var(--bg); background-image: radial-gradient(circle, color-mix(in srgb, var(--muted) 35%, transparent) 1px, transparent 1.4px); background-size: 22px 22px; }
+.flow-canvas { padding: 12px; width: max-content; margin: 0 auto; }
+.fc-svg { display: block; }
+.fc-shape { fill: var(--panel-2); stroke: var(--text-2); stroke-width: 1.6; }
+.fc-shape-line { stroke: var(--text-2); stroke-width: 1.6; }
+.fc-term { fill: var(--accent); stroke: none; }
+.fc-node:has(.fc-term) .fc-text { fill: var(--on-accent); font-weight: 700; }
+.fc-dec { fill: var(--panel); stroke: var(--accent-2); }
+.fc-io { stroke: var(--ok); }
+.fc-sub { stroke: var(--warn); }
+.fc-line { fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linejoin: round; }
+.fc-arrowhead { fill: var(--muted); }
+.fc-text { font: 13px 'JetBrains Mono', ui-monospace, Consolas, monospace; fill: var(--text); pointer-events: none; }
+.fc-label { font: 600 11px Inter, system-ui, sans-serif; fill: var(--muted); }
+.fc-title { font: 700 14px Inter, system-ui, sans-serif; fill: var(--text); }
+.fc-node[data-line] { cursor: pointer; }
+.fc-node[data-line]:hover .fc-shape { filter: brightness(1.25); stroke-width: 2.4; }
+@media (max-width: 860px) { .flow-modal { width: 100vw; height: 100%; } }

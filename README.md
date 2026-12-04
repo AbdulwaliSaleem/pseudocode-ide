@@ -65,6 +65,10 @@ in the same layout as the USACO IDE.
   or Run to cursor. The **Trace** tab shows the variables (arrays drawn as boxes that light up when they change), a
   trace table that fills in like a Paper 2 trace table (one row each time something changes or is output), and the
   files on the "disk" with new and changed lines highlighted.
+- **Flowcharts.** The flowchart button in the top bar draws the program as a flowchart with the Cambridge symbols
+  (terminator, process, input/output, decision, subroutine), one chart for the main program and one for each procedure
+  and function. FOR, WHILE, REPEAT, IF and CASE become decisions with loop-back arrows. Click a shape to jump to its
+  line, zoom in and out, and download it as SVG or PNG.
 - **Past papers and practice.** Ask the buddy for "past papers 0478 2023" (or press **Past papers**) and it lists links
   to that session on PapaCambridge, plus the by-topic page and Cambridge's own subject page. Papers are linked, never
   copied. With AI on, **Practice question** writes a new exam-style question (pick a topic, short or 15 marks) and
@@ -109,6 +113,7 @@ node tests/run.js --show   # also print each example's output
 | `js/app.js` | IDE: editor setup, runner, console, files, settings |
 | `js/examples.js` | Example programs and the syntax guide content |
 | `js/themes.js` | Colour palettes and textures for the themes |
+| `js/flowchart.js` | Draws a program as a flowchart (SVG) |
 | `js/buddy.js` | The compiler buddy: characters, reactions, hints and answers |
 | `api/buddy.js` | Vercel function that sends buddy questions to Gemini (key kept on the server) |
 | `tests/run.js` | Engine tests |

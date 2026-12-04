@@ -70,6 +70,9 @@
         <button class="btn icon" id="btnFormat" title="Format code (Shift+Alt+F)">
           <svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M8 12h12M8 18h12M4 12h.01M4 18h.01"/></svg>
         </button>
+        <button class="btn icon" id="btnFlow" title="Flowchart of this program">
+          <svg class="i" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="5" rx="2.5"/><path d="M12 7v3M12 10l5 4-5 4-5-4z"/><path d="M12 18v4"/></svg>
+        </button>
         <button class="btn icon" id="btnJs" title="View compiled JavaScript">
           <svg class="i" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg>
         </button>
@@ -325,6 +328,26 @@
     </div>
   </div>
 
+  <div class="modal" id="flowModal" hidden>
+    <div class="modal-card flow-modal">
+      <div class="modal-head">
+        <div>
+          <div class="modal-title">Flowchart</div>
+          <div class="modal-sub" id="flowSub">Drawn from your code with the Cambridge flowchart symbols. Click a shape to jump to its line.</div>
+        </div>
+        <div class="flow-tools">
+          <button class="btn icon sm" data-fzoom="-1" title="Zoom out"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M21 21l-5-5"/></svg></button>
+          <button class="btn icon sm" data-fzoom="0" title="Fit to the window"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+          <button class="btn icon sm" data-fzoom="1" title="Zoom in"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M11 8v6M21 21l-5-5"/></svg></button>
+          <button class="btn sm" id="flowSvg" title="Download as SVG">SVG</button>
+          <button class="btn sm" id="flowPng" title="Download as PNG">PNG</button>
+          <button class="btn icon" data-close title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        </div>
+      </div>
+      <div class="flow-body" id="flowBody"><div class="flow-canvas" id="flowCanvas"></div></div>
+    </div>
+  </div>
+
   <div class="modal" id="themeModal" hidden>
     <div class="modal-card theme-modal">
       <div class="modal-head">
@@ -349,6 +372,7 @@
   <script src="js/engine.js"></script>
   <script src="js/examples.js"></script>
   <script src="js/themes.js"></script>
+  <script src="js/flowchart.js"></script>
   <script src="js/buddy.js"></script>
   <script src="js/app.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>

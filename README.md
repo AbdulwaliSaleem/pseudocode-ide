@@ -87,6 +87,11 @@ in the same layout as the USACO IDE.
   reveals it). Loading practice tests replaces the current tests, with an Undo. **Use my question** also takes the
   official mark scheme (pasted, a photo or a PDF). **Mark my answer** runs your code on the tests and marks it point
   by point against the mark scheme (the official one if you gave it), in a new tab.
+- **Split view.** The **Split** button (or Ctrl+\) shows another tab beside the main one: a question next to your
+  answer, or two programs side by side. Pick the tab from the list, swap sides, or drag the divider. Run, Debug and
+  Tests always use the main tab.
+- **Code suggestions switch.** Settings → Code suggestions turns autocomplete, snippets and hover help on or off.
+  They are always off during exam mode, so the answer is all your own work.
 - **Editor comforts.** Monaco editor with syntax colouring, autocomplete and snippets, hover docs for built-ins,
   `<-` turning into `←` as you type, one-click formatting to Cambridge indentation, 12 example programs,
   a syntax guide with insertable snippets, light and dark themes, share links, autosave and resizable panels.

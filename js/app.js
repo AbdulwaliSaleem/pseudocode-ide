@@ -14,7 +14,7 @@
   };
 
   // --------------------------------------------------------------- settings
-  const DEFAULTS = { theme: "midnight", fontSize: 15, autoArrow: true, wordWrap: false, minimap: false, strict: false, interactive: true, clearOnRun: true, buddy: true, buddyChatty: true };
+  const DEFAULTS = { theme: "midnight", fontSize: 15, autoArrow: true, wordWrap: false, minimap: false, strict: false, interactive: true, clearOnRun: true, buddy: true, buddyChatty: true, suggest: true };
   const settings = Object.assign({}, DEFAULTS, store.get("settings", {}));
   const saveSettings = () => store.set("settings", settings);
 
@@ -131,6 +131,7 @@
     ];
     monaco.languages.registerCompletionItemProvider("pseudo", {
       provideCompletionItems(model, position) {
+        if (!suggestOn()) return { suggestions: [] };
         const word = model.getWordUntilPosition(position);
         const range = { startLineNumber: position.lineNumber, endLineNumber: position.lineNumber, startColumn: word.startColumn, endColumn: word.endColumn };
         const K = monaco.languages.CompletionItemKind;
@@ -170,6 +171,7 @@
     });
     monaco.languages.registerHoverProvider("pseudo", {
       provideHover(model, position) {
+        if (!suggestOn()) return null;
         const w = model.getWordAtPosition(position);
         if (!w) return null;
         const b = E.BUILTINS[w.word];
@@ -431,6 +433,7 @@
   function renderTabs() {
     const host = $("#fileTabs");
     if (!host) return;
+    Split.refresh();
     host.innerHTML = fileTabs.map((t) => {
       const md = isMdName(t.name);
       return `<div class="tab ftab${t === activeTab ? " active" : ""}${md ? " md" : ""}" role="tab" aria-selected="${t === activeTab}" data-id="${t.id}" title="${esc(t.name)} · double-click to rename">`
@@ -1948,10 +1951,11 @@
       showOnMobile("code");
       showBar();
       if (window.Buddy) Buddy.setExam(true);
-      toast(`Exam started: ${LENGTHS[size].mins} minutes. Good luck!`);
+      toast(`Exam started: ${LENGTHS[size].mins} minutes. Code suggestions are off until you submit. Good luck!`);
     }
 
     function showBar() {
+      setTimeout(applySuggest);
       const bar = $("#examBar");
       if (!state) { bar.hidden = true; clearInterval(timer); document.body.classList.remove("in-exam"); return; }
       bar.hidden = false;
@@ -2478,6 +2482,155 @@
   }
   function closeThemes() { $("#themeModal").hidden = true; }
 
+  // -------------------------------------------------------------- split view
+  // A second editor beside the main one. It can show any open tab: a question in
+  // Markdown next to your code, or two programs side by side. Run, Debug and the
+  // tests always use the main (left) tab.
+  const Split = (() => {
+    let tab = null, ed = null, mdTimer = 0, ratio = store.get("splitRatio", 0.5);
+    const pane = () => $("#splitPane");
+    const body = () => $("#leftPane .panel-body");
+    const isOpen = () => !!tab;
+    function pickOther() {
+      const base = activeTab ? activeTab.name.replace(/(-exam|-answer)?\.(pseudo|md|markdown)$/i, "") : "";
+      return fileTabs.find((t) => t !== activeTab && isMdName(t.name) && base && t.name.startsWith(base))
+        || fileTabs.find((t) => t !== activeTab && isMdName(t.name))
+        || fileTabs.find((t) => t !== activeTab) || activeTab;
+    }
+    function applyRatio() { body().style.setProperty("--split", String(ratio)); }
+    function renderPreview() {
+      if (!tab || !isMdName(tab.name) || !tab.splitPreview) return;
+      const src = tab.model ? tab.model.getValue() : tab.code;
+      $("#splitPreview").innerHTML = `<article class="md-body">${src.trim() ? renderMarkdown(src) : '<p class="md-empty">This Markdown file is empty.</p>'}</article>`;
+    }
+    function show() {
+      if (!tab) return;
+      if (tab === activeTab) syncActiveTab();
+      ed.raw.setModel(tab.model);
+      const md = isMdName(tab.name);
+      if (md && tab.splitPreview === undefined) tab.splitPreview = true;
+      const pv = md && tab.splitPreview;
+      $("#splitPreview").hidden = !pv;
+      $("#splitEditor").style.visibility = pv ? "hidden" : "";
+      const b = $("#splitMd");
+      b.hidden = !md;
+      b.textContent = pv ? "Edit" : "Preview";
+      renderPreview();
+      refresh();
+    }
+    function open(t) {
+      if (!monaco) { toast("Split view needs the full editor", "err"); return; }
+      if (mobileQuery.matches) { toast("Split view needs a wider screen. Try it on a laptop or tablet.", "err"); return; }
+      if (fileTabs.length < 2 && !t) { toast("Open a second tab first, then split"); }
+      tab = t || pickOther();
+      if (!ed) {
+        ed = createEditor($("#splitEditor"), {});
+        ed.raw.onDidChangeModelContent(() => {
+          const st = fileTabs.find((x) => x.model === ed.raw.getModel());
+          if (st && st !== activeTab) { st.code = st.model.getValue(); markDirty(); }
+          clearTimeout(mdTimer);
+          mdTimer = setTimeout(renderPreview, 250);
+        });
+        options();
+      }
+      body().classList.add("split");
+      pane().hidden = false;
+      applyRatio();
+      $("#btnSplit").classList.add("on");
+      store.set("split", tab.id);
+      show();
+    }
+    function close(keep) {
+      tab = null;
+      body().classList.remove("split");
+      pane().hidden = true;
+      $("#btnSplit").classList.remove("on");
+      if (ed) ed.raw.setModel(null);
+      if (!keep) store.set("split", null);
+    }
+    function toggle() { isOpen() ? close() : open(); }
+    // Keeps the tab list current; called whenever the tabs change.
+    function refresh() {
+      if (!tab) return;
+      if (!fileTabs.includes(tab)) {
+        const next = pickOther();
+        if (!next || next === tab) { close(); return; }
+        tab = next;
+        store.set("split", tab.id);
+        show();
+        return;
+      }
+      $("#splitSelect").innerHTML = fileTabs.map((t) => `<option value="${t.id}"${t === tab ? " selected" : ""}>${esc(t.name)}${t === activeTab ? " (also on the left)" : ""}</option>`).join("");
+    }
+    function swap() {
+      if (!tab || tab === activeTab) return;
+      const left = activeTab;
+      activateTab(tab);
+      tab = left;
+      store.set("split", tab.id);
+      renderTabs();
+      updateMdUI();
+      show();
+    }
+    function options() {
+      if (!ed) return;
+      ed.raw.updateOptions({
+        fontSize: settings.fontSize, lineHeight: Math.round(settings.fontSize * 1.65),
+        wordWrap: settings.wordWrap ? "on" : "off", minimap: { enabled: false },
+        ...suggestOptions(),
+      });
+      $("#splitPreview").style.fontSize = "";
+    }
+    function init() {
+      $("#btnSplit").addEventListener("click", toggle);
+      $("#splitClose").addEventListener("click", () => close());
+      $("#splitSwap").addEventListener("click", swap);
+      $("#splitSelect").addEventListener("change", (e) => { const t = fileTabs.find((x) => x.id === e.target.value); if (t) { tab = t; store.set("split", t.id); show(); } });
+      $("#splitMd").addEventListener("click", () => { if (!tab) return; tab.splitPreview = !tab.splitPreview; show(); if (!tab.splitPreview) ed.focus(); });
+      $("#splitPreview").addEventListener("dblclick", () => { if (tab) { tab.splitPreview = false; show(); ed.focus(); } });
+      document.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key === "\\") { e.preventDefault(); toggle(); }
+      }, true);
+      // drag the divider
+      const g = $("#splitGutter");
+      g.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        g.setPointerCapture(e.pointerId);
+        const r = body().getBoundingClientRect();
+        document.body.classList.add("resizing-col");
+        const move = (ev) => { ratio = Math.min(0.8, Math.max(0.2, (ev.clientX - r.left) / r.width)); applyRatio(); };
+        const up = () => { g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", up); document.body.classList.remove("resizing-col"); store.set("splitRatio", ratio); };
+        g.addEventListener("pointermove", move);
+        g.addEventListener("pointerup", up);
+      });
+      g.addEventListener("dblclick", () => { ratio = 0.5; applyRatio(); store.set("splitRatio", ratio); });
+      mobileQuery.addEventListener("change", () => { if (mobileQuery.matches && tab) close(true); });
+      const saved = store.get("split", null);
+      const t = saved && fileTabs.find((x) => x.id === saved);
+      if (t && !mobileQuery.matches && monaco) open(t);
+    }
+    return { init, open, close, toggle, refresh, options, isOpen };
+  })();
+
+  // Code suggestions (autocomplete, snippets, hover help) can be switched off, and are
+  // always off during an exam so the answer is all the student's own work.
+  const suggestOn = () => settings.suggest !== false && !Exam.active();
+  function suggestOptions() {
+    const on = suggestOn();
+    return {
+      quickSuggestions: on ? { other: true, comments: false, strings: false } : false,
+      suggestOnTriggerCharacters: on, parameterHints: { enabled: on }, hover: { enabled: on },
+      snippetSuggestions: on ? "inline" : "none",
+      suggest: { showWords: on, showSnippets: on }, inlineSuggest: { enabled: on },
+    };
+  }
+  function applySuggest() {
+    if (!monaco || !editor) return;
+    editor.raw.updateOptions(suggestOptions());
+    if (!suggestOn()) editor.raw.trigger("pide", "hideSuggestWidget");
+    Split.options();
+  }
+
   // ---------------------------------------------------------------- settings UI
   function applySettings() {
     applyTheme();
@@ -2489,6 +2642,7 @@
         fontSize: settings.fontSize, lineHeight: Math.round(settings.fontSize * 1.65),
         wordWrap: settings.wordWrap ? "on" : "off", minimap: { enabled: settings.minimap },
       });
+      applySuggest();
       inputEditor.raw.updateOptions({ fontSize: settings.fontSize - 1, lineHeight: Math.round((settings.fontSize - 1) * 1.65) });
     } else if (editor) {
       editor.raw.style.fontSize = settings.fontSize + "px";
@@ -2766,6 +2920,7 @@
     initFlowchart();
     Exam.init();
     Badges.init();
+    Split.init();
     editor.focus();
 
     // Toolbar wiring
@@ -2815,6 +2970,7 @@
       else if (a === "flowchart") openFlowchart();
       else if (a === "exam") $("#btnExam").click();
       else if (a === "badges") Badges.open();
+      else if (a === "split") Split.toggle();
       else if (a === "format") { showOnMobile("code"); formatCode(); }
     }));
     $("#openFile").addEventListener("change", async (e) => {

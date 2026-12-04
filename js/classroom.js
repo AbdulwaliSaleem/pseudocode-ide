@@ -180,7 +180,7 @@
     setHead(c.name, "", "home");
     $("#classSub").innerHTML = `Students join with the code <b class="cl-code big">${esc(c.join_code)}</b> <button class="cl-link" data-act="copycode">Copy</button>`;
     const [m, a] = await Promise.all([
-      sb.from("class_members").select("student_id, joined_at, profiles(full_name, email)").eq("class_id", c.id).order("joined_at"),
+      sb.from("class_members").select("student_id, joined_at, profiles!class_members_student_id_fkey(full_name, email)").eq("class_id", c.id).order("joined_at"),
       sb.from("assignments").select("id, title, due_at, created_at, tests, mark_scheme, submissions(count)").eq("class_id", c.id).order("created_at", { ascending: false }),
     ]);
     if (m.error || a.error) return fail(m.error || a.error);
@@ -250,7 +250,7 @@
   // ------------------------------------------------------------------ student
   async function renderStudentHome() {
     setHead("My classes", "Join a class with the code from your teacher. Your tasks appear here.");
-    const { data: classes, error } = await sb.from("classes").select("id, name, profiles(full_name)").order("created_at");
+    const { data: classes, error } = await sb.from("classes").select("id, name, profiles!classes_teacher_id_fkey(full_name)").order("created_at");
     if (error) return fail(error);
     const ids = classes.map((c) => c.id);
     let asg = [], subs = [];
@@ -410,6 +410,8 @@
     enter: '<path d="M10 17l5-5-5-5M15 12H3M14 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5"/>',
     add: '<path d="M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21a7 7 0 0 1 12.5-4.3M19 14v6M16 17h6"/>',
     back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
   };
   const ico = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
   const field = (icon, name, label, type = "text", extra = "") => `<label class="g-field">${ico(icon)}
@@ -423,7 +425,17 @@
     const g = $("#loginGate");
     g.hidden = false;
     document.body.classList.add("gated");
+    gateThemeBtn();
     renderGate();
+  }
+  // Login page light/dark switch: just the two plain themes, not the full list.
+  function gateThemeBtn() {
+    const b = $("#gateTheme");
+    if (!b || !host.themeIsLight) return;
+    const light = host.themeIsLight();
+    b.innerHTML = ico(light ? "moon" : "sun");
+    b.title = light ? "Switch to dark" : "Switch to light";
+    b.setAttribute("aria-label", b.title);
   }
   function hideGate() { $("#loginGate").hidden = true; document.body.classList.remove("gated"); }
   function renderGate() {
@@ -537,8 +549,10 @@
     host.toast(isNew ? `Welcome to PseudoIDE${n ? ", " + n : ""}!` : `Welcome back${n ? ", " + n : ""}`);
   }
   function initGate() {
-    document.body.insertAdjacentHTML("beforeend", `<div class="gate" id="loginGate" hidden><div class="gate-box" id="gateBox"></div></div>`);
+    document.body.insertAdjacentHTML("beforeend", `<div class="gate" id="loginGate" hidden><button type="button" class="g-theme" id="gateTheme"></button><div class="gate-box" id="gateBox"></div></div>`);
+    gateThemeBtn();
     $("#loginGate").addEventListener("click", (e) => {
+      if (e.target.closest("#gateTheme")) { host.setTheme(host.themeIsLight() ? "midnight" : "daylight"); gateThemeBtn(); return; }
       const eye = e.target.closest(".g-eye");
       if (eye) {
         const inp = eye.parentElement.querySelector("input");

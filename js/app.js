@@ -1912,7 +1912,8 @@
     place();
     mobileQuery.addEventListener("change", place);
     Classroom.init({
-      toast, closeMenus, slug: slugName,
+      toast, closeMenus, slug: slugName, setTheme,
+      themeIsLight: () => currentTheme().mode === "light",
       aiOn: () => !!(window.Buddy && Buddy.aiOn && Buddy.aiOn()),
       // What the teacher has open now, used to fill in a new task.
       currentTask() {

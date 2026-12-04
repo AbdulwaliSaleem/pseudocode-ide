@@ -95,6 +95,21 @@ in the same layout as the USACO IDE.
 - **Editor comforts.** Monaco editor with syntax colouring, autocomplete and snippets, hover docs for built-ins,
   `<-` turning into `←` as you type, one-click formatting to Cambridge indentation, 12 example programs,
   a syntax guide with insertable snippets, light and dark themes, share links, autosave and resizable panels.
+- **Accounts and classrooms.** The person button in the top bar signs you in (Supabase). Teachers create a class and
+  share its join code, then set tasks: the question open in a Markdown tab, starter code, the tests in the Tests tab
+  and an optional mark scheme. Students join with the code, press **Start** on a task (the question opens beside their
+  answer) and **Hand in**: their code is run on the tests, marked by the AI when there is a mark scheme, and saved.
+  The teacher sees a table of every student's tests passed, mark and time handed in, and can open each answer.
+
+### Setting up accounts (Supabase)
+
+1. Create a project at [supabase.com](https://supabase.com).
+2. In **SQL Editor**, paste all of [`supabase/schema.sql`](supabase/schema.sql) and run it. It creates the tables and
+   the row level security rules (students only see their own work, teachers only see their own classes).
+3. In **Authentication → URL Configuration**, set the Site URL to the site's address (for example
+   `https://pseudocodecompiler.vercel.app`) so sign-up and password emails link back to it.
+4. In Vercel, add `SUPABASE_URL` and `SUPABASE_ANON_KEY` (from **Project Settings → API**) and redeploy.
+   Locally: `SUPABASE_URL=... SUPABASE_ANON_KEY=... node tools/serve.js 5791`.
 
 ## Running it
 
@@ -133,5 +148,8 @@ node tests/run.js --show   # also print each example's output
 | `js/flowchart.js` | Draws a program as a flowchart (SVG) |
 | `js/buddy.js` | The compiler buddy: characters, reactions, hints and answers |
 | `api/buddy.js` | Vercel function that sends buddy questions to Gemini (key kept on the server) |
+| `api/config.js` | Vercel function that gives the browser the public Supabase settings |
+| `js/classroom.js` | Sign in, classes, tasks and handing in (Supabase) |
+| `supabase/schema.sql` | Database tables and security rules to run once in Supabase |
 | `tests/run.js` | Engine tests |
 | `tools/serve.js` | Tiny local web server |

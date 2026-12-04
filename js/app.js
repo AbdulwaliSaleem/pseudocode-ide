@@ -1871,7 +1871,7 @@
       (res.improve && res.improve.length ? `\n## To improve\n\n${res.improve.map((x) => "- " + x).join("\n")}\n` : "") +
       (results.length ? `\n## Tests\n\n| Test | Input | Expected | Your output |\n|---|---|---|---|\n${testRows}\n` : "") +
       (o.solution ? `\n## Model answer\n\nOne possible answer. Yours can be different and still get full marks.\n\n\`\`\`pseudo\n${o.solution.trim()}\n\`\`\`\n` : "") +
-      `\n---\n*${o.official ? "Marked by AI, point by point, against the official mark scheme you gave. A teacher's marking may differ slightly." : "Marked by AI against an AI-written mark scheme, so treat the score as a guide, not an official grade."}*\n`;
+      `\n---\n*${o.footer ? o.footer : o.official ? "Marked by AI, point by point, against the official mark scheme you gave. A teacher's marking may differ slightly." : "Marked by AI against an AI-written mark scheme, so treat the score as a guide, not an official grade."}*\n`;
     const tab = openTab(slugName(o.title) + "-marked.md", md);
     if (tab) { tab.preview = true; updateMdUI(); saveState(); }
     return { score: res.score, outOf: res.outOf, passed, total: results.length };
@@ -1894,6 +1894,76 @@
     marking = false;
     if (!r.error) { showOnMobile("code"); renderTabs(); Badges.bump("marked"); }
     return r;
+  }
+
+  // ------------------------------------------------------------- classroom
+  function initClassroom() {
+    if (!window.Classroom) return;
+    const mdFor = () => {
+      if (isMdTab()) return activeTab;
+      const base = activeTab ? activeTab.name.replace(/(-exam|-answer)?\.(pseudo|md|markdown)$/i, "") : "";
+      return fileTabs.find((t) => isMdName(t.name) && base && t.name.startsWith(base)) || fileTabs.find((t) => isMdName(t.name)) || null;
+    };
+    const place = () => {
+      const bar = $("#taskBar");
+      if (!mobileQuery.matches) { if (bar.parentElement !== $(".topbar")) $(".topbar").insertBefore(bar, $(".topbar .actions")); }
+      else if (bar.parentElement !== document.body) document.body.appendChild(bar);
+    };
+    place();
+    mobileQuery.addEventListener("change", place);
+    Classroom.init({
+      toast, closeMenus, slug: slugName,
+      aiOn: () => !!(window.Buddy && Buddy.aiOn && Buddy.aiOn()),
+      // What the teacher has open now, used to fill in a new task.
+      currentTask() {
+        syncActiveTab();
+        const md = mdFor();
+        const src = md ? md.code : "";
+        const h = /^#\s+(.+)$/m.exec(src);
+        let title = h ? h[1].replace(/\s*\(\d+ marks?\)\s*$/i, "").trim() : "";
+        let question = src.replace(/^#\s+.+\n+/, "").replace(/\n---\n\*[^\n]*\*\s*$/, "").trim();
+        let markScheme = [];
+        try {
+          const lt = JSON.parse(localStorage.getItem("pide.lastTask") || "null");
+          if (lt && md && md.name.startsWith(slugName(lt.title))) markScheme = lt.markScheme || [];
+        } catch { /* ignore */ }
+        return { title, question, starter: "", markScheme, tests: tests.map((t) => ({ name: t.name, input: t.input, expected: t.expected })) };
+      },
+      openTask(task) {
+        const base = slugName(task.title);
+        const mdTab = openTab(base + ".md", `# ${task.title}\n\n${(task.question || "").trim()}\n`);
+        if (mdTab) mdTab.preview = true;
+        const codeTab = openTab(base + ".pseudo", task.starter && task.starter.trim() ? task.starter : "// Write your answer here\n");
+        const made = (task.tests || []).map((t) => ({ id: tid(), name: t.name, input: t.input, expected: t.expected, auto: true }));
+        tests.forEach((t) => results.delete(t.id));
+        tests = made;
+        saveTests();
+        renderTests();
+        renderTabs();
+        updateMdUI();
+        showOnMobile("code");
+        if (!mobileQuery.matches && monaco) Split.open(mdTab);
+        return codeTab.id;
+      },
+      tabCode(id) {
+        const t = fileTabs.find((x) => x.id === id);
+        if (!t) return null;
+        if (t === activeTab) syncActiveTab();
+        return t.code || "";
+      },
+      async runTests(code, list) {
+        const out = [];
+        for (const t of list) {
+          const m = await runCase(code, t.input, 5000);
+          out.push({ name: t.name, pass: !m.tle && !m.error && normOut(m.out) === normOut(t.expected), got: m.tle ? "(took too long)" : m.error ? `(error: ${m.error.message})` : String(m.out).slice(0, 2000) });
+        }
+        return out;
+      },
+      markCode: (task, code) => gradeAnswer({ heading: "Marked answer", title: task.title, question: task.question, markScheme: task.markScheme, code, tests: task.tests, solution: "",
+        footer: "Marked by AI against your teacher's mark scheme. Your teacher has the final say." }),
+      openCode(name, code) { openTab(name, code); renderTabs(); showOnMobile("code"); },
+      handedIn() { Badges.bump("handins"); },
+    });
   }
 
   // ------------------------------------------------------------- exam mode
@@ -2127,6 +2197,7 @@
     $("#flowModal").hidden = true;
     $("#examModal").hidden = true;
     Badges.close();
+    if (window.Classroom) Classroom.close();
     const modal = $("#jsModal");
     if (modal.hidden) return;
     if (modal._dispose) { modal._dispose(); modal._dispose = null; }
@@ -2212,6 +2283,7 @@
       { id: "artist", icon: "🗺️", name: "Flow artist", desc: "Draw a flowchart of your program", need: 1, count: "flows" },
       { id: "practice", icon: "📝", name: "Practice makes perfect", desc: "Load 3 practice questions from the buddy", need: 3, count: "practice" },
       { id: "marked", icon: "🖊️", name: "Under the microscope", desc: "Get an answer marked against its mark scheme", need: 1, count: "marked" },
+      { id: "handin", icon: "📮", name: "Handed in", desc: "Hand in a task set by your teacher", need: 1, count: "handins" },
       { id: "examinee", icon: "⏱️", name: "Beat the clock", desc: "Finish an exam in exam mode", need: 1, count: "exams" },
       { id: "distinction", icon: "🏅", name: "Distinction", desc: "Score 80% or more in an exam", need: 1, count: "distinctions" },
       { id: "perfect", icon: "👑", name: "Full marks", desc: "Get full marks on a long exam question", need: 1, count: "perfect" },
@@ -2921,6 +2993,7 @@
     Exam.init();
     Badges.init();
     Split.init();
+    initClassroom();
     editor.focus();
 
     // Toolbar wiring
@@ -2971,6 +3044,7 @@
       else if (a === "exam") $("#btnExam").click();
       else if (a === "badges") Badges.open();
       else if (a === "split") Split.toggle();
+      else if (a === "classroom") Classroom.open();
       else if (a === "format") { showOnMobile("code"); formatCode(); }
     }));
     $("#openFile").addEventListener("change", async (e) => {

@@ -17,7 +17,7 @@ function runApi(name, req, res) {
 }
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split("?")[0]);
-  if (p === "/api/buddy") return runApi("buddy", req, res);
+  if (p === "/api/buddy" || p === "/api/config") return runApi(p.slice(5), req, res);
   if (p.endsWith("/")) p += "index.html";
   const file = path.join(root, p);
   if (!file.startsWith(root)) { res.writeHead(403); return res.end(); }

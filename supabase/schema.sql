@@ -1,0 +1,174 @@
+-- PseudoIDE accounts and classrooms.
+-- Paste this whole file into Supabase → SQL Editor → New query, and press Run.
+-- It is safe to run again: it only creates what is missing.
+
+-- ------------------------------------------------------------------ tables
+create table if not exists public.profiles (
+  id uuid primary key references auth.users (id) on delete cascade,
+  email text,
+  full_name text not null default '',
+  role text not null default 'student' check (role in ('student', 'teacher')),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.classes (
+  id uuid primary key default gen_random_uuid(),
+  teacher_id uuid not null references public.profiles (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 80),
+  join_code text not null unique default upper(substr(md5(random()::text || clock_timestamp()::text), 1, 6)),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.class_members (
+  class_id uuid not null references public.classes (id) on delete cascade,
+  student_id uuid not null references public.profiles (id) on delete cascade,
+  joined_at timestamptz not null default now(),
+  primary key (class_id, student_id)
+);
+
+create table if not exists public.assignments (
+  id uuid primary key default gen_random_uuid(),
+  class_id uuid not null references public.classes (id) on delete cascade,
+  title text not null check (char_length(title) between 1 and 120),
+  question text not null default '',
+  starter text not null default '',
+  tests jsonb not null default '[]',
+  mark_scheme jsonb not null default '[]',
+  due_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.submissions (
+  id uuid primary key default gen_random_uuid(),
+  assignment_id uuid not null references public.assignments (id) on delete cascade,
+  student_id uuid not null references public.profiles (id) on delete cascade,
+  code text not null default '',
+  passed int not null default 0,
+  total int not null default 0,
+  results jsonb not null default '[]',
+  score numeric,
+  out_of numeric,
+  updated_at timestamptz not null default now(),
+  unique (assignment_id, student_id)
+);
+
+create index if not exists class_members_student_idx on public.class_members (student_id);
+create index if not exists assignments_class_idx on public.assignments (class_id);
+create index if not exists submissions_assignment_idx on public.submissions (assignment_id);
+
+-- ------------------------------------------------------------------ new users get a profile
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, email, full_name, role)
+  values (
+    new.id, new.email,
+    coalesce(left(new.raw_user_meta_data ->> 'full_name', 80), ''),
+    case when new.raw_user_meta_data ->> 'role' = 'teacher' then 'teacher' else 'student' end
+  )
+  on conflict (id) do nothing;
+  return new;
+end $$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- ------------------------------------------------------------------ helpers (avoid policy loops)
+create or replace function public.is_teacher() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from profiles where id = auth.uid() and role = 'teacher')
+$$;
+create or replace function public.teaches_class(cid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from classes where id = cid and teacher_id = auth.uid())
+$$;
+create or replace function public.in_class(cid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from class_members where class_id = cid and student_id = auth.uid())
+$$;
+create or replace function public.teaches_student(sid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from class_members m join classes c on c.id = m.class_id
+                 where m.student_id = sid and c.teacher_id = auth.uid())
+$$;
+create or replace function public.is_my_teacher(tid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from classes c join class_members m on m.class_id = c.id
+                 where c.teacher_id = tid and m.student_id = auth.uid())
+$$;
+create or replace function public.assignment_class(aid uuid) returns uuid
+language sql stable security definer set search_path = public as $$
+  select class_id from assignments where id = aid
+$$;
+
+-- Students join with the class code; they can't see a class before joining.
+create or replace function public.join_class(p_code text) returns json
+language plpgsql security definer set search_path = public as $$
+declare c classes;
+begin
+  if auth.uid() is null then raise exception 'Sign in first'; end if;
+  select * into c from classes where join_code = upper(trim(p_code));
+  if c.id is null then raise exception 'No class has that code'; end if;
+  if c.teacher_id = auth.uid() then raise exception 'You teach this class'; end if;
+  insert into class_members (class_id, student_id) values (c.id, auth.uid()) on conflict do nothing;
+  return json_build_object('id', c.id, 'name', c.name);
+end $$;
+
+-- ------------------------------------------------------------------ row level security
+alter table public.profiles enable row level security;
+alter table public.classes enable row level security;
+alter table public.class_members enable row level security;
+alter table public.assignments enable row level security;
+alter table public.submissions enable row level security;
+
+-- profiles: see yourself, your students (teachers) and your teachers (students). Only your name can change.
+drop policy if exists "profiles read" on public.profiles;
+create policy "profiles read" on public.profiles for select to authenticated
+  using (id = auth.uid() or public.teaches_student(id) or public.is_my_teacher(id));
+drop policy if exists "profiles update own" on public.profiles;
+create policy "profiles update own" on public.profiles for update to authenticated
+  using (id = auth.uid()) with check (id = auth.uid());
+revoke update on public.profiles from authenticated;
+grant update (full_name) on public.profiles to authenticated;
+
+-- classes: teachers manage their own; students see classes they joined.
+drop policy if exists "classes read" on public.classes;
+create policy "classes read" on public.classes for select to authenticated
+  using (teacher_id = auth.uid() or public.in_class(id));
+drop policy if exists "classes insert" on public.classes;
+create policy "classes insert" on public.classes for insert to authenticated
+  with check (teacher_id = auth.uid() and public.is_teacher());
+drop policy if exists "classes update" on public.classes;
+create policy "classes update" on public.classes for update to authenticated
+  using (teacher_id = auth.uid()) with check (teacher_id = auth.uid());
+drop policy if exists "classes delete" on public.classes;
+create policy "classes delete" on public.classes for delete to authenticated
+  using (teacher_id = auth.uid());
+
+-- class members: joining goes through join_class(); students can leave, teachers can remove.
+drop policy if exists "members read" on public.class_members;
+create policy "members read" on public.class_members for select to authenticated
+  using (student_id = auth.uid() or public.teaches_class(class_id));
+drop policy if exists "members delete" on public.class_members;
+create policy "members delete" on public.class_members for delete to authenticated
+  using (student_id = auth.uid() or public.teaches_class(class_id));
+
+-- assignments: the class teacher manages them; class members can read them.
+drop policy if exists "assignments read" on public.assignments;
+create policy "assignments read" on public.assignments for select to authenticated
+  using (public.teaches_class(class_id) or public.in_class(class_id));
+drop policy if exists "assignments write" on public.assignments;
+create policy "assignments write" on public.assignments for all to authenticated
+  using (public.teaches_class(class_id)) with check (public.teaches_class(class_id));
+
+-- submissions: students write their own (for classes they're in); teachers read their classes'.
+drop policy if exists "submissions read" on public.submissions;
+create policy "submissions read" on public.submissions for select to authenticated
+  using (student_id = auth.uid() or public.teaches_class(public.assignment_class(assignment_id)));
+drop policy if exists "submissions insert" on public.submissions;
+create policy "submissions insert" on public.submissions for insert to authenticated
+  with check (student_id = auth.uid() and public.in_class(public.assignment_class(assignment_id)));
+drop policy if exists "submissions update" on public.submissions;
+create policy "submissions update" on public.submissions for update to authenticated
+  using (student_id = auth.uid()) with check (student_id = auth.uid() and public.in_class(public.assignment_class(assignment_id)));

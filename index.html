@@ -153,6 +153,12 @@
               <span class="p-icon"></span><span class="p-text">No problems</span>
             </button>
           </div>
+          <div class="split-head" id="splitHead" hidden>
+            <select id="splitSelect" title="The tab shown on this side" aria-label="Tab shown on the right"></select>
+            <button class="split-b" id="splitMd" hidden>Edit</button>
+            <button class="split-b icon" id="splitSwap" title="Swap sides: make this the main tab"><svg viewBox="0 0 24 24"><path d="M7 7h13M16 3l4 4-4 4M17 17H4M8 13l-4 4 4 4"/></svg></button>
+            <button class="split-b icon" id="splitClose" title="Close split view (Ctrl+\)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+          </div>
         </div>
         <div class="panel-body">
           <div class="dbg-bar" id="dbgBar" hidden>
@@ -170,12 +176,6 @@
           <div id="mdPreview" class="md-preview" tabindex="0" hidden></div>
           <div class="split-pane" id="splitPane" hidden>
             <div class="split-gutter" id="splitGutter" title="Drag to resize · double-click to reset"></div>
-            <div class="split-head">
-              <select id="splitSelect" title="The tab shown on this side" aria-label="Tab shown on the right"></select>
-              <button class="split-b" id="splitMd" hidden>Edit</button>
-              <button class="split-b icon" id="splitSwap" title="Swap sides: make this the main tab"><svg viewBox="0 0 24 24"><path d="M7 7h13M16 3l4 4-4 4M17 17H4M8 13l-4 4 4 4"/></svg></button>
-              <button class="split-b icon" id="splitClose" title="Close split view (Ctrl+\)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-            </div>
             <div class="split-body">
               <div id="splitEditor" class="editor-host"></div>
               <div id="splitPreview" class="md-preview" tabindex="0" hidden></div>

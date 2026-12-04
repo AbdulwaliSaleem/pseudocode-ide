@@ -95,6 +95,9 @@ in the same layout as the USACO IDE.
 - **Editor comforts.** Monaco editor with syntax colouring, autocomplete and snippets, hover docs for built-ins,
   `<-` turning into `←` as you type, one-click formatting to Cambridge indentation, 12 example programs,
   a syntax guide with insertable snippets, light and dark themes, share links, autosave and resizable panels.
+- **Login page.** When accounts are switched on, visitors who aren't signed in first see a login page (email or
+  username and password, forgot password, registration with name, username, email, country and Student or Teacher).
+  **Skip** goes straight to the IDE for that visit.
 - **Accounts and classrooms.** The person button in the top bar signs you in (Supabase). Teachers create a class and
   share its join code, then set tasks: the question open in a Markdown tab, starter code, the tests in the Tests tab
   and an optional mark scheme. Students join with the code, press **Start** on a task (the question opens beside their

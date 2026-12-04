@@ -2569,7 +2569,7 @@
         || fileTabs.find((t) => t !== activeTab && isMdName(t.name))
         || fileTabs.find((t) => t !== activeTab) || activeTab;
     }
-    function applyRatio() { body().style.setProperty("--split", String(ratio)); }
+    function applyRatio() { $("#leftPane").style.setProperty("--split", String(ratio)); }
     function renderPreview() {
       if (!tab || !isMdName(tab.name) || !tab.splitPreview) return;
       const src = tab.model ? tab.model.getValue() : tab.code;
@@ -2606,7 +2606,9 @@
         options();
       }
       body().classList.add("split");
+      $("#leftPane").classList.add("split-on");
       pane().hidden = false;
+      $("#splitHead").hidden = false;
       applyRatio();
       $("#btnSplit").classList.add("on");
       store.set("split", tab.id);
@@ -2615,7 +2617,9 @@
     function close(keep) {
       tab = null;
       body().classList.remove("split");
+      $("#leftPane").classList.remove("split-on");
       pane().hidden = true;
+      $("#splitHead").hidden = true;
       $("#btnSplit").classList.remove("on");
       if (ed) ed.raw.setModel(null);
       if (!keep) store.set("split", null);
@@ -2632,7 +2636,7 @@
         show();
         return;
       }
-      $("#splitSelect").innerHTML = fileTabs.map((t) => `<option value="${t.id}"${t === tab ? " selected" : ""}>${esc(t.name)}${t === activeTab ? " (also on the left)" : ""}</option>`).join("");
+      $("#splitSelect").innerHTML = fileTabs.map((t) => `<option value="${t.id}"${t === tab ? " selected" : ""}>${esc(t.name)}${t === activeTab ? " (same as left)" : ""}</option>`).join("");
     }
     function swap() {
       if (!tab || tab === activeTab) return;
@@ -2910,6 +2914,10 @@
       if (mod && e.key === "Enter") { e.preventDefault(); run(); }
       else if (mod && (e.key === "s" || e.key === "S")) { e.preventDefault(); saveState(); toast("Saved in this browser"); }
       else if (mod && (e.key === "o" || e.key === "O")) { e.preventDefault(); $("#openFile").click(); }
+      // Ctrl+N / Ctrl+W work where the browser lets a page have them (for example in an installed app window);
+      // most browsers keep them, so Alt+N / Alt+W always work too.
+      else if (mod && !e.shiftKey && !e.altKey && (e.key === "n" || e.key === "N")) { e.preventDefault(); newProgram(); }
+      else if (mod && !e.shiftKey && !e.altKey && (e.key === "w" || e.key === "W")) { e.preventDefault(); closeTab(activeTab); }
       else if (e.altKey && (e.key === "n" || e.key === "N")) { e.preventDefault(); newProgram(); }
       else if (e.altKey && !mod && (e.key === "w" || e.key === "W")) { e.preventDefault(); closeTab(activeTab); }
       else if (mod && e.shiftKey && (e.key === "v" || e.key === "V") && isMdTab() && !e.target.closest("#inputEditor, #topRight, #bottomRight, .topbar")) {

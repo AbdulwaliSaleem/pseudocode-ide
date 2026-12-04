@@ -30,7 +30,7 @@
     sb = createClient(c.url, c.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
     sb.auth.onAuthStateChange(async (event, session) => {
       user = session ? session.user : null;
-      if (event === "PASSWORD_RECOVERY") { view = "recover"; openModal(); }
+      if (event === "PASSWORD_RECOVERY") showGate("newpass");
       await loadProfile();
       renderButton();
       if (!$("#classModal").hidden) render();
@@ -42,7 +42,7 @@
   }
   async function loadProfile() {
     if (!user) { profile = null; return; }
-    const { data } = await sb.from("profiles").select("id, email, full_name, role").eq("id", user.id).maybeSingle();
+    const { data } = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
     profile = data || { id: user.id, email: user.email, full_name: (user.user_metadata || {}).full_name || "", role: (user.user_metadata || {}).role === "teacher" ? "teacher" : "student" };
   }
 
@@ -68,6 +68,7 @@
     $("#classBody").innerHTML = '<div class="cl-empty"><div class="spinner"></div></div>';
     const c = await client().catch(() => null);
     if (!c) { $("#classBody").innerHTML = `<div class="cl-empty"><b>Accounts aren't switched on yet.</b><p>The site owner needs to connect Supabase (SUPABASE_URL and SUPABASE_ANON_KEY in Vercel).</p></div>`; return; }
+    if (!user) { closeModal(); showGate("login"); return; }
     render();
   }
   function setHead(title, sub, back) {
@@ -77,7 +78,7 @@
   const msg = (text, err) => { const m = $("#clMsg"); if (m) { m.textContent = text || ""; m.classList.toggle("err", !!err); } };
 
   async function render() {
-    if (!user) return renderAuth();
+    if (!user) { closeModal(); showGate("login"); return; }
     if (view === "recover") return renderRecover();
     if (isTeacher()) {
       if (view === "class") return renderClass();
@@ -138,7 +139,7 @@
     });
   }
   function footer() {
-    return `<div class="cl-foot"><span>Signed in as <b>${esc(profile.full_name || profile.email)}</b> · ${isTeacher() ? "Teacher" : "Student"}</span><button class="cl-link" data-act="signout">Sign out</button></div>`;
+    return `<div class="cl-foot"><span>Signed in as <b>${esc(profile.full_name || profile.email)}</b>${profile.username ? ` (@${esc(profile.username)})` : ""} · ${isTeacher() ? "Teacher" : "Student"}</span><button class="cl-link" data-act="signout">Sign out</button></div>`;
   }
 
   // ------------------------------------------------------------------ teacher
@@ -329,9 +330,9 @@
       case "signout":
         await sb.auth.signOut();
         store.set("classTask", null);
-        host.toast("Signed out");
         view = "home"; ctx = {};
-        render(); renderButton();
+        closeModal(); renderButton();
+        showGate("login");
         break;
       case "newclass": {
         const name = $("#clNewClass").value.trim();
@@ -372,8 +373,172 @@
     }
   }
 
+  // ------------------------------------------------------------------ login page
+  // Shown when someone opens the site without being signed in. "Skip" lets them in
+  // without an account for this visit.
+  const COUNTRIES = "Afghanistan|Albania|Algeria|Andorra|Angola|Argentina|Armenia|Australia|Austria|Azerbaijan|Bahamas|Bahrain|Bangladesh|Barbados|Belarus|Belgium|Belize|Benin|Bhutan|Bolivia|Bosnia and Herzegovina|Botswana|Brazil|Brunei|Bulgaria|Burkina Faso|Burundi|Cambodia|Cameroon|Canada|Chile|China|Colombia|Costa Rica|Croatia|Cyprus|Czechia|Denmark|Dominican Republic|Ecuador|Egypt|El Salvador|Estonia|Eswatini|Ethiopia|Fiji|Finland|France|Gabon|Gambia|Georgia|Germany|Ghana|Greece|Guatemala|Guyana|Honduras|Hong Kong|Hungary|Iceland|India|Indonesia|Iran|Iraq|Ireland|Israel|Italy|Jamaica|Japan|Jordan|Kazakhstan|Kenya|Kuwait|Kyrgyzstan|Laos|Latvia|Lebanon|Lesotho|Liberia|Libya|Lithuania|Luxembourg|Macau|Madagascar|Malawi|Malaysia|Maldives|Mali|Malta|Mauritius|Mexico|Moldova|Monaco|Mongolia|Montenegro|Morocco|Mozambique|Myanmar|Namibia|Nepal|Netherlands|New Zealand|Nicaragua|Niger|Nigeria|North Macedonia|Norway|Oman|Pakistan|Palestine|Panama|Papua New Guinea|Paraguay|Peru|Philippines|Poland|Portugal|Qatar|Romania|Russia|Rwanda|Saudi Arabia|Senegal|Serbia|Seychelles|Sierra Leone|Singapore|Slovakia|Slovenia|Somalia|South Africa|South Korea|Spain|Sri Lanka|Sudan|Suriname|Sweden|Switzerland|Syria|Taiwan|Tajikistan|Tanzania|Thailand|Togo|Trinidad and Tobago|Tunisia|Turkey|Turkmenistan|Uganda|Ukraine|United Arab Emirates|United Kingdom|United States|Uruguay|Uzbekistan|Venezuela|Vietnam|Yemen|Zambia|Zimbabwe|Other".split("|");
+  const I = {
+    user: '<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/>',
+    lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+    card: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M6 16c.6-1.6 1.7-2.5 3-2.5s2.4.9 3 2.5M15 9h3M15 13h3"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>',
+    eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    eyeOff: '<path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7c1.8 0 3.4-.5 4.7-1.3"/>',
+    arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    enter: '<path d="M10 17l5-5-5-5M15 12H3M14 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5"/>',
+    add: '<path d="M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21a7 7 0 0 1 12.5-4.3M19 14v6M16 17h6"/>',
+    back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+  };
+  const ico = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+  const field = (icon, name, label, type = "text", extra = "") => `<label class="g-field">${ico(icon)}
+      <input name="${name}" type="${type}" placeholder=" " ${extra}><span class="g-label">${label}</span>
+      ${type === "password" ? `<button type="button" class="g-eye" tabindex="-1" aria-label="Show password">${ico("eyeOff")}</button>` : ""}</label>`;
+  let gateMode = "login";
+  const gateMsg = (t, err) => { const m = $("#gateMsg"); m.textContent = t || ""; m.classList.toggle("err", !!err); };
+
+  function showGate(mode) {
+    gateMode = mode || "login";
+    const g = $("#loginGate");
+    g.hidden = false;
+    document.body.classList.add("gated");
+    renderGate();
+  }
+  function hideGate() { $("#loginGate").hidden = true; document.body.classList.remove("gated"); }
+  function renderGate() {
+    const m = gateMode, box = $("#gateBox");
+    const head = (t, sub) => `<div class="g-logo"><img src="assets/brand/icon-192.png" alt=""></div><h1 class="g-title">${t}</h1>${sub ? `<p class="g-sub">${sub}</p>` : ""}`;
+    if (m === "login") {
+      box.innerHTML = head("PseudoIDE", "Cambridge O Level 2210 and IGCSE 0478 pseudocode") + `<form class="g-form" novalidate>
+        ${field("user", "login", "Email or username", "text", 'autocomplete="username" autocapitalize="off" required')}
+        ${field("lock", "password", "Password", "password", 'autocomplete="current-password" required')}
+        <div class="g-right"><a href="#" data-g="reset">Forgot password?</a></div>
+        <div class="g-msg" id="gateMsg"></div>
+        <button class="g-btn" type="submit">Sign in ${ico("enter")}</button>
+        <div class="g-or"><span>or</span></div>
+        <div class="g-alt"><a href="#" data-g="register">${ico("add")} I'm a new user</a><a href="#" class="g-skip" data-g="skip">${ico("arrow")} Skip</a></div>
+      </form>`;
+    } else if (m === "register") {
+      box.innerHTML = head("Registration") + `<form class="g-form" novalidate>
+        <div class="g-role"><label><input type="radio" name="role" value="student" checked><b>Student</b></label><label><input type="radio" name="role" value="teacher"><b>Teacher</b></label></div>
+        <div class="g-two">${field("card", "first", "First name", "text", 'autocomplete="given-name" maxlength="40" required')}${field("card", "last", "Last name", "text", 'autocomplete="family-name" maxlength="40" required')}</div>
+        ${field("user", "username", "Username", "text", 'autocomplete="username" autocapitalize="off" maxlength="20" required')}
+        ${field("mail", "email", "Email", "email", 'autocomplete="email" required')}
+        <label class="g-field">${ico("globe")}<select name="country" required><option value="" selected disabled hidden></option>${COUNTRIES.map((c) => `<option>${esc(c)}</option>`).join("")}</select><span class="g-label">Select your country</span></label>
+        ${field("lock", "password", "Password", "password", 'autocomplete="new-password" minlength="6" required')}
+        ${field("lock", "confirm", "Confirm password", "password", 'autocomplete="new-password" minlength="6" required')}
+        <div class="g-msg" id="gateMsg"></div>
+        <button class="g-btn" type="submit">Create account ${ico("arrow")}</button>
+        <div class="g-alt one"><a href="#" data-g="login">${ico("back")} Already have an account?</a></div>
+      </form>`;
+    } else if (m === "reset") {
+      box.innerHTML = head("Reset your password", "Enter your email and we'll send you a link to choose a new password.") + `<form class="g-form" novalidate>
+        ${field("mail", "email", "Email", "email", 'autocomplete="email" required')}
+        <div class="g-msg" id="gateMsg"></div>
+        <button class="g-btn" type="submit">Send the link ${ico("arrow")}</button>
+        <div class="g-alt one"><a href="#" data-g="login">${ico("back")} Back to sign in</a></div>
+      </form>`;
+    } else if (m === "newpass") {
+      box.innerHTML = head("Choose a new password") + `<form class="g-form" novalidate>
+        ${field("lock", "password", "New password", "password", 'autocomplete="new-password" minlength="6" required')}
+        ${field("lock", "confirm", "Confirm password", "password", 'autocomplete="new-password" minlength="6" required')}
+        <div class="g-msg" id="gateMsg"></div>
+        <button class="g-btn" type="submit">Save password ${ico("arrow")}</button>
+      </form>`;
+    } else if (m === "check") {
+      box.innerHTML = head("Check your email", `We sent a link to <b>${esc(ctx.gateEmail || "your email")}</b>. Open it to confirm your account, then sign in here.`) +
+        `<div class="g-form"><button class="g-btn" data-g="login" type="button">Go to sign in ${ico("enter")}</button>
+        <div class="g-alt one"><a href="#" class="g-skip" data-g="skip">${ico("arrow")} Skip for now</a></div></div>`;
+    }
+    const f = box.querySelector("form.g-form");
+    if (f) {
+      f.addEventListener("submit", (e) => { e.preventDefault(); gateSubmit(f); });
+      const first = f.querySelector("input");
+      if (first && !matchMedia("(max-width: 860px)").matches) first.focus();
+    }
+  }
+  async function gateSubmit(f) {
+    if (busy) return;
+    const d = Object.fromEntries(new FormData(f));
+    const btn = f.querySelector(".g-btn");
+    const need = [...f.querySelectorAll("[required]")].find((x) => !String(x.value || "").trim());
+    if (need) { gateMsg("Please fill in every field.", true); need.focus(); return; }
+    const c = await client().catch(() => null);
+    if (!c) { gateMsg("Sign-in isn't available right now. Press Skip to use the IDE without an account.", true); return; }
+    busy = true; btn.disabled = true;
+    try {
+      if (gateMode === "login") {
+        gateMsg("Signing in…");
+        let email = d.login.trim();
+        if (!email.includes("@")) {
+          const r = await sb.rpc("email_for_login", { p_login: email, p_password: d.password });
+          if (r.error || !r.data) { gateMsg(r.error ? "Sign in with your email for now." : "Wrong username or password.", true); return; }
+          email = r.data;
+        }
+        const r = await sb.auth.signInWithPassword({ email, password: d.password });
+        if (r.error) { gateMsg(/confirm/i.test(r.error.message) ? "Please confirm your email first: open the link we sent you." : /invalid/i.test(r.error.message) ? "That email/username or password is wrong." : r.error.message, true); return; }
+        welcome();
+      } else if (gateMode === "register") {
+        const username = d.username.trim().toLowerCase();
+        if (!/^[a-z0-9_.]{3,20}$/.test(username)) { gateMsg("Usernames are 3 to 20 letters, numbers, dots or underscores.", true); return; }
+        if (d.password.length < 6) { gateMsg("Use a password of at least 6 characters.", true); return; }
+        if (d.password !== d.confirm) { gateMsg("The two passwords don't match.", true); return; }
+        gateMsg("Creating your account…");
+        const free = await sb.rpc("username_available", { p_username: username });
+        if (!free.error && free.data === false) { gateMsg("That username is taken. Try another one.", true); return; }
+        const first = d.first.trim(), last = d.last.trim();
+        const r = await sb.auth.signUp({ email: d.email.trim(), password: d.password, options: {
+          emailRedirectTo: location.origin,
+          data: { first_name: first, last_name: last, full_name: `${first} ${last}`.trim(), username, country: d.country, role: d.role },
+        } });
+        if (r.error) { gateMsg(r.error.message, true); return; }
+        if (!r.data.session) { ctx.gateEmail = d.email.trim(); gateMode = "check"; renderGate(); return; }
+        welcome(true);
+      } else if (gateMode === "reset") {
+        gateMsg("Sending…");
+        const r = await sb.auth.resetPasswordForEmail(d.email.trim(), { redirectTo: location.origin });
+        if (r.error) { gateMsg(r.error.message, true); return; }
+        gateMsg("If there's an account with that email, a link is on its way.");
+      } else if (gateMode === "newpass") {
+        if (d.password !== d.confirm) { gateMsg("The two passwords don't match.", true); return; }
+        const r = await sb.auth.updateUser({ password: d.password });
+        if (r.error) { gateMsg(r.error.message, true); return; }
+        host.toast("Password saved");
+        hideGate();
+      }
+    } finally { busy = false; btn.disabled = false; }
+  }
+  async function welcome(isNew) {
+    hideGate();
+    await loadProfile();
+    renderButton();
+    const n = profile && (profile.first_name || profile.full_name || "").split(" ")[0];
+    host.toast(isNew ? `Welcome to PseudoIDE${n ? ", " + n : ""}!` : `Welcome back${n ? ", " + n : ""}`);
+  }
+  function initGate() {
+    document.body.insertAdjacentHTML("beforeend", `<div class="gate" id="loginGate" hidden><div class="gate-box" id="gateBox"></div></div>`);
+    $("#loginGate").addEventListener("click", (e) => {
+      const eye = e.target.closest(".g-eye");
+      if (eye) {
+        const inp = eye.parentElement.querySelector("input");
+        const show = inp.type === "password";
+        inp.type = show ? "text" : "password";
+        eye.innerHTML = ico(show ? "eye" : "eyeOff");
+        eye.setAttribute("aria-label", show ? "Hide password" : "Show password");
+        return;
+      }
+      const a = e.target.closest("[data-g]");
+      if (!a) return;
+      e.preventDefault();
+      if (a.dataset.g === "skip") { try { sessionStorage.setItem("pide.skipLogin", "1"); } catch { /* private mode */ } hideGate(); return; }
+      gateMode = a.dataset.g;
+      renderGate();
+    });
+  }
+
   function init(h) {
     host = h;
+    initGate();
     document.body.insertAdjacentHTML("beforeend", `<div class="modal" id="classModal" hidden><div class="modal-card class-modal">
       <div class="modal-head"><div><div class="modal-title" id="classTitle">Classroom</div><div class="modal-sub" id="classSub"></div></div>
       <button class="btn icon" data-close title="Close (Esc)">${X}</button></div>
@@ -391,8 +556,15 @@
     $("#taskClose").addEventListener("click", () => { store.set("classTask", null); renderTaskBar(); });
     renderButton();
     // Restore a session quietly (and finish email links) without loading Supabase for everyone.
+    // Visitors who aren't signed in see the login page first (unless they skipped it this visit).
     const hasSession = Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)) || /access_token|type=recovery|code=/.test(location.hash + location.search);
-    if (hasSession) client().then(() => renderButton()).catch(() => {});
+    let skipped = false;
+    try { skipped = sessionStorage.getItem("pide.skipLogin") === "1"; } catch { /* private mode */ }
+    config().then((c) => {
+      if (!c) return;
+      if (!hasSession && !skipped) showGate("login");
+      client().then(() => { renderButton(); if (user && !$("#loginGate").hidden && gateMode === "login") hideGate(); }).catch(() => {});
+    });
   }
 
   window.Classroom = { init, open, close: closeModal, isOpen: () => !$("#classModal").hidden };

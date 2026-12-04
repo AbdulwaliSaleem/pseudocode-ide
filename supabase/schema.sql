@@ -1,4 +1,5 @@
 -- PseudoIDE accounts and classrooms.
+-- Note: the live project also has extra hardening applied by the setup (policy helpers in a private schema). Do not re-run this file against it.
 -- Paste this whole file into Supabase → SQL Editor → New query, and press Run.
 -- It is safe to run again: it only creates what is missing.
 
@@ -202,12 +203,19 @@ begin
   return new;
 end $$;
 
--- Sign in with a username: returns the email to sign in with (null if there is no such user).
-create or replace function public.email_for_login(p_login text) returns text
-language sql stable security definer set search_path = public as $$
-  select case when position('@' in p_login) > 0 then trim(p_login)
-              else (select email from profiles where lower(username) = lower(trim(p_login)) limit 1) end
-$$;
+-- Sign in with a username: returns the email to sign in with, but only when the password
+-- is right (so usernames can't be used to look up email addresses). Null otherwise.
+drop function if exists public.email_for_login(text);
+create or replace function public.email_for_login(p_login text, p_password text) returns text
+language plpgsql stable security definer set search_path = public, extensions as $$
+declare e text;
+begin
+  if position('@' in p_login) > 0 then return trim(p_login); end if;
+  select u.email into e from profiles p join auth.users u on u.id = p.id
+   where lower(p.username) = lower(trim(p_login))
+     and u.encrypted_password = crypt(p_password, u.encrypted_password);
+  return e;
+end $$;
 
 create or replace function public.username_available(p_username text) returns boolean
 language sql stable security definer set search_path = public as $$
@@ -215,6 +223,6 @@ language sql stable security definer set search_path = public as $$
      and not exists (select 1 from profiles where lower(username) = lower(trim(p_username)))
 $$;
 
-grant execute on function public.email_for_login(text) to anon, authenticated;
+grant execute on function public.email_for_login(text, text) to anon, authenticated;
 grant execute on function public.username_available(text) to anon, authenticated;
 grant update (full_name, first_name, last_name, country) on public.profiles to authenticated;

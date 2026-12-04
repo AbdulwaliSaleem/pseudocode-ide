@@ -40,7 +40,28 @@
     await loadProfile();
     return sb;
   }
+  // Badges and progress are saved per account (table user_progress). load() returns the
+  // saved data, null when there is none yet, or undefined when it can't be reached.
+  const progressApi = {
+    async load() {
+      const { data, error } = await sb.from("user_progress").select("data").eq("user_id", user.id).maybeSingle();
+      if (error) return undefined;
+      return data ? data.data : null;
+    },
+    async save(d) {
+      if (!user) return;
+      await sb.from("user_progress").upsert({ user_id: user.id, data: d, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    },
+  };
+  let lastUid;
+  function notifyUser() {
+    const uid = user ? user.id : null;
+    if (uid === lastUid) return;
+    lastUid = uid;
+    if (host.onUser) host.onUser(uid, progressApi);
+  }
   async function loadProfile() {
+    notifyUser();
     if (!user) { profile = null; return; }
     const { data } = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
     profile = data || { id: user.id, email: user.email, full_name: (user.user_metadata || {}).full_name || "", role: (user.user_metadata || {}).role === "teacher" ? "teacher" : "student" };

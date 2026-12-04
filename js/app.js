@@ -1963,6 +1963,7 @@
         footer: "Marked by AI against your teacher's mark scheme. Your teacher has the final say." }),
       openCode(name, code) { openTab(name, code); renderTabs(); showOnMobile("code"); },
       handedIn() { Badges.bump("handins"); },
+      onUser: (uid, api) => Badges.switchUser(uid, api),
     });
   }
 
@@ -2291,10 +2292,38 @@
       { id: "regular", icon: "📅", name: "Regular", desc: "Code on 3 different days", need: 3, count: "days" },
       { id: "explorer", icon: "🎨", name: "Explorer", desc: "Try 5 different themes", need: 5, count: "themes" },
     ];
+    // Progress belongs to whoever is using the IDE: a guest (stored in this browser) or a
+    // signed-in account (stored in Supabase, with a copy in this browser). Every account
+    // starts from zero.
     const blank = () => ({ counts: {}, badges: {}, days: [], themes: [] });
-    let p = Object.assign(blank(), store.get("progress", {}));
+    let owner = null, remote = null, syncTimer = 0;
+    const key = () => (owner ? "progress:" + owner : "progress");
+    let p = Object.assign(blank(), store.get(key(), {}));
     let lastFailed = false;
-    const save = () => store.set("progress", p);
+    const save = () => {
+      store.set(key(), p);
+      if (remote) { clearTimeout(syncTimer); const who = owner, data = p; syncTimer = setTimeout(() => { if (owner === who) remote.save(data); }, 1200); }
+    };
+    // Called when someone signs in or out.
+    async function switchUser(uid, api) {
+      if ((uid || null) === owner) return;
+      clearTimeout(syncTimer);
+      owner = uid || null;
+      remote = owner ? api : null;
+      lastFailed = false;
+      p = Object.assign(blank(), store.get(key(), {}));
+      if (remote) {
+        const r = await remote.load().catch(() => undefined);
+        if (owner !== uid) return;
+        if (r) p = Object.assign(blank(), r);
+        else if (r === null && Object.keys(p.badges).length) remote.save(p);
+        store.set(key(), p);
+      }
+      applyTheme();
+      if (window.Buddy) Buddy.setTheme(currentTheme());
+      themeTried(currentTheme().id);
+      if (!$("#badgeModal").hidden) render();
+    }
     const value = (b) => b.count === "days" ? p.days.length : b.count === "themes" ? p.themes.length : (p.counts[b.count] || 0);
     const rewardOf = (b) => THEMES.find((t) => t.rare && t.unlock === b.id);
     const byId = (id) => LIST.find((b) => b.id === id);
@@ -2371,7 +2400,7 @@
       window.addEventListener("pide:exam", (e) => exam(e.detail || {}));
       themeTried(currentTheme().id);
     }
-    return { init, open, close, bump, run, themeTried, unlocked, lockHint, LIST };
+    return { init, open, close, bump, run, themeTried, unlocked, lockHint, switchUser, LIST };
   })();
 
   // ------------------------------------------------------------------ themes

@@ -80,7 +80,14 @@ question in the split.
 - **Per-account progress**: badges are saved in Supabase `user_progress`, so a new account starts from zero.
 - Database: [supabase.md](supabase.md).
 
-## Mobile app
+## Phones: PWA and the store app
 
-A PWA and a React Native app are being built in a separate piece of work. When they land, their docs go in
-`docs/mobile.md`, linked from here and from [AGENTS.md](../AGENTS.md).
+Overview: [mobile.md](mobile.md).
+
+- **Installable website (PWA), phones only**: `manifest.webmanifest`, `sw.js`, `js/pwa.js`, `css/pwa.css`. File →
+  **Install app** on Android, Share-sheet steps on iPhone, a one-time install banner, works offline. Desktop browsers
+  never get the manifest, so they never offer to install. Details: [PWA.md](PWA.md).
+- **Android and iPhone app** (`mobile/`, Expo / React Native): Code / Input / Output editor with a key row for ← and
+  keywords, live errors, Format, Run/Stop, interactive INPUT, examples, syntax guide with Insert, programs saved on the
+  phone, sign-in with the website account, theme and settings. It runs `js/engine.js` itself (copied in by
+  `mobile/scripts/sync-engine.js`). Details: [mobile/AGENTS.md](../mobile/AGENTS.md).

@@ -4,7 +4,7 @@ const root = path.join(__dirname, "..");
 const port = +process.argv[2] || 5173;
 // --mock-ai: fake Gemini answers for local testing (see tools/dev/gemini-mock.js).
 if (process.argv.includes("--mock-ai")) { require("./dev/gemini-mock.js"); process.env.GEMINI_API_KEY = process.env.GEMINI_API_KEY || "mock"; console.log("  Using fake AI answers (--mock-ai)"); }
-const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json", ".txt": "text/plain" };
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json", ".txt": "text/plain", ".png": "image/png", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json" };
 // Runs the serverless function in api/ the way Vercel would (set GEMINI_API_KEY to try AI answers locally).
 function runApi(name, req, res) {
   let raw = "";

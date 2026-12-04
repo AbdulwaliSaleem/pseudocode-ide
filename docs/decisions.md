@@ -5,6 +5,15 @@ doesn't ask again or undo it. Put the newest entries at the top of each list, an
 
 ## Owner decisions
 
+- **2026-12-05**: The PWA is for phones only: desktop browsers never get the manifest or the install offer.
+- **2026-12-05**: The store app is React Native with Expo (`mobile/`), aimed at Google Play and the App Store. It is the
+  owner's first mobile app, so store steps are written out in `mobile/docs/STORE-RELEASE.md`.
+- **2026-12-05**: The app reuses `js/engine.js` (copied in, checked by CI) instead of a second compiler, and runs it in a
+  hidden WebView, because React Native's Hermes engine can't safely compile code at runtime and Stop must be able to kill
+  an endless loop. See `mobile/docs/ENGINE-BRIDGE.md`.
+- **2026-12-05**: The service worker is network first for the site's own files (no hashed file names, so a cached
+  `app.js` with a fresh `index.html` could break after a deploy).
+
 - **2026-12-05**: Keep full handover docs in the repo (`AGENTS.md`, `CLAUDE.md`, `docs/`), and every agent must update
   them with each change.
 - **2026-12-05**: The login page gets a light/dark switch with only the two plain themes (Midnight and Daylight), not

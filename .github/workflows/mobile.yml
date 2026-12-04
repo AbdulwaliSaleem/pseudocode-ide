@@ -1,0 +1,33 @@
+# Checks the mobile app whenever it, or the shared compiler it copies, changes.
+# If "Engine copy is up to date" fails: run `cd mobile && npm run sync-engine` and commit the result.
+name: Mobile app
+
+on:
+  pull_request:
+    paths: ["mobile/**", "js/engine.js", "js/examples.js", ".github/workflows/mobile.yml"]
+  push:
+    branches: [main]
+    paths: ["mobile/**", "js/engine.js", "js/examples.js", ".github/workflows/mobile.yml"]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - name: Engine copy is up to date
+        run: npm run check-engine
+      - name: Engine bridge tests
+        run: npm run test:bridge
+      - name: Type check
+        run: npm run typecheck
+      - name: Lint
+        run: npx expo lint

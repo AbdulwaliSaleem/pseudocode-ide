@@ -1,0 +1,124 @@
+/** Account tab: sign in with the same account as the website, plus app settings and links. */
+import Constants from 'expo-constants';
+import * as Linking from 'expo-linking';
+import React, { useState } from 'react';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+
+import { Button, Card, Segmented } from '@/components/ui';
+import { SITE_URL } from '@/lib/config';
+import { useAuth } from '@/state/AuthProvider';
+import { useSettings, type Settings } from '@/state/SettingsProvider';
+
+export default function AccountScreen() {
+  const { settings, update, colors: c } = useSettings();
+  const { available, session, profile, signIn, signOut, retry } = useAuth();
+  const [login, setLogin] = useState('');
+  const [password, setPassword] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const doSignIn = async () => {
+    if (!login.trim() || !password) { setMsg('Enter your email or username and your password.'); return; }
+    setBusy(true); setMsg(null);
+    const err = await signIn(login, password);
+    setBusy(false);
+    if (err) setMsg(err); else { setPassword(''); setLogin(''); }
+  };
+
+  const field = [styles.field, { color: c.text, borderColor: c.line2, backgroundColor: c.codeBg }];
+  const label = [styles.label, { color: c.text2 }];
+
+  const toggle = (key: keyof Settings, title: string, sub: string) => (
+    <View style={styles.row}>
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: c.text, fontSize: 15 }}>{title}</Text>
+        <Text style={{ color: c.muted, fontSize: 12.5, marginTop: 2 }}>{sub}</Text>
+      </View>
+      <Switch value={!!settings[key]} onValueChange={(v) => update({ [key]: v })} trackColor={{ true: c.accent }} />
+    </View>
+  );
+
+  return (
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+        <Text style={[styles.h, { color: c.muted }]}>Account</Text>
+        <Card>
+          {available === null && <Text style={{ color: c.text2 }}>Connecting…</Text>}
+          {available === false && (
+            <>
+              <Text style={{ color: c.text2 }}>{"Accounts aren't reachable right now. Check your internet connection. You can still write and run code."}</Text>
+              <Button label="Try again" onPress={retry} small />
+            </>
+          )}
+          {available && session && (
+            <>
+              <Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }}>{profile?.full_name || session.user.email}</Text>
+              <Text style={{ color: c.text2 }}>
+                {profile?.username ? `@${profile.username} · ` : ''}{profile?.role === 'teacher' ? 'Teacher' : 'Student'}
+              </Text>
+              <Text style={{ color: c.muted, fontSize: 13 }}>
+                Classes, tasks and handing in are on the website for now. They are coming to the app next.
+              </Text>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Button label="Open classes" onPress={() => Linking.openURL(SITE_URL)} small />
+                <Button label="Sign out" kind="danger" onPress={signOut} small />
+              </View>
+            </>
+          )}
+          {available && !session && (
+            <>
+              <Text style={{ color: c.text2 }}>Sign in with your PseudoIDE account (the same one as the website).</Text>
+              <Text style={label}>Email or username</Text>
+              <TextInput value={login} onChangeText={setLogin} style={field} autoCapitalize="none" autoCorrect={false}
+                autoComplete="username" textContentType="username" placeholder="you@example.com" placeholderTextColor={c.muted} />
+              <Text style={label}>Password</Text>
+              <TextInput value={password} onChangeText={setPassword} style={field} secureTextEntry autoComplete="current-password"
+                textContentType="password" onSubmitEditing={doSignIn} returnKeyType="go" placeholder="Password" placeholderTextColor={c.muted} />
+              {!!msg && <Text style={{ color: c.err }}>{msg}</Text>}
+              <Button label="Sign in" kind="accent" onPress={doSignIn} busy={busy} />
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Pressable onPress={() => Linking.openURL(SITE_URL)}><Text style={{ color: c.accent }}>Create an account</Text></Pressable>
+                <Pressable onPress={() => Linking.openURL(SITE_URL)}><Text style={{ color: c.accent }}>Forgot password?</Text></Pressable>
+              </View>
+            </>
+          )}
+        </Card>
+
+        <Text style={[styles.h, { color: c.muted }]}>Settings</Text>
+        <Card>
+          <Text style={{ color: c.text, fontSize: 15 }}>Theme</Text>
+          <Segmented
+            value={settings.theme}
+            onChange={(theme) => update({ theme })}
+            options={[{ value: 'system', label: 'Phone' }, { value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]}
+          />
+          <View style={styles.row}>
+            <Text style={{ color: c.text, fontSize: 15, flex: 1 }}>Code size</Text>
+            <Button label="A−" small onPress={() => update({ fontSize: Math.max(11, settings.fontSize - 1) })} accessibilityLabel="Smaller code" />
+            <Text style={{ color: c.text, width: 34, textAlign: 'center' }}>{settings.fontSize}</Text>
+            <Button label="A+" small onPress={() => update({ fontSize: Math.min(22, settings.fontSize + 1) })} accessibilityLabel="Bigger code" />
+          </View>
+          {toggle('autoArrow', 'Turn <- into ←', 'As you type, like the website')}
+          {toggle('interactive', 'Ask for input while running', 'When the Input box runs out')}
+          {toggle('strict', 'Strict mode', 'Every variable must be DECLAREd')}
+        </Card>
+
+        <Text style={[styles.h, { color: c.muted }]}>About</Text>
+        <Card>
+          <Text style={{ color: c.text2 }}>
+            PseudoIDE {Constants.expoConfig?.version ?? ''} · Cambridge O Level 2210 and IGCSE 0478 pseudocode. Programs are saved on this phone.
+          </Text>
+          <Button label="Open the website" small onPress={() => Linking.openURL(SITE_URL)} />
+        </Card>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { padding: 14, gap: 8, paddingBottom: 40 },
+  h: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8, marginTop: 10, marginLeft: 4 },
+  label: { fontSize: 13, fontWeight: '600', marginBottom: -4 },
+  field: { height: 44, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 15 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+});

@@ -3,6 +3,8 @@
 Newest first. Add a line for every change you push (date, then what changed for the user). Git history has the detail.
 
 ## 2026-12-05
+- The site can be installed on phones (PWA: File → Install app, or Add to Home Screen on iPhone) and opens offline. Desktop is unchanged.
+- New Android and iPhone app in `mobile/` (Expo / React Native) using the same compiler, ready to test with Expo Go. Docs in `mobile/AGENTS.md` and `docs/mobile.md`.
 - Handover docs for future agents: `AGENTS.md`, `CLAUDE.md` and `docs/`. Local fakes in `tools/dev/` (`--mock-ai`, `?mock=supabase`).
 - Fixed students' "My classes" error (an ambiguous Supabase embed; the foreign key is now named). Light/dark switch on the login page.
 - Proper link preview (Open Graph image and tags) when the site is shared.

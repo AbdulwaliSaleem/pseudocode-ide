@@ -133,6 +133,15 @@ node tools/serve.js 5791
 then visit http://localhost:5791. The Monaco editor and fonts load from a CDN; without a connection the IDE falls back
 to a plain text editor and everything else still works.
 
+## On phones
+
+- **Install the website (PWA).** On a phone, open the site and use **File → Install app** (Android) or
+  **Share → Add to Home Screen** (iPhone). It opens full screen and works offline. Desktop browsers don't offer it.
+  How it works: [`docs/PWA.md`](docs/PWA.md).
+- **Android and iPhone app.** A React Native (Expo) app lives in [`mobile/`](mobile/). It runs the same compiler
+  (`js/engine.js`). Quick start: [`mobile/README.md`](mobile/README.md). Agents: read [`mobile/AGENTS.md`](mobile/AGENTS.md).
+  After changing `js/engine.js` or `js/examples.js`, run `cd mobile && npm run sync-engine` (CI checks this).
+
 ## Analytics
 
 When the site is deployed on Vercel, `index.html` loads Vercel Web Analytics from `/_vercel/insights/script.js`
@@ -167,3 +176,5 @@ node tests/run.js --show   # also print each example's output
 | `AGENTS.md`, `CLAUDE.md`, `docs/` | Handover docs for developers and AI agents |
 | `tests/run.js` | Engine tests |
 | `tools/serve.js` | Tiny local web server |
+| `manifest.webmanifest`, `sw.js`, `js/pwa.js`, `css/pwa.css` | Installable phone app (PWA), see `docs/PWA.md` |
+| `mobile/` | Android and iPhone app (Expo / React Native), see `mobile/AGENTS.md` |

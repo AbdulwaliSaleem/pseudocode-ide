@@ -1,0 +1,137 @@
+# AGENTS.md: PseudoIDE mobile app (`mobile/`)
+
+Instructions for any AI agent (Claude, Codex, Cursor, Copilot…) or person working on the phone app.
+Read this whole file before changing anything in `mobile/`. **Keep it true:** if you change how something
+works, update this file and the matching page in `mobile/docs/` in the same commit (see "Maintaining these docs").
+
+## Owner rules (same as the root [AGENTS.md](../AGENTS.md); they apply here too)
+
+1. The owner is the only author of every commit: **never add `Co-Authored-By`** or any "generated with" line.
+2. Commit and push to `main` after each finished piece of work, with a plain-English message. Run `npm run verify` first
+   (and `npm test` at the root if you touched `js/`).
+3. No secrets in the repo or the app bundle.
+4. Keep the docs current in the same commit (this file, `docs/`, and the root `docs/changelog.md`).
+
+## What this is
+
+PseudoIDE is a Cambridge O Level 2210 / IGCSE 0478 pseudocode IDE. The repo has two front ends that share one compiler:
+
+| Part | Where | Tech | Ships to |
+| --- | --- | --- | --- |
+| Website (+ installable PWA on phones) | repo root (`index.html`, `js/`, `css/`, `api/`) | Plain JS, no build step | Vercel: https://pseudocodecompiler.vercel.app |
+| Phone app | `mobile/` | Expo SDK 58, React Native 0.88, Expo Router, TypeScript | Google Play and the App Store (via EAS) |
+
+The PWA is documented in `../docs/PWA.md`. This file is about `mobile/`.
+
+## The one rule: the compiler lives in `../js/engine.js`
+
+The app does **not** have its own compiler. `scripts/sync-engine.js` copies the website's `js/engine.js` and
+`js/examples.js` into `src/engine/generated/` (as strings/data). Never edit `src/engine/generated/*` by hand.
+
+- Changed `js/engine.js` or `js/examples.js`? Run `npm run sync-engine` in `mobile/` and commit the generated files.
+- CI (`.github/workflows/mobile.yml`) fails with "Engine copy is up to date" if you forget.
+- `npm start` / `npm run android` / `npm run ios` sync automatically first.
+
+How programs run: a hidden WebView hosts the engine (Hermes can't safely compile code at runtime, and a WebView
+lets Stop kill endless loops). Full details, message protocol and gotchas: `docs/ENGINE-BRIDGE.md`.
+
+## Commands (run inside `mobile/`)
+
+```bash
+npm install                 # first time
+npm start                   # sync engine + start Expo; scan the QR code with Expo Go on a phone
+npm run verify              # everything CI runs: check-engine, test:bridge, typecheck, lint
+npm run sync-engine         # copy ../js/engine.js + ../js/examples.js into src/engine/generated/
+npm run test:bridge         # runs the WebView bridge script in Node against the real engine
+npx expo install <package>  # ALWAYS use this (not npm install <pkg>) so versions match the SDK
+npx expo-doctor             # diagnose dependency/config problems
+```
+
+Run `npm run verify` before you say a task is done. There is no device in CI, so also say what you could not test on a phone.
+
+## Layout
+
+```
+mobile/
+  AGENTS.md            ← you are here (CLAUDE.md just points here)
+  README.md            ← human quick start (run on your phone, build, publish)
+  app.json             ← app name, ids (com.abdulwalisaleem.pseudoide), icons, splash, plugins
+  eas.json             ← EAS build profiles: preview (APK to share), production (store builds)
+  .env.example         ← optional overrides (EXPO_PUBLIC_* only, never secrets)
+  assets/              ← app icon, adaptive icon layers, splash (made from ../assets/brand/icon-master.png)
+  scripts/
+    sync-engine.js     ← copies the shared engine/examples in (and --check for CI)
+    test-bridge.js     ← Node test of the WebView bridge script
+  docs/
+    ENGINE-BRIDGE.md   ← how code runs (WebView), protocol, how to add engine features
+    STORE-RELEASE.md   ← step-by-step Play Store + App Store release (accounts, EAS, testing rules)
+    ROADMAP.md         ← what's done, what's next, known limitations
+  src/
+    app/               ← Expo Router screens (every file is a route)
+      _layout.tsx      ← providers + root Stack
+      (tabs)/_layout.tsx  ← bottom tabs
+      (tabs)/index.tsx    ← Code screen (editor | input | output, Run/Stop)
+      (tabs)/examples.tsx ← examples from js/examples.js
+      (tabs)/programs.tsx ← programs saved on the phone
+      (tabs)/account.tsx  ← Supabase sign-in + settings
+      reference.tsx       ← syntax guide modal (Insert / Copy snippets)
+    engine/
+      EngineProvider.tsx  ← hidden WebView + useEngine() (run, stop, sendInput, check, format)
+      runnerScript.ts     ← JS that runs inside the WebView (plain JS in a string)
+      runnerHtml.ts       ← builds the WebView page
+      types.ts            ← shared types (errors, messages, examples)
+      generated/          ← AUTO-GENERATED copies of the website's engine/examples. Do not edit.
+    components/        ← CodeEditor, Console, SymbolBar, ui (Button, Segmented, Card)
+    state/             ← SettingsProvider (theme), ProgramsProvider (saved programs, files), AuthProvider
+    lib/               ← config (site URL, Supabase config), supabase client, storage keys, insertBus
+    theme/colors.ts    ← dark/light palettes copied from ../css/style.css
+```
+
+## Conventions
+
+- **Expo changes every SDK.** Before using an Expo/React Native API, check the docs for the SDK in `package.json`
+  (`https://docs.expo.dev/versions/v58.0.0/`) instead of trusting memory. `.claude/settings.json` enables the
+  official Expo plugin for Claude Code.
+- **Expo Go first.** Only use libraries that are in Expo Go (check `node_modules/expo/bundledNativeModules.json`),
+  so the owner can test by scanning a QR code. A library with custom native code needs a development build
+  (`eas build --profile development` + `expo-dev-client`): note it in `docs/ROADMAP.md` and tell the owner.
+- **Never create or edit `ios/` or `android/`.** They are generated (Continuous Native Generation). Configure
+  native things in `app.json` / config plugins. Both folders are git-ignored.
+- Routes in `src/app/` only; everything else outside it. Import with the `@/` alias (`@/components/ui`).
+- Colours only from `useTheme()` (`src/theme/colors.ts`), never hard-coded in screens.
+- Copy for students: short, plain, friendly English, the same voice as the website. Error text comes from the engine.
+- TypeScript strict, `npm run lint` clean (the React Compiler lint rules are on: no ref writes during render,
+  no synchronous setState in effects).
+- Keep the website working: `mobile/` is excluded from Vercel by `../.vercelignore`. Don't change root files
+  for the app's sake without checking with the website's owner/agent.
+
+## Data and accounts
+
+- Programs, settings and virtual files are stored on the phone with AsyncStorage. Keys are in `src/lib/storage.ts`
+  (`pseudoide.*.v1`). If you change a stored shape, bump the key's version and migrate the old data.
+- Accounts use the **same Supabase project and tables as the website** (`../supabase/schema.sql`, row level
+  security). The app gets the public URL + anon key from the website's `/api/config` (or `EXPO_PUBLIC_SUPABASE_*`).
+  Database changes belong to the website/Supabase work: never change the schema from here.
+- Sign-in mirrors `../js/classroom.js` (email or username via the `email_for_login` RPC). Sign-up, password reset
+  and classes are on the website for now (see `docs/ROADMAP.md`).
+- No secrets in the app. The Gemini key stays on Vercel; AI features must call the website's `/api/buddy`.
+
+## Releasing
+
+Store releases are done with EAS (cloud builds, no Mac needed). The owner's accounts are needed for signing and
+submitting: follow `docs/STORE-RELEASE.md`. Bump `version` in `app.json` for each store release (build numbers
+auto-increment). Never run `eas submit` or publish an update without the owner's go-ahead.
+
+## Maintaining these docs (for the next agent)
+
+When you finish a change in `mobile/`:
+1. Update the section of this file that describes what you changed (layout table, commands, conventions).
+2. Update `docs/ROADMAP.md`: move finished items to "Done", add new limitations or ideas.
+3. If you changed how code runs or the WebView protocol, update `docs/ENGINE-BRIDGE.md` and `scripts/test-bridge.js`.
+4. If you changed release steps, ids or accounts, update `docs/STORE-RELEASE.md`.
+5. Add a line to the "Change log" below (newest first, date + one sentence).
+
+## Change log
+
+- 2026-12-04: Created the app: Expo SDK 58, WebView engine bridge, Code/Examples/Programs/Account tabs, syntax guide,
+  Supabase sign-in, EAS config, CI, docs.

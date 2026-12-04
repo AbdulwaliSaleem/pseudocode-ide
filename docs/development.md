@@ -54,6 +54,14 @@ The UI has no automated tests. Check UI changes in a browser:
 - a dark theme and a light theme;
 - with and without the fakes above.
 
+## Phones
+
+- **PWA**: `node tools/serve.js 5791`, open it in Chrome with the device toolbar at phone size, reload, and check
+  DevTools → Application (manifest loaded, service worker activated). Tick Offline and reload: the IDE should still open.
+  At desktop size there must be no manifest link. More in [PWA.md](PWA.md).
+- **Store app**: `cd mobile && npm install && npm start`, then scan the QR code with Expo Go. `npm run verify` runs
+  everything CI runs. More in [mobile/AGENTS.md](../mobile/AGENTS.md).
+
 ## Gotchas
 
 - **Line endings**: `.gitattributes` keeps text files as LF. Don't commit CRLF.

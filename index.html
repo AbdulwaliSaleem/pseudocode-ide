@@ -20,11 +20,29 @@
   <link rel="icon" href="assets/brand/favicon.ico" sizes="16x16 32x32 48x48 64x64">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/brand/favicon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="assets/brand/favicon-16.png">
-  <link rel="apple-touch-icon" href="assets/brand/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/pwa.css">
+  <!-- PWA, mobile only (see docs/PWA.md): the manifest is only linked on touch screens or narrow windows,
+       so desktop browsers never offer to install. js/pwa.js registers the service worker. -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="PseudoIDE">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <script>
+    (function () {
+      var mobile = window.matchMedia("(pointer: coarse)").matches || window.matchMedia("(max-width: 860px)").matches;
+      window.PSEUDO_PWA = { mobile: mobile };
+      if (!mobile) return;
+      var l = document.createElement("link");
+      l.rel = "manifest";
+      l.href = "/manifest.webmanifest";
+      document.head.appendChild(l);
+    })();
+  </script>
   <!-- Vercel Web Analytics -->
   <script type="module">
     import { inject } from 'https://cdn.jsdelivr.net/npm/@vercel/analytics@2/+esm';
@@ -59,6 +77,7 @@
             <button data-action="flowchart"><span>Flowchart</span></button>
             <button data-action="exam"><span>Exam mode</span></button>
             <button data-action="badges"><span>Badges</span></button>
+            <button data-action="install" hidden><span>Install app</span></button>
             <button data-action="classroom"><span>Classroom</span></button>
             <button data-action="viewjs"><span>View compiled JavaScript</span></button>
             <button data-action="format"><span>Format code</span><kbd>Shift Alt F</kbd></button>
@@ -468,6 +487,7 @@
   <script src="js/buddy.js"></script>
   <script src="js/classroom.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/pwa.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
   <script>
     (function () {

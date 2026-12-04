@@ -137,8 +137,19 @@ Both are Vercel Node functions (CommonJS `module.exports = handler`). `tools/ser
   badges.
 - Database details: [supabase.md](supabase.md).
 
+## Phones (PWA and mobile/)
+
+- An inline script in `<head>` sets `window.PSEUDO_PWA = { mobile }` (touch screen or ≤ 860 px) and only then adds the
+  `<link rel="manifest">`. `js/pwa.js` loads after `js/app.js`, registers `sw.js` on phones only and owns the
+  `[data-action="install"]` menu item (app.js ignores that action). It adds the class `pwa-standalone` to `<html>`
+  when the site runs installed. Details: [PWA.md](PWA.md).
+- Storage key: `pide.pwaBannerDismissed` (the install banner was closed).
+- `mobile/` is a separate Expo app that bundles a copy of `js/engine.js` and `js/examples.js` and runs the engine in a
+  hidden WebView. See [mobile.md](mobile.md) and [mobile/AGENTS.md](../mobile/AGENTS.md).
+
 ## Assets
 
-- `assets/brand/` holds the logo, the favicons and `og-image.png` (the link preview).
+- `assets/brand/` holds the logo, the favicons and `og-image.png` (the link preview), plus the PWA icons
+  `icon-maskable-192/512.png` (solid background for Android masks) and `apple-touch-icon.png`.
 - Fonts and Monaco come from CDNs.
 - Theme textures are drawn with inline SVG noise in CSS, so the themes need no image files.

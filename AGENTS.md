@@ -76,9 +76,15 @@ Supabase client is loaded with a dynamic `import()` from jsDelivr only when it i
 | `tests/run.js` | Engine test suite (Node) |
 | `tools/serve.js` | Local server that also runs the `api/` functions |
 | `tools/dev/` | Local-only fakes for Gemini and Supabase |
+| `manifest.webmanifest`, `sw.js`, `js/pwa.js`, `css/pwa.css` | Installable phone app (PWA, phones only): [docs/PWA.md](docs/PWA.md) |
+| `mobile/` | Android and iPhone app (Expo / React Native). Has its own [mobile/AGENTS.md](mobile/AGENTS.md) |
+| `.github/workflows/mobile.yml` | CI for `mobile/`, including a check that its engine copy matches `js/engine.js` |
 | `docs/` | Everything else you need to know |
 
 Read next: [docs/architecture.md](docs/architecture.md), then [docs/features.md](docs/features.md).
+
+**Changed `js/engine.js` or `js/examples.js`?** Also run `cd mobile && npm run sync-engine` and commit the result, so the
+phone app gets the same compiler ([docs/mobile.md](docs/mobile.md)).
 
 ## How to work in this repo
 

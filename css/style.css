@@ -964,3 +964,7 @@ table.trace tr.err td { background: var(--err-soft); }
   .dbg-b span { display: none; }
   .dbg-state { padding: 0 6px; }
 }
+@media (max-width: 860px) {
+  body > .dbg-bar { position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 70; }
+  body.debugging .buddy { display: none; }
+}

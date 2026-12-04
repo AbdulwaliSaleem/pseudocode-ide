@@ -1361,8 +1361,13 @@
       rows = []; cols = [];
       view = { scal: {}, arrs: {}, stack: [] }; prevView = null;
       startFiles = Object.assign({}, files); nowFiles = startFiles;
-      $("#dbgBar").hidden = false;
+      // On phones the bar floats above the bottom navigation so it can be used from any view.
+      const bar = $("#dbgBar");
+      if (mobileQuery.matches) { if (bar.parentElement !== document.body) document.body.appendChild(bar); }
+      else if (bar.parentElement === document.body) $("#leftPane .panel-body").prepend(bar);
+      bar.hidden = false;
       app.classList.add("debugging");
+      document.body.classList.add("debugging");
       setBar(breakpoints().length ? "Running to the first breakpoint…" : "Starting…", false);
       switchTab("bottom", "debug");
       render();
@@ -1405,6 +1410,7 @@
       active = false; pausedLine = 0;
       $("#dbgBar").hidden = true;
       app.classList.remove("debugging");
+      document.body.classList.remove("debugging");
       showLine(0);
       render();
     }

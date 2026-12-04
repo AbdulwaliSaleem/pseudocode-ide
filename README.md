@@ -107,12 +107,20 @@ in the same layout as the USACO IDE.
 ### Setting up accounts (Supabase)
 
 1. Create a project at [supabase.com](https://supabase.com).
-2. In **SQL Editor**, paste all of [`supabase/schema.sql`](supabase/schema.sql) and run it. It creates the tables and
-   the row level security rules (students only see their own work, teachers only see their own classes).
+2. In **SQL Editor**, paste all of [`supabase/schema.sql`](supabase/schema.sql) and run it, then run each file in
+   [`supabase/migrations/`](supabase/migrations/) in order. This creates the tables and the row level security rules
+   (students only see their own work, teachers only see their own classes). This is for a **new** project only;
+   the live project's database must not be set up again (see [docs/supabase.md](docs/supabase.md)).
 3. In **Authentication → URL Configuration**, set the Site URL to the site's address (for example
    `https://pseudocodecompiler.vercel.app`) so sign-up and password emails link back to it.
 4. In Vercel, add `SUPABASE_URL` and `SUPABASE_ANON_KEY` (from **Project Settings → API**) and redeploy.
    Locally: `SUPABASE_URL=... SUPABASE_ANON_KEY=... node tools/serve.js 5791`.
+
+## For developers and AI agents
+
+Start with [AGENTS.md](AGENTS.md). It has the rules for working on this repo, a map of the code, and links to
+[`docs/`](docs/): architecture, features, Supabase, deployment, local testing (with fake AI and a fake database),
+decisions and the changelog. Every change should update those docs.
 
 ## Running it
 
@@ -153,6 +161,9 @@ node tests/run.js --show   # also print each example's output
 | `api/buddy.js` | Vercel function that sends buddy questions to Gemini (key kept on the server) |
 | `api/config.js` | Vercel function that gives the browser the public Supabase settings |
 | `js/classroom.js` | Sign in, classes, tasks and handing in (Supabase) |
-| `supabase/schema.sql` | Database tables and security rules to run once in Supabase |
+| `supabase/schema.sql` | Database tables and security rules for a new Supabase project |
+| `supabase/migrations/` | Numbered database changes (run in order) |
+| `tools/dev/` | Fake AI and fake Supabase for local testing |
+| `AGENTS.md`, `CLAUDE.md`, `docs/` | Handover docs for developers and AI agents |
 | `tests/run.js` | Engine tests |
 | `tools/serve.js` | Tiny local web server |

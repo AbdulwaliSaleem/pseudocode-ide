@@ -1,0 +1,42 @@
+# Decisions, open questions and known limits
+
+Record here anything the owner decided, anything they rejected or put off, and known problems, so the next agent
+doesn't ask again or undo it. Put the newest entries at the top of each list, and date them.
+
+## Owner decisions
+
+- **2026-12-05**: Keep full handover docs in the repo (`AGENTS.md`, `CLAUDE.md`, `docs/`), and every agent must update
+  them with each change.
+- **2026-12-05**: The login page gets a light/dark switch with only the two plain themes (Midnight and Daylight), not
+  the full theme list.
+- **2026-12-04**: Badges and progress are per account. Every new account starts from zero, and a guest has their own
+  progress in the browser.
+- **2026-12-04**: Opening the site goes to a login page first (the owner gave reference designs), with **Skip** to use
+  the IDE without an account.
+- **2026-12-04**: The split view's controls are part of the main tab bar, not a second bar.
+- **2026-12-04**: Teacher and student accounts on Supabase, with classrooms, tasks and hand-ins.
+- **2026-12-04**: Code suggestions can be switched off, and are always off in exam mode.
+- **2026-12-04**: The buddy marks answers against a mark scheme, including an official one the student provides.
+- **2026-12-04**: AI uses Google Gemini through a server-side function. The key stays in Vercel only.
+- **2026-12-03**: Cover both O Level 2210 and IGCSE 0478 everywhere the course is named.
+- **2026-12-02**: The owner is the only commit author: no `Co-Authored-By` lines. Old trailers were removed from history.
+- **2026-12-02**: Layout modelled on the USACO IDE: editor on the left, Input/Files top right, Output/Syntax guide
+  bottom right.
+- **2026-12-02**: The repo is private. Ask before making it public.
+
+## Put off or not done
+
+- **Flowchart → pseudocode** (drawing a flowchart and turning it into code): put off by the owner ("we can see it later").
+- **Mobile app (PWA and React Native)**: requested 2026-12-05 and being built separately. See `docs/mobile.md` once it exists.
+
+## Open questions for the owner
+
+- **Who may sign up as a teacher?** Right now anyone can pick "Teacher" when registering. An approval step for teacher
+  accounts was offered on 2026-12-04, with no answer yet.
+
+## Known limits
+
+- The free Supabase mailer sends only a few emails per hour, so confirmation and reset emails can be slow during testing.
+- Ctrl+N and Ctrl+W are reserved by most browsers; Alt+N and Alt+W always work.
+- The AI rate limit is kept in memory for each function instance, so it is best effort.
+- AI marking is a guide, not an official grade, and the UI says so.

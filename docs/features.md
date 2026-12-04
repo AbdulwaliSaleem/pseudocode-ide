@@ -1,0 +1,86 @@
+# Features and where they live
+
+Each feature has a short description of what the user sees, then the code that does it. The user-facing list is in
+[README.md](../README.md). Keep both in step.
+
+## Writing and running code
+
+| Feature | What it does | Code |
+| --- | --- | --- |
+| Compiler | Tokenise, parse, type-check, compile to JS, run in a Web Worker | `js/engine.js`; runner in `app.js` "runner" (`run`, `workerMain`, `onDone`, `stop`) |
+| Live problems | Errors underlined as you type | `app.js` "diagnostics" (`runDiagnostics`, uses `E.check`) |
+| Friendly errors | Plain-English messages with line numbers and call traces | `engine.js` `describe`, `PseudoError`; `app.js` `showError` |
+| Interactive input | Type into the console when `INPUT` runs and the Input box is empty | `app.js` "console" and `ask()` |
+| Virtual files | Files tab for `OPENFILE/READFILE/WRITEFILE` | `app.js` "files" |
+| Format | Re-indent in the Cambridge style | `engine.js` `format`; `app.js` `formatCode` |
+| View JS | Shows the compiled JavaScript | `app.js` `viewJs`, `#jsModal` |
+| Paste from PDFs | Fixes look-alike arrows and strings wrapped onto two lines | `app.js` "auto arrow" |
+| `<-` to `←` | Turns `<-` into `←` as you type | `app.js` `initAutoArrow` |
+| Editor tabs | Many programs, rename, close, undo close, saved | `app.js` "open tabs" |
+| Markdown notes | `.md` tabs with a preview (Ctrl+Shift+V) | `app.js` "markdown preview" (`renderMarkdown`) |
+| Share links | The code goes in the URL hash | `app.js` `share`, `loadFromHash` |
+| Examples and syntax guide | 12 examples, insertable snippets | `js/examples.js`; `app.js` "examples", "reference" |
+| Code suggestions switch | Autocomplete, snippets and hover help on or off; always off in exam mode | `app.js` `suggestOn`, `suggestOptions`, `applySuggest`; setting `suggest` |
+| Shortcuts | Ctrl+Enter run, Ctrl+\ split, Alt+N new tab, Alt+W close tab (Ctrl+N/W only where the browser allows), F8–F11 debugger | `app.js` `initShortcuts` |
+| Phone layout | One panel at a time with a bottom nav; the keyboard opens on double-tap | `app.js` "mobile view", "touch screens"; CSS media queries |
+
+## Tests
+
+| Feature | Code |
+| --- | --- |
+| Tests tab with Codeforces-style verdicts (Accepted, Wrong answer, Runtime error, Time limit) | `app.js` "tests" (`renderTests`, `testCard`, `runAllTests`, `runCase`) |
+| Generate tests from the code, marked **Needs review** until approved | `engine.js` `analyzeInputs`, `planTests`, `makeProvider`; `app.js` "generated tests" (`genCase`, `generateTests`) |
+| Rainfall example's 10 tests as files | `tests/cases/rainfall/`, `tools/export-tests.js` |
+
+## Learning tools
+
+| Feature | What it does | Code |
+| --- | --- | --- |
+| Debugger and trace table | Breakpoints, step, step over or out, run to cursor; variables, array boxes, a Paper 2 style trace table, and the files on "disk" | `app.js` `Dbg` (the "debugger" section); the worker's `snapVars` |
+| Flowchart | Cambridge symbols, one chart per routine, click a shape to go to its line, export SVG or PNG | `js/flowchart.js` (`Flowchart.build`); `app.js` "flowchart" |
+| Exam mode | Timed AI question (short 6 marks / 12 min, long 15 marks / 30 min), hidden tests, AI marking, result tab | `app.js` `Exam`; `api/buddy.js` modes `practice`, `mark` |
+| Marking | Shared marker for exams, practice and classroom hand-ins; writes a `<name>-marked.md` tab | `app.js` "marking" (`gradeAnswer`, `markPractice`) |
+| Badges and rare themes | 14 badges; Aurora, Retro Terminal and Royal Gold themes unlock with badges | `app.js` `Badges` (`LIST`, `bump`, `unlocked`, `switchUser`); rare themes in `js/themes.js` (`rare: true, unlock: <badge id>`) |
+
+## Compiler buddy (js/buddy.js)
+
+- One character per theme (`PERSONAS`), for example Nyx the owl (Midnight), Lumi the jellyfish (Aurora),
+  Floppy (Retro Terminal) and Aurum the dragon (Royal Gold). Each has a `style` that `api/buddy.js` turns into a
+  speaking style (`STYLES`).
+- Without AI it uses built-in rules: error explanations, `codeHints`, and answers from the syntax guide.
+- With AI (Gemini through `api/buddy.js`) it answers typed questions, explains errors and gives hints.
+- **Past papers**: `pastPapers()` builds links to PapaCambridge and Cambridge. It never copies papers.
+- **Practice question** (AI) and **Use my question** (paste, photo or PDF, plus an optional official mark scheme)
+  open a question tab, a starter tab and tests. Expected outputs come from running a hidden model answer.
+- **Mark my answer**: `markMine` calls `host.markPractice(lastTask)`.
+- Badge events show a chip that opens the themes.
+
+## Themes (js/themes.js, app.js "themes")
+
+- There are 13 normal themes. Midnight is the default dark theme (`THEMES[0]`) and Daylight is the normal light theme.
+- The 3 rare themes stay locked until their badge is earned. `currentTheme()` falls back to Midnight if the saved
+  theme is locked.
+- Each theme has `ui` colours, `syntax` colours, `mode` (`dark` or `light`) and an optional texture.
+  `applyTheme()` sets the CSS variables and the Monaco theme.
+
+## Split view (app.js `Split`)
+
+The second editor sits beside the main one, and its controls are in the main tab bar (`#splitHead`). Pick a tab, swap
+the two sides, or drag the gutter. Run, Debug and Tests always use the main tab. Starting a classroom task opens its
+question in the split.
+
+## Accounts and classrooms (js/classroom.js)
+
+- **Login page** on first visit: sign in with an email or username, forgot password, a registration form (first and
+  last name, username, email, country, Student or Teacher), **Skip**, and a light/dark switch.
+- **Teachers** create classes (with a join code) and set tasks: the question from the open Markdown tab, starter code,
+  the current tests and an optional mark scheme. They see a results table and can open each student's answer.
+- **Students** join with a code, press **Start** on a task (the question opens in the split view), and **Hand in**.
+  The code is run on the tests and marked by the AI when there is a mark scheme, then saved in `submissions`.
+- **Per-account progress**: badges are saved in Supabase `user_progress`, so a new account starts from zero.
+- Database: [supabase.md](supabase.md).
+
+## Mobile app
+
+A PWA and a React Native app are being built in a separate piece of work. When they land, their docs go in
+`docs/mobile.md`, linked from here and from [AGENTS.md](../AGENTS.md).

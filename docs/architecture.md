@@ -1,0 +1,144 @@
+# Architecture
+
+How the pieces fit together. Keep this file in step with the code (see "Keeping the docs current" in
+[AGENTS.md](../AGENTS.md)).
+
+## The big picture
+
+```
+Browser (static files from Vercel)                         Vercel functions            Services
+─────────────────────────────────                          ────────────────            ────────
+index.html
+ ├─ js/engine.js     compiler + runtime (also in a Worker)
+ ├─ js/examples.js   example programs, syntax guide
+ ├─ js/themes.js     theme palettes + textures
+ ├─ js/flowchart.js  program → flowchart SVG
+ ├─ js/buddy.js      buddy character ───── fetch ─────────▶ api/buddy.js ─────────────▶ Google Gemini
+ ├─ js/classroom.js  accounts + classes ── fetch ─────────▶ api/config.js (public cfg)
+ │                         └────────── supabase-js (CDN) ───────────────────────────────▶ Supabase (auth + Postgres)
+ └─ js/app.js        the IDE; wires everything together
+Monaco editor: loaded from jsDelivr with its AMD loader (falls back to a <textarea> offline)
+```
+
+There is no build step. Every file in the repo is served as it is. The scripts are plain (not modules) and talk
+through a few globals.
+
+## Script load order (index.html)
+
+1. `js/engine.js` defines `PseudoEngine()` (also `module.exports` in Node).
+2. `js/examples.js` sets `window.PSEUDO_EXAMPLES` and `window.PSEUDO_REFERENCE`.
+3. `js/themes.js` sets `window.PSEUDO_THEMES`.
+4. `js/flowchart.js` sets `window.Flowchart = { build, exprText }`.
+5. `js/buddy.js` sets `window.Buddy`.
+6. `js/classroom.js` sets `window.Classroom = { init, open, close, isOpen }`.
+7. `js/app.js` is the IDE. It waits for Monaco's loader, then calls `start(monaco)`.
+8. The Monaco loader comes from the CDN. An inline script after it boots the editor, or falls back to a textarea.
+
+`app.js` calls the other modules' `init(host)` and passes a **host object** of callbacks. The modules call back into the
+IDE only through that object, and never reach into `app.js` directly. To give a module a new ability, add a function to
+its host object in `app.js`:
+
+- `Buddy.init({...})` in `initBuddy()`. Used: `getCode, getLine, getProblems, getTheme, insertCode, revealLine, runTests,
+  hasTests, generateTests, openPractice, openSolution, markPractice, openThemes, options, E` (the engine).
+- `Classroom.init({...})` in `initClassroom()`. Used: `toast, closeMenus, slug, setTheme, themeIsLight, aiOn,
+  currentTask, openTask, tabCode, runTests, markCode, openCode, handedIn, onUser`.
+
+### Init order inside `start()` (js/app.js, "start" section)
+
+Editor and tabs → auto-arrow, shortcuts, touch editing → settings → resizers → examples, reference, files, tests
+→ `loadFromHash()` (share links) → diagnostics → `initBuddy()` → `Dbg.init()` → `initFlowchart()` → `Exam.init()`
+→ `Badges.init()` → `Split.init()` → `initClassroom()` → toolbar wiring.
+
+`Badges` must be set up before `initClassroom()`, because signing in calls `Badges.switchUser()`.
+
+## The engine (js/engine.js)
+
+Everything is inside one function, `PseudoEngine()`. That way the whole engine can be turned into a string
+(`Function.prototype.toString`) and started inside a **Web Worker**, so a runaway loop can be stopped at once by
+ending the worker.
+
+Pipeline: `tokenize` → `parse` (syntax tree) → `check` (types, declarations, warnings) → `compile` (JavaScript source
+as a string) → run it with `createRuntime()` inside an `AsyncFunction` (async so `INPUT` can wait for the user).
+
+Exports: `tokenize, parse, compile, createRuntime, describe, check, format, fmt, analyzeInputs, planTests,
+makeProvider, BUILTINS, KEYWORDS, TYPES, PseudoError`.
+
+- `describe(err, runtime)` turns any error into a plain-English message with a line number.
+- `format()` re-indents code in the Cambridge style.
+- `analyzeInputs` and `planTests` power **Generate tests**.
+- In debug mode the compiled code calls `R.debug(line, snapshot)` before each line, which pauses the worker.
+
+The runner in `app.js` (`workerMain` and `getWorkerURL`, "runner" section) builds the worker from the engine source.
+It streams output back with `postMessage`, and asks the page for input when the program needs it.
+
+## js/app.js sections
+
+Search for the banner comment (`// ---- name`) to find each part:
+settings · toasts · syntax colouring · editor setup · diagnostics · persistence · open tabs · markdown preview · files ·
+tests · generated tests · console · runner · debugger (`Dbg`) · mobile view · reference · examples · menus ·
+share / files · marking (`gradeAnswer`, `markPractice`) · classroom (`initClassroom`) · exam mode (`Exam`) · flowchart ·
+resizing · badges (`Badges`) · themes · split view (`Split`) · settings UI · auto arrow · touch screens · shortcuts · start.
+
+`createEditor(host, opts)` wraps Monaco and the textarea fallback behind one small interface
+(`getValue/setValue/onChange/focus/raw/kind`).
+
+## Browser storage
+
+Everything is saved through `store.get/set`, which keeps JSON in `localStorage` with the prefix **`pide.`**:
+
+| Key | What |
+| --- | --- |
+| `pide.settings` | Theme, font size, buddy options, `suggest` (code suggestions on or off), strict mode and so on |
+| `pide.tabs`, `pide.activeTab` | Open editor tabs (name, code, preview flag) |
+| `pide.code`, `pide.name` | Old single-file format, read once to migrate |
+| `pide.input` | The Input box |
+| `pide.files` | Virtual files for `OPENFILE` |
+| `pide.tests` | Test cases |
+| `pide.layout` | Panel sizes |
+| `pide.split`, `pide.splitRatio` | Split view state |
+| `pide.exam` | A running exam (it survives a reload) |
+| `pide.lastTask` | Last practice question with its mark scheme (for **Mark my answer**) |
+| `pide.classTask` | The classroom task being worked on (task bar) |
+| `pide.progress` | Badge progress for a guest |
+| `pide.progress:<user id>` | Badge progress copy for a signed-in account (the real copy is in Supabase `user_progress`) |
+| `pide.buddyMet` | Whether the buddy has said hello |
+
+`sessionStorage["pide.skipLogin"]` hides the login page for the rest of the visit after **Skip**.
+Supabase keeps its own session under `sb-<project>-auth-token`.
+
+## Server side (api/)
+
+Both are Vercel Node functions (CommonJS `module.exports = handler`). `tools/serve.js` runs them locally the same way.
+
+- **`api/config.js`**: `GET` returns `{ supabase: { url, anonKey } }` from the env vars, or `{ supabase: null }` when
+  they are not set. With `null` the account features stay hidden.
+- **`api/buddy.js`**:
+  - `GET` returns `{ ai: true|false }`, which says whether a key is set.
+  - `POST` with no `mode` returns a buddy chat answer, in the persona's `style`.
+  - `mode: "practice"` writes a new practice question.
+  - `mode: "convert"` turns the student's own question (text, image or PDF, plus an optional official mark scheme)
+    into a task: question, starter code, tests from a hidden model answer, and a mark scheme.
+  - `mode: "mark"` marks code against a mark scheme and returns `{ score, outOf, points[], summary, improve[] }`.
+  - Rate limit: 20 requests per IP every 10 minutes, kept in memory for each function instance.
+  - `vercel.json` gives this function up to 60 seconds.
+
+## Accounts and classrooms (js/classroom.js)
+
+- `config()` fetches `/api/config`. `client()` loads `@supabase/supabase-js@2` from jsDelivr with a dynamic `import()`
+  the first time it is needed.
+- The **login page** (`#loginGate`) is shown when there is no saved Supabase session and the visitor hasn't skipped.
+  Its modes are `login`, `register`, `reset`, `newpass` and `check` (check your email). A sun/moon button switches
+  between the Midnight and Daylight themes only.
+- Logging in with a username calls the RPC `email_for_login(login, password)`, which returns the email only when the
+  password is right. Then it calls `signInWithPassword`.
+- The classroom modal (`#classModal`) has a teacher home, a class view, a new-task form, a results table and a
+  student home. The task bar (`#taskBar`) shows the task a student is doing, with **Hand in**.
+- `progressApi` and `notifyUser()` tell `Badges.switchUser(uid, api)` who is signed in, so each account has its own
+  badges.
+- Database details: [supabase.md](supabase.md).
+
+## Assets
+
+- `assets/brand/` holds the logo, the favicons and `og-image.png` (the link preview).
+- Fonts and Monaco come from CDNs.
+- Theme textures are drawn with inline SVG noise in CSS, so the themes need no image files.

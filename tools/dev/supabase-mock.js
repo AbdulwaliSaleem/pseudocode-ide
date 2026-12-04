@@ -1,0 +1,105 @@
+// Local testing only: an in-memory stand-in for the Supabase client used by js/classroom.js.
+// Open http://localhost:5791/?mock=supabase to use it (localhost only). Nothing is saved:
+// reloading the page starts again with an empty database. It copies the row level security
+// rules only roughly, and it can't reproduce PostgREST errors (such as ambiguous embeds), so
+// check real queries against the live REST API too (see docs/development.md).
+(() => {
+  const db = window.__db = { profiles: [], classes: [], class_members: [], assignments: [], submissions: [], user_progress: [] };
+  const users = window.__users = {};
+  let session = null;
+  const listeners = [];
+  const uid = () => Math.random().toString(36).slice(2, 10);
+  const now = () => new Date().toISOString();
+  const emit = (ev) => listeners.forEach((f) => f(ev, session));
+  const me = () => session && session.user.id;
+  const auth = {
+    onAuthStateChange(f) { listeners.push(f); return { data: { subscription: { unsubscribe() {} } } }; },
+    async getSession() { return { data: { session } }; },
+    async signUp({ email, password, options }) {
+      if (users[email]) return { error: { message: "User already registered" } };
+      const u = { id: uid(), email, user_metadata: options.data };
+      const d = options.data || {};
+      db.profiles.push({ id: u.id, email, full_name: d.full_name || [d.first_name, d.last_name].filter(Boolean).join(" "), username: d.username ? String(d.username).toLowerCase() : null, first_name: d.first_name || "", last_name: d.last_name || "", country: d.country || "", role: options.data.role === "teacher" ? "teacher" : "student", created_at: now() });
+      users[email] = { u, password };
+      session = { user: u };
+      setTimeout(() => emit("SIGNED_IN"));
+      return { data: { session, user: u } };
+    },
+    async signInWithPassword({ email, password }) {
+      const m = users[email];
+      if (!m || m.password !== password) return { error: { message: "Invalid login credentials" } };
+      session = { user: m.u };
+      setTimeout(() => emit("SIGNED_IN"));
+      return { data: { session } };
+    },
+    async signOut() { session = null; setTimeout(() => emit("SIGNED_OUT")); return {}; },
+    async resetPasswordForEmail() { return {}; },
+    async updateUser() { return {}; },
+  };
+  const prof = (id) => db.profiles.find((p) => p.id === id);
+  function visible(t, r) {
+    const u = me();
+    if (t === "classes") return r.teacher_id === u || db.class_members.some((m) => m.class_id === r.id && m.student_id === u);
+    return true;
+  }
+  function embed(t, r, s) {
+    const o = Object.assign({}, r);
+    if (t === "classes") {
+      if (/class_members\(count\)/.test(s)) o.class_members = [{ count: db.class_members.filter((m) => m.class_id === r.id).length }];
+      if (/assignments\(count\)/.test(s)) o.assignments = [{ count: db.assignments.filter((a) => a.class_id === r.id).length }];
+      if (/profiles[(!]/.test(s)) o.profiles = { full_name: (prof(r.teacher_id) || {}).full_name };
+    }
+    if (t === "class_members" && /profiles[(!]/.test(s)) { const p = prof(r.student_id) || {}; o.profiles = { full_name: p.full_name, email: p.email }; }
+    if (t === "assignments" && /submissions\(count\)/.test(s)) o.submissions = [{ count: db.submissions.filter((x) => x.assignment_id === r.id).length }];
+    return o;
+  }
+  class Q {
+    constructor(t) { this.t = t; this.f = []; this.op = "select"; }
+    select(s) { if (this.op === "select") this.s = s || "*"; return this; }
+    eq(k, v) { this.f.push((r) => r[k] === v); return this; }
+    in(k, vs) { this.f.push((r) => vs.includes(r[k])); return this; }
+    order() { return this; }
+    insert(row) { this.op = "insert"; this.row = row; return this; }
+    upsert(row) { this.op = "upsert"; this.row = row; return this; }
+    delete() { this.op = "delete"; return this; }
+    maybeSingle() { this.one = true; return this; }
+    single() { this.one = true; return this; }
+    then(a, b) { return this.run().then(a, b); }
+    async run() {
+      await new Promise((r) => setTimeout(r, 60));
+      const T = db[this.t];
+      if (this.op === "insert") {
+        const r = Object.assign({ id: uid(), created_at: now() }, this.row);
+        if (this.t === "classes") { if (prof(me()).role !== "teacher") return { error: { message: "new row violates row-level security policy" } }; r.join_code = uid().slice(0, 6).toUpperCase(); }
+        T.push(r);
+        return { data: this.one ? r : [r] };
+      }
+      if (this.op === "upsert") {
+        const i = this.t === "user_progress" ? T.findIndex((x) => x.user_id === this.row.user_id) : T.findIndex((x) => x.assignment_id === this.row.assignment_id && x.student_id === this.row.student_id);
+        if (i >= 0) T[i] = Object.assign(T[i], this.row); else T.push(Object.assign({ id: uid() }, this.row));
+        return { data: null };
+      }
+      const rows = T.filter((r) => this.f.every((f) => f(r)) && visible(this.t, r));
+      if (this.op === "delete") { rows.forEach((r) => T.splice(T.indexOf(r), 1)); return { data: null }; }
+      const out = rows.map((r) => embed(this.t, r, this.s));
+      return { data: this.one ? out[0] || null : out };
+    }
+  }
+  window.__sbMock = {
+    auth,
+    from: (t) => new Q(t),
+    async rpc(name, args) {
+      if (name === "username_available") return { data: /^[a-z0-9_.]{3,20}$/.test(String(args.p_username).trim().toLowerCase()) && !db.profiles.some((p) => p.username === String(args.p_username).trim().toLowerCase()) };
+      if (name === "email_for_login") {
+        const l = String(args.p_login).trim();
+        if (l.includes("@")) return { data: l };
+        const p = db.profiles.find((x) => x.username === l.toLowerCase());
+        return { data: p && users[p.email] && users[p.email].password === args.p_password ? p.email : null };
+      }
+      const c = db.classes.find((x) => x.join_code === String(args.p_code).trim().toUpperCase());
+      if (!c) return { error: { message: "No class has that code" } };
+      if (!db.class_members.some((m) => m.class_id === c.id && m.student_id === me())) db.class_members.push({ class_id: c.id, student_id: me(), joined_at: now() });
+      return { data: { id: c.id, name: c.name } };
+    },
+  };
+})();

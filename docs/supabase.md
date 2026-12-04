@@ -1,0 +1,76 @@
+# Supabase (accounts, classrooms, progress)
+
+- Live project URL: `https://twizeetvlybhwzkohlka.supabase.co`.
+- The browser gets the URL and the anon key from `/api/config`, which reads the Vercel env vars `SUPABASE_URL` and
+  `SUPABASE_ANON_KEY`. The anon key is meant to be public: all access is controlled by row level security (RLS).
+
+## ⚠️ Rules for changing the database
+
+1. **Never run `supabase/schema.sql` against the live project.** It is the base schema for a new, empty project. The
+   live database also has hardening that is not in that file: the policy helper functions (`is_teacher`,
+   `teaches_class`, `in_class` and so on) were moved into a private schema and locked down. Running the file again would
+   put back the older, weaker versions.
+2. Every change is a **new numbered migration** in `supabase/migrations/` (`004_…sql`, then `005_…sql` and so on). Write
+   it so it is safe to run twice: use `if not exists`, `create or replace`, and `drop policy if exists` before
+   `create policy`.
+3. Also append the change to `schema.sql`, so a brand-new project gets everything from one file. Then update this page.
+4. Apply it to the live project through the Supabase SQL editor or the Supabase connector, and then check it worked.
+   An agent without database access should ask the owner (or a thread that has the connector) to run it.
+
+## Tables
+
+| Table | Columns (main ones) | Who can see or change it (RLS) |
+| --- | --- | --- |
+| `profiles` | `id` (= `auth.users.id`), `email`, `full_name`, `role` (`student`/`teacher`), `username` (unique, lower-case), `first_name`, `last_name`, `country`, `created_at` | Read: yourself, your students (teachers), your teachers (students). Update: only your own name and country columns |
+| `classes` | `id`, `teacher_id` → profiles, `name`, `join_code` (6 characters, unique), `created_at` | The teacher manages their own; students read the classes they joined. Only teachers can create one |
+| `class_members` | `class_id` → classes, `student_id` → profiles, `joined_at` | The student and the class teacher can read and delete. Inserts go only through `join_class()` |
+| `assignments` | `id`, `class_id`, `title`, `question`, `starter`, `tests` (jsonb), `mark_scheme` (jsonb), `due_at` | The teacher manages; class members read |
+| `submissions` | `assignment_id`, `student_id`, `code`, `passed`, `total`, `results`, `score`, `out_of`, `updated_at`; unique per (assignment, student) | Students write their own (only for classes they are in); teachers read their classes' submissions |
+| `user_progress` | `user_id` (primary key → auth.users), `data` jsonb (under 1 MB), `updated_at` | Each user reads and writes only their own row |
+
+A trigger, `on_auth_user_created`, runs `handle_new_user()`. It makes a `profiles` row from the sign-up metadata:
+`first_name`, `last_name`, `full_name`, `username`, `country` and `role`.
+
+## Functions (RPC)
+
+| Function | Who | What |
+| --- | --- | --- |
+| `join_class(p_code)` | signed in | Joins the class with that code. Errors: "No class has that code", "You teach this class" |
+| `email_for_login(p_login, p_password)` | anon | If `p_login` has an `@`, returns it. Otherwise returns the email for that username **only if the password is right**, so usernames can't be used to find email addresses |
+| `username_available(p_username)` | anon | True if the username matches `^[a-z0-9_.]{3,20}$` and is free |
+
+## Migrations
+
+| File | What |
+| --- | --- |
+| `schema.sql` | Base tables, RLS and helpers, with 002 appended (for new projects only) |
+| `migrations/002_profile_fields.sql` | Registration fields, username sign-in, `username_available` |
+| `migrations/003_user_progress.sql` | `user_progress` table for per-account badges |
+
+## Auth settings (Supabase dashboard)
+
+- Email confirmation is **on**. The free built-in mailer sends only a few emails per hour, so sign-up emails can be
+  slow or missing during testing. A custom SMTP server would fix this.
+- Authentication → URL Configuration → Site URL must be `https://pseudocodecompiler.vercel.app`, so the links in
+  confirmation and reset emails come back to the site.
+
+## Gotcha: naming the relationship in embeds
+
+`classes` reaches `profiles` in two ways: directly through `teacher_id`, and through `class_members` (many-to-many).
+A query like `select("id, name, profiles(full_name)")` therefore fails with *"Could not embed because more than one
+relationship was found"* (PGRST201). Always name the foreign key:
+
+```js
+sb.from("classes").select("id, name, profiles!classes_teacher_id_fkey(full_name)")
+sb.from("class_members").select("student_id, profiles!class_members_student_id_fkey(full_name, email)")
+```
+
+The local mock can't catch this. Check new queries against the live REST API with the anon key (RLS returns `[]`, but
+schema errors still show up):
+
+```bash
+curl -s -G "$SUPABASE_URL/rest/v1/classes" --data-urlencode "select=id,profiles!classes_teacher_id_fkey(full_name)" \
+  -H "apikey: $ANON" -H "Authorization: Bearer $ANON"
+```
+
+You can read the public URL and anon key from `https://pseudocodecompiler.vercel.app/api/config`.

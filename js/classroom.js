@@ -17,8 +17,13 @@
   const isTeacher = () => profile && profile.role === "teacher";
 
   // ------------------------------------------------------------------ setup
+  // Local testing: http://localhost:<port>/?mock=supabase swaps Supabase for the in-memory
+  // fake in tools/dev/supabase-mock.js. It never applies on the live site.
+  const MOCK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]mock=supabase(?:&|$)/.test(location.search);
+  const loadMock = () => new Promise((ok, fail) => { const s = document.createElement("script"); s.src = "tools/dev/supabase-mock.js"; s.onload = ok; s.onerror = fail; document.head.appendChild(s); });
   async function config() {
     if (cfg !== undefined) return cfg;
+    if (MOCK) { cfg = { url: "mock", anonKey: "mock" }; return cfg; }
     try { const r = await fetch("/api/config"); cfg = r.ok ? (await r.json()).supabase : null; } catch { cfg = null; }
     return cfg;
   }
@@ -26,7 +31,8 @@
     if (sb) return sb;
     const c = await config();
     if (!c) return null;
-    const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+    if (MOCK && !window.__sbMock) await loadMock();
+    const { createClient } = MOCK ? { createClient: () => window.__sbMock } : await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
     sb = createClient(c.url, c.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
     sb.auth.onAuthStateChange(async (event, session) => {
       user = session ? session.user : null;

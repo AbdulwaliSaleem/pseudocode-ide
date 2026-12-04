@@ -1,0 +1,32 @@
+# Deploying and environment variables
+
+## Vercel
+
+- The project is deployed on Vercel at https://pseudocodecompiler.vercel.app.
+- Every push to `main` deploys automatically, usually within about a minute. Check that a change is live by fetching
+  the changed file, for example `curl -s https://pseudocodecompiler.vercel.app/js/app.js | grep <something new>`.
+- There is no build command. Vercel serves the repo's static files, and the files in `api/` become serverless functions.
+- `vercel.json` gives `api/buddy.js` up to 60 seconds, because AI marking can be slow.
+- **Web Analytics** is switched on. `index.html` loads `/_vercel/insights/script.js`, but not on localhost.
+  `@vercel/analytics` in `package.json` is only there for the Vercel integration. Nothing imports it.
+
+## Environment variables (Vercel → Project → Settings → Environment Variables)
+
+| Name | Needed for | Notes |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | AI buddy answers, practice questions, exam mode, marking | Secret. Only here, never in the repo or chat. Without it the buddy falls back to built-in rules, and the AI features are hidden or disabled |
+| `GEMINI_MODEL` | Optional | Default `gemini-flash-lite-latest` |
+| `SUPABASE_URL` | Accounts, classrooms, per-account progress | Public |
+| `SUPABASE_ANON_KEY` | Same | Public by design (RLS protects the data) |
+
+Redeploy after changing an env var.
+
+## Link preview
+
+The `og:` and `twitter:` meta tags in `index.html` use `assets/brand/og-image.png`. If you change the site name or
+address, update them.
+
+## Domain
+
+`pseudocodecompiler.vercel.app` is the production domain. `pseudocode-ide.vercel.app` is **someone else's** site, so
+don't link to it.

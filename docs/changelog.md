@@ -1,0 +1,34 @@
+# Changelog
+
+Newest first. Add a line for every change you push (date, then what changed for the user). Git history has the detail.
+
+## 2026-12-05
+- Handover docs for future agents: `AGENTS.md`, `CLAUDE.md` and `docs/`. Local fakes in `tools/dev/` (`--mock-ai`, `?mock=supabase`).
+- Fixed students' "My classes" error (an ambiguous Supabase embed; the foreign key is now named). Light/dark switch on the login page.
+- Proper link preview (Open Graph image and tags) when the site is shared.
+
+## 2026-12-04
+- Per-account badges and progress (`user_progress`, migration 003).
+- Login page with registration and username sign-in (migration 002). The split view is merged into the tab bar. Ctrl+N and Ctrl+W where the browser allows.
+- Teacher and student accounts with classrooms, tasks and hand-ins (Supabase).
+- Split view, and a code suggestions switch (off during exams).
+- The buddy marks answers against a mark scheme, including an official one.
+- Badges that unlock three rare themes, each with its own buddy.
+- Exam mode: timed questions marked against a mark scheme.
+- Flowcharts with Cambridge symbols.
+- Step-through debugger with a trace table, array boxes and a file view.
+- Buddy: past paper links, AI practice questions, and loading your own question.
+- Buddy answers with Google Gemini through a Vercel function.
+- Theme textures, and a compiler buddy for each theme.
+- Theme picker with twelve original themes (thirteen with Daylight).
+
+## 2026-12-03
+- Generated test cases, which need review before they lock in.
+- Vercel Web Analytics.
+- The site names both O Level 2210 and IGCSE 0478.
+
+## 2026-12-02
+- First version: the pseudocode engine (tokenizer, parser, JS compiler, runtime, tests) and the IDE (Monaco editor,
+  input and output, files, syntax guide).
+- Tests tab with Codeforces-style verdicts, and the rainfall example's tests.
+- Phone layout, editor tabs, Markdown preview, logo and favicon.

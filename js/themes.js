@@ -104,6 +104,31 @@
     syntax: { kw: "#e8e2d6", io: "#b9c6d3", op: "#c8bfb0", ty: "#e3c98f", fn: "#b9c6d3", num: "#e0a68a", str: "#b5d1a8", com: "#7d7a75", as: "#f2a6a0", id: "#f1f0ee", delim: "#a29f9a" },
   });
 
+  // Rare themes: locked until a badge is earned (see the badges in app.js).
+  THEMES.push(
+    {
+      id: "aurora", name: "Aurora", mode: "dark", tag: "Northern lights", rare: true, unlock: "allgreen",
+      ui: { bg: "#050a14", panel: "#0a1222", panel2: "#0d172b", head: "#0c1527", line: "#16233b", line2: "#22345a",
+        text: "#e8f4ff", text2: "#a9c3dc", muted: "#61799a", accent: "#4ef0b5", accent2: "#b07cff", onAccent: "#04130e",
+        ok: "#4ef0b5", err: "#ff7a9c", warn: "#ffd36e", consoleIn: "#8fe3ff", lineHi: "#101c33", sel: "#4ef0b544" },
+      syntax: { kw: "#b07cff", io: "#4ef0b5", op: "#8fe3ff", ty: "#ffd36e", fn: "#6fd3ff", num: "#ff9e7a", str: "#9cf59c", com: "#566c8c", as: "#ff7ac8", id: "#e8f4ff", delim: "#8094b4" },
+    },
+    {
+      id: "terminal", name: "Retro Terminal", mode: "dark", tag: "Green phosphor screen", rare: true, unlock: "tracer",
+      ui: { bg: "#020802", panel: "#041004", panel2: "#061606", head: "#051305", line: "#0d2a0d", line2: "#174017",
+        text: "#9dff9d", text2: "#6fd36f", muted: "#3f8a3f", accent: "#39ff6a", accent2: "#c8ff3d", onAccent: "#021002",
+        ok: "#39ff6a", err: "#ff5f4f", warn: "#ffd23f", consoleIn: "#c8ff3d", lineHi: "#082008", sel: "#39ff6a33" },
+      syntax: { kw: "#39ff6a", io: "#c8ff3d", op: "#7dffb0", ty: "#e6ff7a", fn: "#c8ff3d", num: "#b8ffb8", str: "#e9ffe9", com: "#2f6f2f", as: "#ffe14f", id: "#9dff9d", delim: "#5fbf5f" },
+    },
+    {
+      id: "gold", name: "Royal Gold", mode: "dark", tag: "For top exam scores", rare: true, unlock: "distinction",
+      ui: { bg: "#0a0b14", panel: "#11131f", panel2: "#151827", head: "#131624", line: "#232741", line2: "#33395c",
+        text: "#f6efdc", text2: "#cbbf9f", muted: "#857a5e", accent: "#e9c25b", accent2: "#c48a2c", onAccent: "#1a1306",
+        ok: "#a8d672", err: "#f07b6b", warn: "#f5c451", consoleIn: "#f2d88b", lineHi: "#171a2b", sel: "#e9c25b33" },
+      syntax: { kw: "#e9c25b", io: "#9fb7ff", op: "#e3a857", ty: "#f2d88b", fn: "#9fb7ff", num: "#f09a6b", str: "#c7dc8f", com: "#6c6a7a", as: "#ff9e7a", id: "#f6efdc", delim: "#a99d80" },
+    },
+  );
+
   // Textures are drawn in code (SVG noise filters and patterns), one layer list
   // for the page background and one for the panels.
   //   noise: type (fractalNoise | turbulence), f (frequency x, y), o (octaves),
@@ -172,6 +197,21 @@
       panel: [{ t: "linen", c: "#0f9d74", gap: 5, op: 0.025 }],
     },
     contrast: null,
+    aurora: {
+      page: [{ t: "noise", type: "turbulence", f: [0.0025, 0.012], o: 3, s: 12, c: "#4ef0b5", a: [-3.4, 0.5], w: 900, h: 600 },
+             { t: "noise", type: "turbulence", f: [0.003, 0.01], o: 3, s: 31, c: "#b07cff", a: [-3.4, 0.42], w: 900, h: 600 },
+             { t: "dots", c: "#ffffff", size: 47, op: 0.25 }],
+      panel: [{ t: "noise", type: "turbulence", f: [0.002, 0.01], o: 3, s: 17, c: "#4ef0b5", a: [-3, 0.12], w: 900, h: 600 }],
+    },
+    terminal: {
+      page: [{ t: "lines", c: "#39ff6a", gap: 3, op: 0.06 }, { t: "noise", type: "fractalNoise", f: [0.9, 0.9], o: 1, s: 4, c: "#39ff6a", a: [0.12, -0.04] }],
+      panel: [{ t: "lines", c: "#39ff6a", gap: 3, op: 0.045 }],
+    },
+    gold: {
+      page: [{ t: "noise", type: "fractalNoise", f: [0.005, 0.005], o: 3, s: 9, c: "#000000", a: [0.9, -0.25], w: 700, h: 700 },
+             { t: "noise", type: "turbulence", f: [0.4, 0.4], o: 1, s: 5, c: "#e9c25b", a: [14, -12.2], w: 420, h: 420 }],
+      panel: [{ t: "noise", type: "turbulence", f: [0.5, 0.5], o: 1, s: 8, c: "#e9c25b", a: [12, -10.8], w: 420, h: 420 }],
+    },
   };
   THEMES.forEach((t) => { t.texture = TEXTURES[t.id] || null; });
 

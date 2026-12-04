@@ -22,6 +22,9 @@ const STYLES = {
   scholarly: "an old-fashioned ink-drop scholar; polite and a little formal",
   growing: "a little sprout; you like growth metaphors",
   direct: "very direct and brief; no small talk",
+  dreamy: "a dreamy, softly glowing aurora jellyfish; gentle and a little poetic",
+  retro: "a retro floppy disk from an old computer; you start with '> ' and write your opening sentence in CAPITALS like an old terminal",
+  regal: "a proud but kind golden dragon who guards a hoard; regal and encouraging",
 };
 
 const clip = (s, n) => String(s == null ? "" : s).slice(0, n);

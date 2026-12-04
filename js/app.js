@@ -1081,6 +1081,7 @@
     if (firstBad && !openTests.has(firstBad.id)) { openTests.add(firstBad.id); refreshCard(firstBad); }
     toast(ac === tests.length ? `All ${ac} tests passed` : `${ac} of ${tests.length} tests passed`, ac === tests.length ? undefined : "err");
     if (window.Buddy) Buddy.event("tests", { passed: ac, total: tests.length });
+    if (ac === tests.length && tests.length >= 3) Badges.bump("allpass");
   }
 
   function addTest() {
@@ -1393,6 +1394,7 @@
     function cmd(c, target) {
       if (!active || !worker || !pausedLine) return;
       worker.postMessage({ type: "dbg-cmd", cmd: c, target: target || null, bps: breakpoints() });
+      if (c !== "run") Badges.bump("steps");
       pausedLine = 0;
       showLine(0);
       setBar(c === "run" ? (target ? `Running to line ${target}…` : "Running…") : "Stepping…", false);
@@ -1635,12 +1637,14 @@
       setStatus("ok", `Finished · ${t}`);
       $("#sbTime").textContent = `Last run: ${t}`;
       if (window.Buddy) Buddy.event("run-ok");
+      Badges.run(true);
     } else {
       showError(m.error, m.phase);
       markErrorLine(m.error.line);
       if (m.error.line && m.phase === "compile" && !mobileQuery.matches) editor.revealLine(m.error.line, m.error.col || 1);
       setStatus("error", m.phase === "compile" ? "Didn't compile" : `Error · line ${m.error.line}`);
       if (window.Buddy) Buddy.event("run-error", { error: m.error, phase: m.phase });
+      Badges.run(false);
     }
   }
 
@@ -2022,6 +2026,7 @@
       return;
     }
     const fc = Flowchart.build(ast);
+    Badges.bump("flows");
     flowSize = fc;
     $("#flowCanvas").innerHTML = fc.svg;
     $("#flowModal").hidden = false;
@@ -2089,6 +2094,7 @@
   function closeModal() {
     $("#flowModal").hidden = true;
     $("#examModal").hidden = true;
+    Badges.close();
     const modal = $("#jsModal");
     if (modal.hidden) return;
     if (modal._dispose) { modal._dispose(); modal._dispose = null; }
@@ -2162,12 +2168,114 @@
     drag($("#gutterH"), "h");
   }
 
+  // ------------------------------------------------------------------ badges
+  // Small achievements stored in this browser. Some unlock rare themes, and each
+  // rare theme brings its own buddy character.
+  const Badges = (() => {
+    const LIST = [
+      { id: "liftoff", icon: "🚀", name: "Lift-off", desc: "Run a program with no errors", need: 1, count: "runs" },
+      { id: "fixer", icon: "🔧", name: "Bug squasher", desc: "Fix an error and run your code again, 5 times", need: 5, count: "fixes" },
+      { id: "allgreen", icon: "✅", name: "All green", desc: "Pass every test in a set of 3 or more", need: 1, count: "allpass" },
+      { id: "tracer", icon: "🔍", name: "Tracer", desc: "Take 20 steps through code in the debugger", need: 20, count: "steps" },
+      { id: "artist", icon: "🗺️", name: "Flow artist", desc: "Draw a flowchart of your program", need: 1, count: "flows" },
+      { id: "practice", icon: "📝", name: "Practice makes perfect", desc: "Load 3 practice questions from the buddy", need: 3, count: "practice" },
+      { id: "examinee", icon: "⏱️", name: "Beat the clock", desc: "Finish an exam in exam mode", need: 1, count: "exams" },
+      { id: "distinction", icon: "🏅", name: "Distinction", desc: "Score 80% or more in an exam", need: 1, count: "distinctions" },
+      { id: "perfect", icon: "👑", name: "Full marks", desc: "Get full marks on a long exam question", need: 1, count: "perfect" },
+      { id: "nightowl", icon: "🌙", name: "Night owl", desc: "Run code between midnight and 5 am", need: 1, count: "night" },
+      { id: "regular", icon: "📅", name: "Regular", desc: "Code on 3 different days", need: 3, count: "days" },
+      { id: "explorer", icon: "🎨", name: "Explorer", desc: "Try 5 different themes", need: 5, count: "themes" },
+    ];
+    const blank = () => ({ counts: {}, badges: {}, days: [], themes: [] });
+    let p = Object.assign(blank(), store.get("progress", {}));
+    let lastFailed = false;
+    const save = () => store.set("progress", p);
+    const value = (b) => b.count === "days" ? p.days.length : b.count === "themes" ? p.themes.length : (p.counts[b.count] || 0);
+    const rewardOf = (b) => THEMES.find((t) => t.rare && t.unlock === b.id);
+    const byId = (id) => LIST.find((b) => b.id === id);
+    const unlocked = (t) => !t || !t.rare || !!p.badges[t.unlock];
+    const persona = (t) => (window.Buddy && Buddy.PERSONAS && Buddy.PERSONAS[t.id]) || null;
+
+    function check() {
+      const fresh = [];
+      for (const b of LIST) if (!p.badges[b.id] && value(b) >= b.need) { p.badges[b.id] = Date.now(); fresh.push(b); }
+      save();
+      fresh.forEach((b, i) => setTimeout(() => celebrate(b), 400 + i * 1600));
+      if (fresh.length && !$("#badgeModal").hidden) render();
+    }
+    function celebrate(b) {
+      const r = rewardOf(b), bud = r && persona(r);
+      toast(`${b.icon} Badge earned: ${b.name}${r ? ` · the ${r.name} theme is unlocked` : ""}`, null, { label: r ? "Try it" : "Badges", fn: () => (r ? setTheme(r.id) : open()) });
+      if (window.Buddy) Buddy.event("badge", { name: b.name, icon: b.icon, reward: r ? r.name : "", buddy: bud ? bud.name : "" });
+    }
+    function bump(key, n = 1) { p.counts[key] = (p.counts[key] || 0) + n; check(); }
+    function noteDay() {
+      const d = new Date(), day = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+      if (!p.days.includes(day)) { p.days.push(day); if (p.days.length > 40) p.days.shift(); }
+      if (d.getHours() < 5) p.counts.night = (p.counts.night || 0) + 1;
+    }
+    function run(ok) {
+      noteDay();
+      if (ok) { p.counts.runs = (p.counts.runs || 0) + 1; if (lastFailed) p.counts.fixes = (p.counts.fixes || 0) + 1; }
+      lastFailed = !ok;
+      check();
+    }
+    function themeTried(id) { if (!p.themes.includes(id)) { p.themes.push(id); check(); } }
+    function exam(d) {
+      p.counts.exams = (p.counts.exams || 0) + 1;
+      if (d.outOf && d.score / d.outOf >= 0.8) p.counts.distinctions = (p.counts.distinctions || 0) + 1;
+      if (d.size === "long" && d.outOf && d.score >= d.outOf) p.counts.perfect = (p.counts.perfect || 0) + 1;
+      check();
+    }
+    function lockHint(t) {
+      const b = byId(t.unlock);
+      return b ? `Earn the “${b.name}” badge to unlock: ${b.desc.charAt(0).toLowerCase() + b.desc.slice(1)}.` : "Locked";
+    }
+
+    function card(b) {
+      const got = p.badges[b.id], v = Math.min(value(b), b.need), r = rewardOf(b), bud = r && persona(r);
+      const when = got ? new Date(got).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
+      return `<div class="bg-card${got ? " got" : ""}${r ? " has-reward" : ""}">
+        <div class="bg-icon">${b.icon}</div>
+        <div class="bg-text"><div class="bg-name">${esc(b.name)}</div><div class="bg-desc">${esc(b.desc)}</div>
+          ${got ? `<div class="bg-when">Earned ${esc(when)}</div>` : b.need > 1 ? `<div class="bg-prog"><i style="width:${(v / b.need) * 100}%"></i></div><div class="bg-when">${v} / ${b.need}</div>` : `<div class="bg-when">Not earned yet</div>`}
+          ${r ? `<button class="bg-reward" data-theme="${r.id}" ${got ? "" : "disabled"}>${got ? "Use" : "Unlocks"} the ${esc(r.name)} theme${bud ? ` + ${esc(bud.name)}` : ""}</button>` : ""}
+        </div></div>`;
+    }
+    function render() {
+      const n = LIST.filter((b) => p.badges[b.id]).length;
+      $("#badgeCount").textContent = `${n} of ${LIST.length} earned`;
+      $("#badgeBar").style.width = `${(n / LIST.length) * 100}%`;
+      $("#badgeGrid").innerHTML = LIST.map(card).join("");
+    }
+    function open() { closeMenus(); render(); $("#badgeModal").hidden = false; }
+    function close() { $("#badgeModal").hidden = true; }
+    function init() {
+      $("#btnBadgesRow").addEventListener("click", (e) => { e.preventDefault(); open(); });
+      $("#badgeModal").addEventListener("click", (e) => {
+        if (e.target === e.currentTarget || e.target.closest("[data-close]")) { close(); return; }
+        const r = e.target.closest(".bg-reward");
+        if (r && !r.disabled) { close(); setTheme(r.dataset.theme); }
+      });
+      $("#badgeReset").addEventListener("click", () => {
+        if (!confirm("Clear all your badges and progress in this browser?")) return;
+        p = blank(); save(); render();
+        if (!unlocked(currentTheme())) setTheme("midnight");
+        toast("Progress cleared");
+      });
+      window.addEventListener("pide:exam", (e) => exam(e.detail || {}));
+      themeTried(currentTheme().id);
+    }
+    return { init, open, close, bump, run, themeTried, unlocked, lockHint, LIST };
+  })();
+
   // ------------------------------------------------------------------ themes
   const THEMES = window.PSEUDO_THEMES || [];
   const LEGACY_THEMES = { dark: "midnight", light: "daylight" };
   function currentTheme() {
     const id = LEGACY_THEMES[settings.theme] || settings.theme;
-    return THEMES.find((t) => t.id === id) || THEMES[0];
+    const t = THEMES.find((x) => x.id === id);
+    return t && Badges.unlocked(t) ? t : THEMES[0];
   }
   function monacoTheme(t) {
     const s = t.syntax, u = t.ui, h = (c) => c.replace("#", "").slice(0, 6);
@@ -2293,11 +2401,14 @@
     $$(".theme-tile").forEach((el) => el.classList.toggle("active", el.dataset.theme === t.id));
   }
   function setTheme(id) {
+    const t = THEMES.find((x) => x.id === id);
+    if (t && !Badges.unlocked(t)) { toast(`🔒 ${t.name} is a rare theme. ${Badges.lockHint(t)}`, "err", { label: "Badges", fn: () => { closeThemes(); Badges.open(); } }); return; }
     settings.theme = id;
     saveSettings();
     applyTheme();
     if (mdPreviewVisible()) renderMdPreview();
     if (window.Buddy) Buddy.setTheme(currentTheme(), true);
+    Badges.themeTried(currentTheme().id);
   }
   const mdPreviewVisible = () => !$("#mdPreview").hidden;
   function themeTile(t) {
@@ -2312,7 +2423,9 @@
       c(s.kw, "ENDIF", 1),
     ].join("\n");
     const pane = (body, cls) => `<div class="tt-pane" style="background:${u.panel};border-color:${u.line}"><div class="tt-bar" style="background:${u.head};border-bottom:1px solid ${u.line}"><i style="background:${u.accent}"></i><i style="background:${u.line2}"></i></div><div class="${cls}">${body}</div></div>`;
-    return `<button class="theme-tile" data-theme="${t.id}" title="Use the ${esc(t.name)} theme">
+    const locked = !Badges.unlocked(t);
+    return `<button class="theme-tile${t.rare ? " rare" : ""}${locked ? " locked" : ""}" data-theme="${t.id}" title="${locked ? esc(Badges.lockHint(t)) : `Use the ${esc(t.name)} theme`}">
+      ${locked ? `<span class="tt-lock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>` : ""}
       <div class="tt-preview" style="background:${u.bg}">
         ${pane(code, "tt-code")}
         <div class="tt-side">
@@ -2321,13 +2434,14 @@
         </div>
         <span class="tt-run" style="background:linear-gradient(135deg, ${u.accent}, ${u.accent2})"></span>
       </div>
-      <div class="tt-meta"><div><div class="tt-name">${esc(t.name)}</div><div class="tt-tag">${esc(t.tag)}</div></div>
+      <div class="tt-meta"><div><div class="tt-name">${esc(t.name)}${t.rare ? ' <span class="tt-rare">Rare</span>' : ""}</div><div class="tt-tag">${esc(locked ? Badges.lockHint(t) : t.tag)}</div></div>
         <span class="tt-check"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span></div>
     </button>`;
   }
   function openThemes() {
-    $("#themeGridDark").innerHTML = THEMES.filter((t) => t.mode === "dark").map(themeTile).join("");
-    $("#themeGridLight").innerHTML = THEMES.filter((t) => t.mode === "light").map(themeTile).join("");
+    $("#themeGridDark").innerHTML = THEMES.filter((t) => t.mode === "dark" && !t.rare).map(themeTile).join("");
+    $("#themeGridLight").innerHTML = THEMES.filter((t) => t.mode === "light" && !t.rare).map(themeTile).join("");
+    $("#themeGridRare").innerHTML = THEMES.filter((t) => t.rare).map(themeTile).join("");
     $("#themeModal").hidden = false;
     applyTheme();
     const active = $(".theme-tile.active");
@@ -2384,6 +2498,7 @@
     }
     renderTabs();
     showOnMobile("code");
+    Badges.bump("practice");
     return { tests: made.length, checked };
   }
   function initBuddy() {
@@ -2401,6 +2516,7 @@
       runTests: runAllTests,
       generateTests: () => { switchTab("top", "tests"); showOnMobile("input"); generateTests(); },
       openPractice,
+      openThemes,
       openSolution: (task) => { openTab(slugName(task.title) + "-answer.pseudo", task.solution); showOnMobile("code"); },
     });
     buddyReady = true;
@@ -2422,6 +2538,7 @@
     $("#btnThemeRow").addEventListener("click", (e) => { e.preventDefault(); closeMenus(); openThemes(); });
     $("#themeModal").addEventListener("click", (e) => {
       if (e.target === e.currentTarget || e.target.closest("[data-close]")) { closeThemes(); return; }
+      if (e.target.closest("#themeBadges")) { closeThemes(); Badges.open(); return; }
       const tile = e.target.closest(".theme-tile");
       if (tile) setTheme(tile.dataset.theme);
     });
@@ -2616,6 +2733,7 @@
     Dbg.init();
     initFlowchart();
     Exam.init();
+    Badges.init();
     editor.focus();
 
     // Toolbar wiring
@@ -2664,6 +2782,7 @@
       else if (a === "viewjs") viewJs();
       else if (a === "flowchart") openFlowchart();
       else if (a === "exam") $("#btnExam").click();
+      else if (a === "badges") Badges.open();
       else if (a === "format") { showOnMobile("code"); formatCode(); }
     }));
     $("#openFile").addEventListener("change", async (e) => {

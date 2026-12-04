@@ -74,6 +74,11 @@ in the same layout as the USACO IDE.
   the tests stay hidden until you submit (or time runs out). Your answer is then run on the hidden tests and marked by
   the AI against a mark-scheme-style list of points, and a result tab shows the score, each marking point, what to
   improve, the test results and a model answer. Treat the score as a guide, not an official grade.
+- **Badges and rare themes.** Settings → Badges (or File → Badges) shows 12 badges you earn as you code: your first
+  clean run, fixing errors, passing a full test set, stepping through code in the debugger, drawing a flowchart,
+  practice questions, exams, coding late at night, coding on different days and trying themes. Three of them unlock rare
+  themes, each with its own buddy: **Aurora** with Lumi the jellyfish (All green), **Retro Terminal** with Floppy the
+  disk (Tracer) and **Royal Gold** with Aurum the dragon (Distinction in an exam). Progress is saved in the browser.
 - **Past papers and practice.** Ask the buddy for "past papers 0478 2023" (or press **Past papers**) and it lists links
   to that session on PapaCambridge, plus the by-topic page and Cambridge's own subject page. Papers are linked, never
   copied. With AI on, **Practice question** writes a new exam-style question (pick a topic, short or 15 marks) and

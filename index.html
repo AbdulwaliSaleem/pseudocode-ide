@@ -47,6 +47,7 @@
             <button data-action="share"><span>Copy share link</span></button>
             <button data-action="flowchart"><span>Flowchart</span></button>
             <button data-action="exam"><span>Exam mode</span></button>
+            <button data-action="badges"><span>Badges</span></button>
             <button data-action="viewjs"><span>View compiled JavaScript</span></button>
             <button data-action="format"><span>Format code</span><kbd>Shift Alt F</kbd></button>
             <button data-action="mdpreview"><span>Markdown preview</span><kbd>Ctrl Shift V</kbd></button>
@@ -99,6 +100,7 @@
           <div class="dropdown settings" role="menu">
             <div class="set-title">Look</div>
             <button class="set-row set-theme" id="btnThemeRow"><span>Theme<small id="themeNameOut">Midnight</small></span><span class="theme-dots" id="themeDots"></span></button>
+            <button class="set-row set-theme" id="btnBadgesRow"><span>Badges<small>Earn them to unlock rare themes</small></span><span class="set-badge">🏅</span></button>
             <label class="set-row"><span>Compiler buddy<small>A helper that changes with the theme</small></span><input type="checkbox" class="switch" data-setting="buddy"></label>
             <label class="set-row"><span>Buddy pops up with tips</span><input type="checkbox" class="switch" data-setting="buddyChatty"></label>
             <div class="set-title">Editor</div>
@@ -383,6 +385,23 @@
     <button class="ex-quit" id="examQuit" title="Quit the exam">×</button>
   </div>
 
+  <div class="modal" id="badgeModal" hidden>
+    <div class="modal-card badge-modal">
+      <div class="modal-head">
+        <div>
+          <div class="modal-title">Badges</div>
+          <div class="modal-sub">Earn badges as you code. Some unlock rare themes, each with its own buddy. Progress is saved in this browser.</div>
+        </div>
+        <button class="btn icon" data-close title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div class="badge-body">
+        <div class="badge-sum"><span id="badgeCount"></span><span class="bg-prog big"><i id="badgeBar"></i></span></div>
+        <div class="badge-grid" id="badgeGrid"></div>
+        <div class="badge-foot"><button id="badgeReset">Clear my progress</button></div>
+      </div>
+    </div>
+  </div>
+
   <div class="modal" id="themeModal" hidden>
     <div class="modal-card theme-modal">
       <div class="modal-head">
@@ -397,6 +416,8 @@
         <div class="theme-grid" id="themeGridDark"></div>
         <div class="theme-group">Light</div>
         <div class="theme-grid" id="themeGridLight"></div>
+        <div class="theme-group rare-head">Rare <span>Each one comes with its own buddy. Earn badges to unlock them.</span> <button id="themeBadges">See badges</button></div>
+        <div class="theme-grid" id="themeGridRare"></div>
       </div>
     </div>
   </div>

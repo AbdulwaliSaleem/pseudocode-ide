@@ -111,6 +111,33 @@
       <g transform="translate(1 0)">${mouths(35, "#000", 3)}</g>`,
   };
 
+  // Avatars for the rare (unlockable) buddies.
+  Object.assign(AVATARS, {
+    jelly: (u) => `
+      <g class="wave" fill="none" stroke="${u.accent2}" stroke-width="2.4" stroke-linecap="round">
+        <path d="M20 40 Q16 50 21 60"/><path d="M28 42 Q25 52 29 61"/><path d="M36 42 Q39 52 35 61"/><path d="M44 40 Q48 50 43 60"/>
+      </g>
+      <path d="M10 36 Q10 10 32 10 Q54 10 54 36 Q32 44 10 36 Z" fill="${u.accent}" opacity=".9"/>
+      <path d="M16 24 Q20 15 30 14" stroke="#fff" stroke-width="2.4" fill="none" opacity=".6" stroke-linecap="round"/>
+      <circle cx="46" cy="8" r="1.6" fill="#fff"/><circle cx="12" cy="14" r="1.2" fill="#fff"/><circle cx="56" cy="22" r="1" fill="#fff"/>
+      ${eyes(27, "#04130e", 7, 2.8)}${mouths(32, "#04130e", 4)}`,
+    floppy: (u) => `
+      <rect x="10" y="8" width="44" height="50" rx="5" fill="#0b2a0b" stroke="${u.accent}" stroke-width="2.4"/>
+      <rect x="20" y="8" width="24" height="15" rx="2" fill="${u.accent}" opacity=".85"/><rect x="35" y="11" width="5" height="9" rx="1" fill="#0b2a0b"/>
+      <rect x="16" y="32" width="32" height="22" rx="3" fill="#061606" stroke="${u.accent}" stroke-width="1.5"/>
+      <g class="eyes"><rect x="22" y="37" width="5" height="6" fill="${u.accent}"/><rect x="37" y="37" width="5" height="6" fill="${u.accent}"/></g>
+      ${mouths(47, u.accent, 6)}`,
+    dragon: (u) => `
+      <path d="M14 22 L8 8 L22 16 Z M50 22 L56 8 L42 16 Z" fill="${u.accent2}"/>
+      <path d="M22 9 L26 3 L30 9 L34 3 L38 9 L42 3 L44 12 H20 Z" fill="${u.accent}"/>
+      <ellipse cx="32" cy="34" rx="21" ry="20" fill="#2c5d4a"/>
+      <ellipse cx="32" cy="44" rx="13" ry="9" fill="#a8d6a0"/>
+      <circle cx="27" cy="42" r="1.4" fill="#1f3d31"/><circle cx="37" cy="42" r="1.4" fill="#1f3d31"/>
+      <circle cx="23" cy="30" r="5" fill="${u.accent}"/><circle cx="41" cy="30" r="5" fill="${u.accent}"/>
+      ${eyes(30, "#1a1306", 9, 2.4)}
+      <g transform="translate(0 9)">${mouths(40, "#1f3d31", 5)}</g>`,
+  });
+
   // ------------------------------------------------------------------ personas
   // Each theme gets a character with its own name, way of talking and reactions.
   const P = (o) => o;
@@ -235,6 +262,36 @@
       somePass: ["Some tests sprouted. Keep watering the rest.", "Growing! A few more to go."],
       tip: "Fresh tip: small steps. Get one part working before writing the next.",
       open: "", close: " 🌱" }),
+    aurora: P({ name: "Lumi", kind: "jelly", role: "Aurora jellyfish (rare)", style: "dreamy",
+      hello: ["Oh, hello. I'm Lumi. You unlocked the northern lights!", "Lumi here, glowing softly. Let's code under the aurora."],
+      compile: ["The lights flickered. It won't compile.", "A little cloud crossed the sky: compile error."],
+      runtime: ["It shimmered for a while, then faded mid-run.", "The glow broke while it ran. Let's look."],
+      fixed: ["The sky is clear again. Beautiful.", "Glowing! That's fixed."],
+      ok: ["A shimmering run.", "Clean, bright, lovely."],
+      allPass: ["Every test passed. The whole sky is lighting up!", "All green, like the aurora itself."],
+      somePass: ["Some lights are on. Let's light up the rest.", "Nearly there. A few tests are still dark."],
+      tip: "Quiet tip: test the smallest and largest values your program should accept.",
+      open: "", close: " ✨" }),
+    terminal: P({ name: "Floppy", kind: "floppy", role: "Retro disk (rare)", style: "retro",
+      hello: ["> HELLO USER. FLOPPY.EXE LOADED. 1.44 MB OF HELP READY.", "> FLOPPY ONLINE. INSERT CODE TO CONTINUE."],
+      compile: ["> SYNTAX ERROR. ABORT, RETRY, FIX?", "> CANNOT READ CODE. COMPILE FAILED."],
+      runtime: ["> GENERAL FAILURE WHILE RUNNING.", "> RUNTIME ERROR. DISK SPINNING DOWN."],
+      fixed: ["> ERROR FIXED. DISK OK.", "> ALL SECTORS GOOD."],
+      ok: ["> RUN COMPLETE.", "> 0 ERRORS. READY."],
+      allPass: ["> ALL TESTS PASSED. HIGH SCORE!", "> TEST SUITE: OK."],
+      somePass: ["> SOME TESTS FAILED. RETRY?", "> PARTIAL READ. CHECK THE FAILED TESTS."],
+      tip: "> TIP: USE THE DEBUGGER TO WATCH EACH VARIABLE CHANGE.",
+      open: "", close: "", shout: true }),
+    gold: P({ name: "Aurum", kind: "dragon", role: "Golden dragon (rare)", style: "regal",
+      hello: ["I am Aurum, keeper of the golden hoard. Few coders ever meet me.", "Aurum awakens. Only top scorers find my lair."],
+      compile: ["Hmph. Even dragons see errors. It won't compile.", "A crack in the treasure chest: compile error."],
+      runtime: ["The flame went out mid-run.", "Something stumbled in the hoard while it ran."],
+      fixed: ["Splendid. Another jewel for the hoard.", "Fixed. Worthy of gold."],
+      ok: ["A golden run.", "Flawless, as expected of you."],
+      allPass: ["Every test passed. Pure gold.", "All tests passed. The hoard grows."],
+      somePass: ["Some gold, some rust. Polish the rest.", "Not all tests shine yet."],
+      tip: "A dragon's advice: read the question twice, then plan before you write.",
+      open: "", close: "" }),
     contrast: P({ name: "Volt", kind: "bolt", role: "Straight talker", style: "direct",
       hello: ["Volt. Fast answers. Let's go.", "Volt here. Short and clear."],
       compile: ["Compile error.", "Doesn't compile."],
@@ -389,6 +446,9 @@
       scholarly: ["An excellent enquiry.", "From the archives:"],
       growing: ["Let's grow this idea:", "Here's a seed of knowledge:"],
       direct: ["Answer:", "Here:"],
+      dreamy: ["Oh, a lovely question.", "Let it glow:"],
+      retro: ["> QUERY RECEIVED.", "> LOADING ANSWER…"],
+      regal: ["A worthy question.", "Listen well:"],
     };
     return pick(openers[persona.style] || ["Here you go:"]) + "\n" + text;
   }
@@ -587,6 +647,7 @@
   let examOn = false;
   const examBlock = () => say(voice(pick(["It's exam time, so no help from me until you submit. You've got this!", "No hints during the exam. Trust yourself, and submit when you're ready."])));
   function handleChip(id) {
+    if (id === "themes") { if (host.openThemes) host.openThemes(); return; }
     if (examOn && id !== "papers" && id !== "line" && id !== "tests") { examBlock(); return; }
     if (id === "explain") {
       addMsg("user", "Explain my error");
@@ -770,6 +831,11 @@
       setMood(pct >= 0.5 ? "happy" : "think");
       if (pct >= 0.7) bounce();
       say(voice(`${pct >= 0.85 ? pick(persona.allPass) : pct >= 0.5 ? pick(["Good effort!", "Nice work, that's a solid answer.", "Well done, you're getting there."]) : pick(persona.somePass)} You scored ${data.score} out of ${data.outOf}. Your marked answer is open in a new tab.`));
+    } else if (type === "badge") {
+      setMood("happy");
+      bounce();
+      const msg = `${data.icon || "🏅"} New badge: **${data.name}**!` + (data.reward ? ` You've unlocked the rare ${data.reward} theme${data.buddy ? `, where you'll meet ${data.buddy}` : ""}.` : "");
+      say(msg, data.reward ? { chips: [{ id: "themes", label: "Open themes" }] } : {});
     } else if (type === "tests") {
       if (!data.total) return;
       if (data.passed === data.total) { setMood("happy"); bounce(); say(voice(pick(persona.allPass))); }

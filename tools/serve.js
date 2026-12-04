@@ -3,8 +3,21 @@ const http = require("http"), fs = require("fs"), path = require("path");
 const root = path.join(__dirname, "..");
 const port = +process.argv[2] || 5173;
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json", ".txt": "text/plain" };
+// Runs the serverless function in api/ the way Vercel would (set GEMINI_API_KEY to try AI answers locally).
+function runApi(name, req, res) {
+  let raw = "";
+  req.on("data", (c) => { raw += c; if (raw.length > 1e5) req.destroy(); });
+  req.on("end", async () => {
+    try { req.body = raw ? JSON.parse(raw) : undefined; } catch { req.body = raw; }
+    res.status = (c) => { res.statusCode = c; return res; };
+    res.json = (o) => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(o)); return res; };
+    try { await require(path.join(root, "api", name + ".js"))(req, res); }
+    catch (e) { console.error(e); if (!res.headersSent) res.status(500).json({ error: "Server error" }); }
+  });
+}
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split("?")[0]);
+  if (p === "/api/buddy") return runApi("buddy", req, res);
   if (p.endsWith("/")) p += "index.html";
   const file = path.join(root, p);
   if (!file.startsWith(root)) { res.writeHead(403); return res.end(); }

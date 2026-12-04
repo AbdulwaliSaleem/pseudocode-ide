@@ -52,7 +52,14 @@ in the same layout as the USACO IDE.
   Hazel the fox, BYTE-7 the robot and nine more, each with its own look and way of talking. It reacts to errors, fixes
   and test results, explains errors in plain words, gives hints (unclosed blocks, `=` instead of `←`, totals with no
   starting value, WHILE loops that never stop) and answers common pseudocode questions with snippets you can insert.
-  It runs on simple rules in the browser. Turn it off, or stop it popping up, in Settings.
+  Turn it off, or stop it popping up, in Settings.
+- **AI answers (optional).** If the site has a Google Gemini key, the buddy answers typed questions, "Explain my error"
+  and "Give me a hint" with Gemini, staying in character and looking at your code and last error. The key stays on the
+  server (`api/buddy.js`, a Vercel function) and is never sent to the browser. Each visitor gets up to 20 AI answers
+  every 10 minutes, and answers are kept short. Without a key, or if the AI is busy, the buddy uses its built-in rules.
+  To switch it on, add `GEMINI_API_KEY` in Vercel (Project → Settings → Environment Variables) and redeploy.
+  Optionally set `GEMINI_MODEL` (default `gemini-flash-lite-latest`). Locally, run
+  `GEMINI_API_KEY=... node tools/serve.js 5791`.
 - **Editor comforts.** Monaco editor with syntax colouring, autocomplete and snippets, hover docs for built-ins,
   `<-` turning into `←` as you type, one-click formatting to Cambridge indentation, 12 example programs,
   a syntax guide with insertable snippets, light and dark themes, share links, autosave and resizable panels.
@@ -92,5 +99,6 @@ node tests/run.js --show   # also print each example's output
 | `js/examples.js` | Example programs and the syntax guide content |
 | `js/themes.js` | Colour palettes and textures for the themes |
 | `js/buddy.js` | The compiler buddy: characters, reactions, hints and answers |
+| `api/buddy.js` | Vercel function that sends buddy questions to Gemini (key kept on the server) |
 | `tests/run.js` | Engine tests |
 | `tools/serve.js` | Tiny local web server |

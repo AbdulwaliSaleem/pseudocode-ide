@@ -302,9 +302,71 @@
   let persona = PERSONAS.midnight, themeId = "midnight", ui = null;
   let lastError = null, hadError = false, bubbleTimer = null, idleTimer = null;
   let enabled = true, chatty = true, history = [];
+  let ai = false, aiBusy = false;
+
+  // ------------------------------------------------------------------ AI answers
+  // When the site has a Gemini key set up (see api/buddy.js), questions go to the AI.
+  // Without it, or if the call fails, the buddy answers with its built-in rules.
+  async function checkAi() {
+    if (!/^https?:$/.test(location.protocol)) return;
+    try {
+      const r = await fetch("/api/buddy", { cache: "no-store" });
+      const j = r.ok ? await r.json() : null;
+      ai = !!(j && j.ai === true);
+    } catch { ai = false; }
+    if (root) panel.querySelector(".bd-role").textContent = persona.role + (ai ? " · AI" : "");
+  }
+  async function askAi(question) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 22000);
+    try {
+      const r = await fetch("/api/buddy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: ctrl.signal,
+        body: JSON.stringify({
+          question,
+          persona: { name: persona.name, role: persona.role, style: persona.style },
+          code: host.getCode(),
+          error: lastError ? { message: lastError.message, line: lastError.line } : null,
+          history: history.slice(-7, -1).map((m) => ({ who: m.who, text: m.text })),
+        }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.answer) return { text: j.answer };
+      return { fail: true, busy: r.status === 429, msg: j.error };
+    } catch { return { fail: true }; }
+    finally { clearTimeout(timer); }
+  }
+  function showTyping() {
+    const el = document.createElement("div");
+    el.className = "bd-msg bot bd-typing-row";
+    el.innerHTML = `<span class="bd-mini">${avatarSvg()}</span><div class="bd-text bd-typing"><i></i><i></i><i></i></div>`;
+    log.appendChild(el);
+    log.scrollTop = log.scrollHeight;
+    return el;
+  }
+  // Answers with the AI when it is on, otherwise (or on failure) with the rules.
+  async function reply(question, fallback) {
+    setMood("think");
+    if (!ai || aiBusy) {
+      setTimeout(() => { const a = fallback(); if (a) { addMsg("bot", a); setMood("happy"); } }, 280);
+      return;
+    }
+    aiBusy = true;
+    const typing = showTyping();
+    const r = await askAi(question);
+    typing.remove();
+    aiBusy = false;
+    if (r.text) { addMsg("bot", r.text); setMood("happy"); return; }
+    const a = fallback();
+    addMsg("bot", (r.busy ? voice("I've answered a lot of questions just now, so here's my quick answer:") + "\n" : "") + a);
+    setMood("happy");
+  }
 
   function voice(text) {
-    const t = persona.open + text + persona.close;
+    const lead = persona.open.replace(/[^A-Za-z]/g, "");
+    const t = (lead && text.startsWith(lead) ? "" : persona.open) + text + persona.close;
     return persona.shout ? t.split("`").map((x, i) => (i % 2 ? x : x.toUpperCase())).join("`") : t;
   }
   function wrapAnswer(text) {
@@ -384,7 +446,7 @@
     avatarBtn.title = `${persona.name}, your compiler buddy`;
     panel.querySelector(".bd-head-av").innerHTML = avatarSvg();
     panel.querySelector(".bd-name").textContent = persona.name;
-    panel.querySelector(".bd-role").textContent = persona.role;
+    panel.querySelector(".bd-role").textContent = persona.role + (ai ? " · AI" : "");
     log.innerHTML = "";
     history.forEach(renderMsg);
   }
@@ -517,8 +579,17 @@
   }
 
   function handleChip(id) {
-    if (id === "explain") { addMsg("user", "Explain my error"); setMood("think"); say(explainError(lastError)); }
-    else if (id === "hint") { addMsg("user", "Give me a hint"); setMood("think"); say(hint()); }
+    if (id === "explain") {
+      addMsg("user", "Explain my error");
+      const hasErr = lastError || (host.getProblems() || []).some((p) => p.sev === "error");
+      if (ai && hasErr) reply("Explain my error in simple words, and how I can fix it.", () => explainError(lastError));
+      else { setMood("think"); say(explainError(lastError)); }
+    }
+    else if (id === "hint") {
+      addMsg("user", "Give me a hint");
+      if (ai && host.getCode().trim()) reply("Give me one helpful hint about my code: the most important thing that's wrong or what to do next. Don't write the full solution.", hint);
+      else { setMood("think"); say(hint()); }
+    }
     else if (id === "check") {
       addMsg("user", "Check my code");
       const r = checkCode();
@@ -631,12 +702,13 @@
       inputEl.value = "";
       addMsg("user", q);
       setMood("think");
-      setTimeout(() => { const a = answer(q); if (a) { addMsg("bot", a); setMood("happy"); } }, 280);
+      reply(q, () => answer(q));
     });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) closePanel(); });
 
     setTheme(host.getTheme(), false);
     setOptions(host.options());
+    checkAi();
     // A short hello the first time someone meets the buddy.
     if (enabled && !localStorage.getItem("pide.buddyMet")) {
       localStorage.setItem("pide.buddyMet", "1");

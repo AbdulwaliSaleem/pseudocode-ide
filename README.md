@@ -60,6 +60,12 @@ in the same layout as the USACO IDE.
   To switch it on, add `GEMINI_API_KEY` in Vercel (Project → Settings → Environment Variables) and redeploy.
   Optionally set `GEMINI_MODEL` (default `gemini-flash-lite-latest`). Locally, run
   `GEMINI_API_KEY=... node tools/serve.js 5791`.
+- **Past papers and practice.** Ask the buddy for "past papers 0478 2023" (or press **Past papers**) and it lists links
+  to that session on PapaCambridge, plus the by-topic page and Cambridge's own subject page. Papers are linked, never
+  copied. With AI on, **Practice question** writes a new exam-style question (pick a topic, short or 15 marks) and
+  **Use my question** turns a question you paste, photograph or upload as a PDF into the same setup: a question tab, a
+  starter code tab, and tests whose expected outputs come from running a hidden model answer (**Show model answer**
+  reveals it). Loading practice tests replaces the current tests, with an Undo.
 - **Editor comforts.** Monaco editor with syntax colouring, autocomplete and snippets, hover docs for built-ins,
   `<-` turning into `←` as you type, one-click formatting to Cambridge indentation, 12 example programs,
   a syntax guide with insertable snippets, light and dark themes, share links, autosave and resizable panels.

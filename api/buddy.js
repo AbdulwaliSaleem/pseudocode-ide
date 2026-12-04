@@ -46,10 +46,110 @@ function systemPrompt(p) {
     "You help students aged 14 to 16 learn. Rules:",
     "- Use Cambridge 2210/0478 pseudocode only: DECLARE x : INTEGER, ← for assignment, IF … THEN … ELSE … ENDIF, CASE OF … OTHERWISE … ENDCASE, FOR … TO … STEP … NEXT, WHILE … DO … ENDWHILE, REPEAT … UNTIL, PROCEDURE/ENDPROCEDURE, FUNCTION … RETURNS … /ENDFUNCTION, CALL, INPUT, OUTPUT, ARRAY[1:n] OF type, OPENFILE/READFILE/WRITEFILE/CLOSEFILE, and built-ins such as LENGTH, SUBSTRING, UCASE, LCASE, ROUND, RANDOM, DIV, MOD.",
     "- Keep answers short: at most about 120 words plus one small code example.",
+    "- If asked for past papers, say the buddy can list links: the student can type \"past papers 2210\" or \"past papers 0478 2023\".",
     "- Put code in ``` fences. Use `backticks` for keywords and variable names. Use **bold** sparingly. No headings, no tables.",
     "- If the student's code has a bug, point to the line and explain why, then give a hint. Do not rewrite their whole program or solve a whole exam question for them; guide them to do it.",
     "- If asked about something unrelated to programming or Computer Science, say briefly that you only help with pseudocode and CS.",
   ].join("\n");
+}
+
+const TOPICS = {
+  totalling: "totalling and counting",
+  validation: "input validation (range, length, type and presence checks)",
+  arrays: "one-dimensional arrays",
+  arrays2d: "two-dimensional arrays",
+  strings: "string handling (LENGTH, SUBSTRING, UCASE, LCASE)",
+  search: "linear search",
+  sort: "bubble sort",
+  subroutines: "procedures and functions with parameters",
+  files: "file handling (OPENFILE, READFILE, WRITEFILE, CLOSEFILE)",
+  maxmin: "finding the maximum, minimum and average",
+  selection: "selection with IF and CASE",
+  loops: "count-controlled, pre-condition and post-condition loops",
+  mixed: "a mixed scenario like the last question of Paper 2",
+};
+
+const TASK_RULES = [
+  "Return ONLY a JSON object with these fields:",
+  '{ "title": short title, "marks": number, "question": the question for the student in Markdown (scenario, then numbered requirements; no answer in it),',
+  '  "starter": Cambridge pseudocode starter code: DECLARE lines and // comments that outline the steps, but NOT the solution,',
+  '  "solution": a complete, correct model answer in Cambridge 2210/0478 pseudocode,',
+  '  "tests": 4 to 6 objects { "name": what the test checks, "input": the INPUT values, one per line, "expected": the exact OUTPUT of the model answer for that input } }',
+  "Rules for the pseudocode (the IDE runs it, so it must be exact):",
+  "- Use ← for assignment, DECLARE name : TYPE, ARRAY[1:n] OF TYPE, IF … THEN … ELSE … ENDIF, CASE OF … ENDCASE, FOR … TO … NEXT var, WHILE … DO … ENDWHILE, REPEAT … UNTIL, PROCEDURE/ENDPROCEDURE, FUNCTION … RETURNS type … ENDFUNCTION, CALL, INPUT, OUTPUT (comma-separated items), // comments.",
+  "- The program must get ALL its data through INPUT (for example, first INPUT how many items there are), so it can be tested with the test inputs. Do not use RANDOM. Do not rely on files unless the topic is file handling, and then the program must create the file itself first.",
+  "- Each OUTPUT is one line. The tests' expected text must be exactly what the model answer outputs, line by line, including prompts if the model answer outputs prompts. Prefer no prompt messages so outputs are simple.",
+  "- Include tests for normal data, boundary data and (where it fits) invalid or extreme data.",
+].join("\n");
+
+function practicePrompt(body) {
+  const topic = TOPICS[body.topic] || TOPICS.mixed;
+  const long = body.size === "long";
+  return [
+    "You write ORIGINAL practice questions in the style of Cambridge O Level Computer Science 2210 and IGCSE Computer Science 0478 Paper 2 (algorithms, design and problem-solving).",
+    "Never copy a real past paper question; invent a fresh scenario.",
+    long
+      ? `Write a 15-mark scenario question (like the final question of Paper 2) about ${topic}. Several requirements, a realistic context, and a model answer of about 25 to 45 lines.`
+      : `Write a short question worth 4 to 6 marks about ${topic}. One clear task, and a model answer of about 8 to 20 lines.`,
+    TASK_RULES,
+  ].join("\n");
+}
+
+function convertPrompt() {
+  return [
+    "A student has given you an exam question they already have (as text, or as a photo or PDF page). It may be from a Cambridge O Level 2210 or IGCSE 0478 paper.",
+    "Turn the programming / pseudocode part of it into a practice task the student can work on in a pseudocode IDE.",
+    "Copy the question wording faithfully into \"question\" (tidy it into Markdown). If there are several questions, use the one that asks for an algorithm or program. If no algorithm or program is asked for, set \"question\" to a short note saying so, and leave the other fields empty.",
+    "If the question says some data is already stored (for example arrays already filled), adapt it so the program first INPUTs that data, and say so in a short note at the end of \"question\".",
+    TASK_RULES,
+  ].join("\n");
+}
+
+async function callGemini(key, payload, timeoutMs) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify(payload),
+      signal: ctrl.signal,
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      console.error("Gemini error", r.status, data && data.error && data.error.message);
+      return null;
+    }
+    const cand = data.candidates && data.candidates[0];
+    const text = cand && cand.content && Array.isArray(cand.content.parts)
+      ? cand.content.parts.map((p) => p.text || "").join("").trim() : "";
+    return text || null;
+  } catch (e) {
+    console.error("Gemini request failed", e && e.message);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function parseTask(text) {
+  if (!text) return null;
+  let j;
+  try { j = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, "")); } catch { return null; }
+  if (!j || typeof j !== "object" || typeof j.question !== "string") return null;
+  const str = (v, n) => (typeof v === "string" ? v.slice(0, n) : "");
+  return {
+    title: str(j.title, 120) || "Practice question",
+    marks: Number(j.marks) || null,
+    question: str(j.question, 12000),
+    starter: str(j.starter, 8000),
+    solution: str(j.solution, 12000),
+    tests: (Array.isArray(j.tests) ? j.tests : []).slice(0, 8).map((t, i) => ({
+      name: str(t && t.name, 80) || `Test ${i + 1}`,
+      input: Array.isArray(t && t.input) ? t.input.join("\n") : String((t && t.input) ?? ""),
+      expected: Array.isArray(t && t.expected) ? t.expected.join("\n") : String((t && t.expected) ?? ""),
+    })),
+  };
 }
 
 module.exports = async function handler(req, res) {
@@ -72,7 +172,34 @@ module.exports = async function handler(req, res) {
 
   let body = req.body;
   if (typeof body === "string") { try { body = JSON.parse(body); } catch { body = null; } }
-  if (!body || typeof body.question !== "string" || !body.question.trim()) return res.status(400).json({ error: "Missing question" });
+  if (!body || typeof body !== "object") return res.status(400).json({ error: "Bad request" });
+
+  // ---- A: an original practice question on a topic
+  // ---- B: turn a question the student already has into a practice task
+  if (body.mode === "practice" || body.mode === "convert") {
+    const parts = [];
+    if (body.mode === "practice") parts.push({ text: "Write the practice question now." });
+    else {
+      const text = clip(body.text, 10000);
+      const file = body.file && typeof body.file === "object" ? body.file : null;
+      const okMime = file && /^(image\/(png|jpeg|webp|heic|heif)|application\/pdf)$/.test(file.mime || "");
+      if (file && (!okMime || typeof file.data !== "string" || file.data.length > 4_000_000)) return res.status(400).json({ error: "Use a PNG, JPEG or PDF under 3 MB" });
+      if (!text.trim() && !file) return res.status(400).json({ error: "Paste a question or add a photo" });
+      if (file) parts.push({ inline_data: { mime_type: file.mime, data: file.data } });
+      parts.push({ text: text.trim() ? "Here is the question:\n" + text : "The question is in the attached file." });
+    }
+    const out = await callGemini(key, {
+      systemInstruction: { parts: [{ text: body.mode === "practice" ? practicePrompt(body) : convertPrompt() }] },
+      contents: [{ role: "user", parts }],
+      generationConfig: { maxOutputTokens: 6000, temperature: body.mode === "practice" ? 0.9 : 0.2, responseMimeType: "application/json" },
+    }, 55000);
+    const task = parseTask(out);
+    if (!task) return res.status(502).json({ error: "The AI could not make a question this time. Try again." });
+    return res.status(200).json({ task });
+  }
+
+  // ---- Chat answers
+  if (typeof body.question !== "string" || !body.question.trim()) return res.status(400).json({ error: "Missing question" });
 
   const question = clip(body.question, 600);
   const code = clip(body.code, 6000);
@@ -96,33 +223,12 @@ module.exports = async function handler(req, res) {
   if (error) ctx += `The last run ended with this error: ${error}\n`;
   contents.push({ role: "user", parts: [{ text: (ctx ? ctx + "\n" : "") + "Question: " + question }] });
 
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 20000);
-  try {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt(body.persona) }] },
-        contents,
-        generationConfig: { maxOutputTokens: 700, temperature: 0.6 },
-      }),
-      signal: ctrl.signal,
-    });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      console.error("Gemini error", r.status, data && data.error && data.error.message);
-      return res.status(502).json({ error: "The AI service did not answer" });
-    }
-    const cand = data.candidates && data.candidates[0];
-    const text = cand && cand.content && Array.isArray(cand.content.parts)
-      ? cand.content.parts.map((p) => p.text || "").join("").trim() : "";
-    if (!text) return res.status(502).json({ error: "Empty answer" });
-    return res.status(200).json({ answer: text });
-  } catch (e) {
-    console.error("Gemini request failed", e && e.message);
-    return res.status(502).json({ error: "The AI service did not answer" });
-  } finally {
-    clearTimeout(timer);
-  }
+  const text = await callGemini(key, {
+    systemInstruction: { parts: [{ text: systemPrompt(body.persona) }] },
+    contents,
+    generationConfig: { maxOutputTokens: 700, temperature: 0.6 },
+  }, 20000);
+  if (!text) return res.status(502).json({ error: "The AI service did not answer" });
+  return res.status(200).json({ answer: text });
 };
+

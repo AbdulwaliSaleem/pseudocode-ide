@@ -1809,6 +1809,37 @@
     if (buddyReady) Buddy.setOptions({ enabled: settings.buddy, chatty: settings.buddyChatty });
   }
   let buddyReady = false;
+  const slugName = (t) => (String(t || "practice").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "practice");
+  // Opens a practice question from the buddy: a Markdown tab with the question, a
+  // starter code tab, and tests whose expected outputs come from running the model answer.
+  async function openPractice(task) {
+    const base = slugName(task.title);
+    const md = `# ${task.title}${task.marks ? ` (${task.marks} marks)` : ""}\n\n${task.question.trim()}\n`;
+    const mdTab = openTab(base + ".md", md);
+    if (mdTab) mdTab.preview = true;
+    const made = [];
+    let checked = !!task.solution;
+    for (const t of task.tests || []) {
+      let expected = t.expected || "", review = true;
+      if (task.solution) {
+        const m = await runCase(task.solution, t.input, 5000);
+        if (!m.tle && !m.error) { expected = m.out; review = false; } else checked = false;
+      }
+      made.push({ id: tid(), name: t.name, input: t.input, expected, auto: true, review });
+    }
+    openTab(base + ".pseudo", task.starter || "// Write your answer here\n");
+    if (made.length) {
+      const old = tests;
+      tests.forEach((t) => results.delete(t.id));
+      tests = made;
+      saveTests();
+      renderTests();
+      if (old.length) toast(`Loaded ${made.length} practice tests`, null, { label: "Undo", fn: () => { tests = old; saveTests(); renderTests(); } });
+    }
+    renderTabs();
+    showOnMobile("code");
+    return { tests: made.length, checked };
+  }
   function initBuddy() {
     if (!window.Buddy) return;
     Buddy.init({
@@ -1823,6 +1854,8 @@
       hasTests: () => tests.length > 0,
       runTests: runAllTests,
       generateTests: () => { switchTab("top", "tests"); showOnMobile("input"); generateTests(); },
+      openPractice,
+      openSolution: (task) => { openTab(slugName(task.title) + "-answer.pseudo", task.solution); showOnMobile("code"); },
     });
     buddyReady = true;
   }

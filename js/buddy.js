@@ -366,7 +366,11 @@
 
   function voice(text) {
     const lead = persona.open.replace(/[^A-Za-z]/g, "");
-    const t = (lead && text.startsWith(lead) ? "" : persona.open) + text + persona.close;
+    let open = persona.open;
+    if (lead && text.startsWith(lead)) open = "";
+    // "Hoo, here are…" reads better than "Hoo, Here are…" (but keep "I" and names as they are).
+    else if (/,\s$/.test(open) && /^[A-Z][a-z]/.test(text) && !/^(I'|I |Hoo|Blub|[A-Z][a-z]+ [A-Z])/.test(text)) text = text[0].toLowerCase() + text.slice(1);
+    const t = open + text + persona.close;
     return persona.shout ? t.split("`").map((x, i) => (i % 2 ? x : x.toUpperCase())).join("`") : t;
   }
   function wrapAnswer(text) {
@@ -397,7 +401,7 @@
         const code = p.replace(/\n$/, "");
         return `<div class="bd-code"><pre>${esc(code)}</pre><button class="bd-insert" data-code="${esc(code)}" title="Insert into the editor">Insert</button></div>`;
       }
-      return esc(p).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
+      return esc(p).replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>').replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
     }).join("");
   }
   function avatarSvg(cls) {
@@ -548,6 +552,8 @@
     if (!s) return null;
     if (/^(hi|hello|hey|yo|salam|assalam)/.test(s)) return voice(pick(persona.hello));
     if (/who are you|your name/.test(s)) return voice(`I'm ${persona.name}, the ${persona.role.toLowerCase()}. I change with the theme, so try another one to meet my friends.`);
+    if (isPaperQuery(s)) return pastPapers(q);
+    if (/practi[cs]e|exam question|question to try/.test(s)) return voice("Press **Practice question** below for a new exam-style question, or **Use my question** to load one you have.");
     if (/thank/.test(s)) return voice(pick(["Any time!", "Happy to help.", "You're welcome."]));
     if (/error|wrong|broken|not work|doesn'?t work|fix/.test(s)) return explainError(lastError);
     if (/hint|stuck|help me|what next|idea/.test(s)) return hint();
@@ -596,8 +602,151 @@
       if (typeof r === "string") say(r); else say(r.text, { chips: r.chips });
     }
     else if (id === "howto") { addMsg("user", "How do I…"); say(voice("Ask me about anything, for example:\n• how do I use a FOR loop\n• what does MOD do\n• how to find the largest value in an array")); inputEl.focus(); }
+    else if (id === "papers") { addMsg("user", "Past papers"); say(pastPapers("past papers")); }
+    else if (id === "practice") { addMsg("user", "Practice question"); practiceForm(); }
+    else if (id === "convert") { addMsg("user", "Use my question"); convertForm(); }
+    else if (id === "solution") {
+      if (!lastTask || !lastTask.solution) return;
+      addMsg("user", "Show model answer");
+      say(voice("Here it is. Try it yourself first if you haven't! It's open in a new tab."));
+      host.openSolution(lastTask);
+    }
     else if (id === "tests") { host.hasTests() ? host.runTests() : host.generateTests(); }
     else if (id === "line" && lastError && lastError.line) host.revealLine(lastError.line);
+  }
+
+
+  // ------------------------------------------------------------------ past papers
+  // Links only: the papers stay on PapaCambridge and Cambridge's own site.
+  const PAPA = "https://pastpapers.papacambridge.com/papers/caie/";
+  const PAPER_SUBJECTS = {
+    "2210": { name: "O Level Computer Science 2210", slug: "o-level-computer-science-2210",
+      official: "https://www.cambridgeinternational.org/programmes-and-qualifications/cambridge-o-level-computer-science-2210/",
+      sessions: ["2026-may-june", "2025-oct-nov", "2025-may-june", "computer-science-22102024-oct-nov", "2024-may-june", "2023-oct-nov", "2023-may-june", "2022-oct-nov", "2022-may-june", "2021-oct-nov", "2021-may-june", "2020-oct-nov", "may-june-2020", "2019-oct-nov", "2019-may-june", "2018-oct-nov", "2018-may-june", "2017-nov", "2017-jun", "2016-nov", "2016-jun", "2015-nov", "2015-jun"] },
+    "0478": { name: "IGCSE Computer Science 0478", slug: "igcse-computer-science-0478",
+      official: "https://www.cambridgeinternational.org/programmes-and-qualifications/cambridge-igcse-computer-science-0478/",
+      sessions: ["2026-may-june", "2026-march", "2025-oct-nov", "2025-may-june", "2025-march", "2024-oct-nov", "2024-may-june", "2024-march", "2023-oct-nov", "2023-may-june", "2023-march", "2022-oct-nov", "2022-may-june", "2022-march", "2021-oct-nov", "2021-may-june", "2021-march", "2020-oct-nov", "may-june-2020", "2020-march", "2019-oct-nov", "2019-may-june", "2019-march", "2018-oct-nov", "2018-may-june", "2018-march", "2017-nov", "2017-jun", "2017-mar", "2016-nov", "2016-jun", "2015-oct-nov", "2015-jun"] },
+  };
+  function sessionInfo(slug) {
+    const year = (slug.match(/20\d\d/) || [""])[0];
+    const kind = /oct|nov/.test(slug) ? "nov" : /mar/.test(slug) ? "mar" : "jun";
+    const label = { nov: "Oct/Nov", mar: "Feb/March", jun: "May/June" }[kind];
+    return { year, kind, label: `${year} ${label}` };
+  }
+  const isPaperQuery = (s) => /past ?papers?|papa ?cambridge|exam papers?|mark ?schemes?|\bqp\b|\bms\b.*20\d\d|specimen/i.test(s);
+  function pastPapers(q) {
+    const s = q.toLowerCase();
+    let subs = [];
+    if (/0478|igcse/.test(s)) subs.push("0478");
+    if (/2210|o ?level/.test(s)) subs.push("2210");
+    if (!subs.length) subs = ["2210", "0478"];
+    const year = (s.match(/20\d\d/) || [null])[0];
+    const kind = /oct|nov|winter/.test(s) ? "nov" : /march|feb|\bmar\b/.test(s) ? "mar" : /may|june|summer|\bmj\b|m\/j/.test(s) ? "jun" : null;
+    const out = [voice(pick(["Here are past papers to practise with.", "Past papers, coming right up."]))];
+    for (const id of subs) {
+      const sub = PAPER_SUBJECTS[id];
+      let list = sub.sessions.map((slug) => Object.assign({ slug }, sessionInfo(slug)));
+      if (year) list = list.filter((x) => x.year === year);
+      if (kind) list = list.filter((x) => x.kind === kind);
+      const filtered = !!(year || kind);
+      if (!filtered) list = list.slice(0, 4);
+      let block = `**${sub.name}**`;
+      if (list.length) block += "\n" + list.map((x) => `• [${x.label}](${PAPA}${sub.slug}-${x.slug})`).join("\n");
+      else block += `\nI don't have a link for that session. Try the full list below.`;
+      block += `\n• [All years](${PAPA}${sub.slug}) · [By topic](${PAPA}${sub.slug}-topical-past-papers) · [Cambridge site](${sub.official})`;
+      out.push(block);
+    }
+    out.push("Pseudocode questions are in **Paper 2**. Files ending **qp** are question papers and **ms** are mark schemes. Want to practise in here? Press **Practice question**, or **Use my question** to load a question you have.");
+    return out.join("\n\n");
+  }
+
+  // ------------------------------------------------------------------ practice questions (AI)
+  const PRACTICE_TOPICS = [
+    ["mixed", "Mixed scenario (Paper 2 style)"], ["totalling", "Totalling and counting"], ["maxmin", "Max, min and average"],
+    ["validation", "Validation"], ["arrays", "1D arrays"], ["arrays2d", "2D arrays"], ["strings", "String handling"],
+    ["search", "Linear search"], ["sort", "Bubble sort"], ["selection", "IF and CASE"], ["loops", "Loops"],
+    ["subroutines", "Procedures and functions"], ["files", "File handling"],
+  ];
+  let lastTask = null;
+  function formMsg(html) {
+    const el = document.createElement("div");
+    el.className = "bd-msg bot";
+    el.innerHTML = `<span class="bd-mini">${avatarSvg()}</span><div class="bd-text bd-form-card">${html}</div>`;
+    log.appendChild(el);
+    log.scrollTop = log.scrollHeight;
+    return el;
+  }
+  function needAi() {
+    if (ai) return false;
+    say(voice("Practice questions need the AI switched on for this site (a Gemini key in Vercel). Meanwhile, here are past papers:") + "\n\n" + pastPapers("past papers").split("\n\n").slice(1).join("\n\n"));
+    return true;
+  }
+  function practiceForm() {
+    if (needAi()) return;
+    const el = formMsg(`<div class="bd-fc-title">${esc(voice("Let's make a practice question."))}</div>
+      <label>Topic<select class="bd-topic">${PRACTICE_TOPICS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")}</select></label>
+      <div class="bd-seg"><label><input type="radio" name="bdsize" value="short" checked> Short (4–6 marks)</label><label><input type="radio" name="bdsize" value="long"> Long (15 marks)</label></div>
+      <button class="bd-go">Make the question</button>`);
+    el.querySelector(".bd-go").addEventListener("click", async (e) => {
+      const topic = el.querySelector(".bd-topic").value;
+      const size = el.querySelector("input[name=bdsize]:checked").value;
+      e.target.disabled = true;
+      el.querySelectorAll("select,input").forEach((x) => { x.disabled = true; });
+      addMsg("user", `Practice question: ${PRACTICE_TOPICS.find((t) => t[0] === topic)[1]}, ${size === "long" ? "15 marks" : "short"}`);
+      await runTask({ mode: "practice", topic, size }, size === "long" ? "Writing a 15-mark question… this can take up to a minute." : "Writing your question…");
+    });
+  }
+  function convertForm() {
+    if (needAi()) return;
+    const el = formMsg(`<div class="bd-fc-title">${esc(voice("Paste the question, or add a photo or PDF page of it."))}</div>
+      <textarea class="bd-paste" rows="5" maxlength="10000" placeholder="Paste the question text here…"></textarea>
+      <label class="bd-file"><input type="file" accept="image/png,image/jpeg,image/webp,application/pdf"><span>Add a photo or PDF (up to 3 MB)</span></label>
+      <button class="bd-go">Load it</button>`);
+    const fileIn = el.querySelector("input[type=file]");
+    fileIn.addEventListener("change", () => { el.querySelector(".bd-file span").textContent = fileIn.files[0] ? fileIn.files[0].name : "Add a photo or PDF (up to 3 MB)"; });
+    el.querySelector(".bd-go").addEventListener("click", async (e) => {
+      const text = el.querySelector(".bd-paste").value.trim();
+      const f = fileIn.files[0];
+      if (!text && !f) { el.querySelector(".bd-paste").focus(); return; }
+      if (f && f.size > 3 * 1024 * 1024) { say(voice("That file is over 3 MB. Try a smaller photo or a single PDF page.")); return; }
+      let file = null;
+      if (f) {
+        const data = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.onerror = () => res(""); r.readAsDataURL(f); });
+        file = { mime: f.type || "application/pdf", data };
+      }
+      e.target.disabled = true;
+      el.querySelectorAll("textarea,input").forEach((x) => { x.disabled = true; });
+      addMsg("user", f ? `Use my question (${f.name})` : "Use my question");
+      await runTask({ mode: "convert", text, file }, "Reading your question…");
+    });
+  }
+  async function runTask(payload, waitText) {
+    setMood("think");
+    const typing = showTyping();
+    typing.querySelector(".bd-text").insertAdjacentHTML("beforeend", `<span class="bd-wait">${esc(waitText)}</span>`);
+    let r, j = {};
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 65000);
+      r = await fetch("/api/buddy", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), signal: ctrl.signal });
+      clearTimeout(timer);
+      j = await r.json().catch(() => ({}));
+    } catch { r = null; }
+    typing.remove();
+    if (!r || !r.ok || !j.task) {
+      setMood("sad");
+      say(voice(r && r.status === 429 ? "I've made a lot of questions just now. Wait a few minutes and try again." : (j.error || "I couldn't do that this time. Please try again.")));
+      return;
+    }
+    const task = j.task;
+    if (!task.starter && !task.solution) { setMood("think"); say(task.question || voice("I couldn't find a programming question in that.")); return; }
+    lastTask = task;
+    const res = await host.openPractice(task);
+    setMood("happy");
+    bounce();
+    say(voice(`Ready: **${task.title}**${task.marks ? ` (${task.marks} marks)` : ""}. The question is in a new tab, your starter code is next to it, and ${res.tests} test${res.tests === 1 ? "" : "s"} are in the Tests tab.`) +
+      (res.checked ? "" : "\nI couldn't run the model answer, so check the expected outputs before trusting them."),
+      { chips: [{ id: "solution", label: "Show model answer" }, { id: "hint", label: "Give me a hint" }] });
   }
 
   // ------------------------------------------------------------------ events
@@ -669,6 +818,9 @@
           <button data-chip="explain">Explain my error</button>
           <button data-chip="hint">Give me a hint</button>
           <button data-chip="check">Check my code</button>
+          <button data-chip="practice">Practice question</button>
+          <button data-chip="convert">Use my question</button>
+          <button data-chip="papers">Past papers</button>
           <button data-chip="howto">How do I…</button>
         </div>
         <form class="bd-form"><input type="text" placeholder="Ask about loops, arrays, MOD…" aria-label="Ask your buddy" maxlength="200"><button type="submit" title="Send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button></form>
@@ -702,6 +854,7 @@
       inputEl.value = "";
       addMsg("user", q);
       setMood("think");
+      if (isPaperQuery(q)) { setMood("happy"); setTimeout(() => addMsg("bot", pastPapers(q)), 200); return; }
       reply(q, () => answer(q));
     });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) closePanel(); });
@@ -716,5 +869,5 @@
     }
   }
 
-  window.Buddy = { init, event, setTheme, setOptions, answer, codeHints, PERSONAS };
+  window.Buddy = { init, event, setTheme, setOptions, answer, codeHints, pastPapers, PERSONAS };
 })();

@@ -6,7 +6,7 @@ const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 // Runs the serverless function in api/ the way Vercel would (set GEMINI_API_KEY to try AI answers locally).
 function runApi(name, req, res) {
   let raw = "";
-  req.on("data", (c) => { raw += c; if (raw.length > 1e5) req.destroy(); });
+  req.on("data", (c) => { raw += c; if (raw.length > 6e6) req.destroy(); });
   req.on("end", async () => {
     try { req.body = raw ? JSON.parse(raw) : undefined; } catch { req.body = raw; }
     res.status = (c) => { res.statusCode = c; return res; };

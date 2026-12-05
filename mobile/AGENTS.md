@@ -167,6 +167,7 @@ the box stays above the keyboard on edge-to-edge Android.
 ## Change log
 
 - 2026-12-05: Flowchart (`src/app/flowchart.tsx`, `src/flowchart/html.ts`, visible `HtmlView`), generated `flowchartSource.ts`; ⋯ menu (`ActionSheet`) on the Code header; `src/nav/pendingLine.ts` to jump to a line from other screens; expo-sharing + expo-file-system for sharing PNGs.
+- 2026-12-05: Debugger and trace table: `src/debug/` (`DebugPanel` Variables/Trace/Disk, `DebugBar`, `types.ts` state), a 4th `debug` view on the Code tab, breakpoints per program (tap the gutter; `CodeEditor` props `breakpoints`, `onToggleBreakpoint`, `debugLine`, handle `revealLine`). `runnerScript.ts` ports the website's debug worker (`dbg`/`dbg-cmd` messages), plus `compile` and `analyze` requests and generated-test inputs (`spec`, `gin`) for the Tests tab. Steps count for the Tracer badge.
 
 - 2026-12-05: Badges (`src/state/ProgressProvider.tsx`, `src/app/badges.tsx`, `BadgeBanner.tsx`), list generated from js/app.js; same `user_progress` data shape as the website. Rare themes locked until earned.
 

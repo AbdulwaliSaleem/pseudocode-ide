@@ -10,13 +10,13 @@
  *   - we scroll the ScrollViews ourselves to keep the caret visible (ensureVisible).
  * If colours ever drift on some phone, Settings → "Syntax colours" off shows the plain editor (no overlay).
  *
- * Imperative API (ref): insert(text) with "|" marking the caret, goToLine(n), focus().
+ * Imperative API (ref): insert(text) with "|" marking the caret, goToLine(n), revealLine(n), focus().
  */
 import React, { forwardRef, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  Platform, ScrollView, StyleSheet, Text, TextInput, View,
+  Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent,
-  type ScrollViewInstance, type TextInputInstance, type TextInputSelectionChangeEvent,
+  type ScrollViewInstance, type TextInputInstance, type ViewInstance, type TextInputSelectionChangeEvent,
 } from 'react-native';
 
 import { tokenizeLine } from '@/editor/highlight';
@@ -26,6 +26,8 @@ import { MONO, type Palette } from '@/theme/colors';
 export type CodeEditorHandle = {
   insert: (text: string) => void;
   goToLine: (line: number) => void;
+  /** Scrolls a line into view without moving the caret or opening the keyboard (debugger). */
+  revealLine: (line: number) => void;
   focus: () => void;
 };
 
@@ -39,6 +41,11 @@ type Props = {
   /** Line with a compile/runtime error (1-based), marked red in the gutter. */
   errorLine?: number;
   placeholder?: string;
+  /** Debugger: lines with a breakpoint (red dot in the gutter). Tapping a line number calls onToggleBreakpoint. */
+  breakpoints?: number[];
+  onToggleBreakpoint?: (line: number) => void;
+  /** Debugger: the line it is paused on (yellow mark), scrolled into view. */
+  debugLine?: number;
 };
 
 type Sel = { start: number; end: number };
@@ -52,7 +59,7 @@ export const lineAt = (text: string, pos: number) => text.slice(0, pos).split('\
 const colAt = (text: string, pos: number) => pos - (text.lastIndexOf('\n', pos - 1) + 1);
 
 export const CodeEditor = forwardRef<CodeEditorHandle, Props>(function CodeEditor(
-  { value, onChange, onCursorLine, errorLine, placeholder }, ref) {
+  { value, onChange, onCursorLine, errorLine, placeholder, breakpoints, onToggleBreakpoint, debugLine }, ref) {
   const { settings, colors: c } = useSettings();
   const { fontSize, autoArrow, highlight } = settings;
   const lh = Math.round(fontSize * 1.55);
@@ -60,6 +67,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, Props>(function CodeEdito
   const input = useRef<TextInputInstance>(null);
   const vScroll = useRef<ScrollViewInstance>(null);
   const hScroll = useRef<ScrollViewInstance>(null);
+  const gutterRef = useRef<ViewInstance>(null);
   const sel = useRef<Sel>({ start: 0, end: 0 });
   const scroll = useRef({ x: 0, y: 0, w: 0, h: 0 });
   const valueRef = useRef(value);
@@ -73,7 +81,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, Props>(function CodeEdito
 
   const lines = useMemo(() => value.split('\n'), [value]);
   const digits = Math.max(2, String(lines.length).length);
-  const gutterW = Math.ceil(digits * charW * 0.85) + 18;
+  const gutterW = Math.ceil(digits * charW * 0.85) + 18 + (onToggleBreakpoint ? 10 : 0);
   const longest = lines.reduce((m, l) => Math.max(m, l.length), 0);
   const contentW = Math.max(view.w, PAD_X * 2 + (longest + SLACK_CHARS) * charW);
   const contentH = Math.max(view.h, PAD_TOP + lines.length * lh + PAD_BOTTOM);
@@ -147,8 +155,12 @@ export const CodeEditor = forwardRef<CodeEditorHandle, Props>(function CodeEdito
       moveTo(pos);
       input.current?.focus();
     },
+    revealLine(line: number) {
+      const s = scroll.current, top = PAD_TOP + (line - 1) * lh;
+      if (top < s.y + lh || top + lh > s.y + s.h - lh) vScroll.current?.scrollTo({ y: Math.max(0, top - s.h / 3), animated: true });
+    },
     focus() { input.current?.focus(); },
-  }), [onChange, moveTo]);
+  }), [onChange, moveTo, lh]);
 
   const text = { fontFamily: MONO, fontSize, lineHeight: lh };
   const onV = (e: NativeSyntheticEvent<NativeScrollEvent>) => { scroll.current.y = e.nativeEvent.contentOffset.y; };
@@ -181,7 +193,24 @@ export const CodeEditor = forwardRef<CodeEditorHandle, Props>(function CodeEdito
         keyboardShouldPersistTaps="handled"
         style={styles.fill}>
         <View style={{ flexDirection: 'row', minHeight: contentH }}>
-          <View style={[styles.gutter, { width: gutterW, borderRightColor: c.line, paddingTop: PAD_TOP }]} accessible={false}>
+          <Pressable
+            disabled={!onToggleBreakpoint}
+            ref={gutterRef}
+            onPress={(e) => {
+              // pageY minus the gutter's own top: works the same on Android, iOS and web (locationY does not).
+              const py = e.nativeEvent.pageY;
+              gutterRef.current?.measure((_x, _y, _w, _h, _px, top) => {
+                const l = Math.floor((py - top - PAD_TOP) / lh) + 1;
+                if (l >= 1 && l <= lines.length) onToggleBreakpoint?.(l);
+              });
+            }}
+            accessible={false}
+            style={[styles.gutter, { width: gutterW, borderRightColor: c.line, paddingTop: PAD_TOP }]}>
+            {(breakpoints ?? []).map((l) => (
+              <View key={l} pointerEvents="none" style={[styles.bp, { top: PAD_TOP + (l - 1) * lh + (lh - 10) / 2, backgroundColor: c.err }]} />
+            ))}
+            {/* pointerEvents none: taps land on the Pressable itself, so locationY is measured from its top. */}
+            <View pointerEvents="none">
             <Text style={[text, { fontSize: fontSize * 0.85, textAlign: 'right', color: c.gutter }]}>
               {lines.map((_, i) => {
                 const n = i + 1;
@@ -189,7 +218,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, Props>(function CodeEdito
                 return <Text key={i} style={color ? { color, fontWeight: '700' } : undefined}>{n + (i < lines.length - 1 ? '\n' : '')}</Text>;
               })}
             </Text>
-          </View>
+            </View>
+          </Pressable>
 
           <ScrollView
             ref={hScroll}
@@ -206,6 +236,9 @@ export const CodeEditor = forwardRef<CodeEditorHandle, Props>(function CodeEdito
                 pointerEvents="none"
                 style={[styles.lineMark, { top: PAD_TOP + (cursorLine - 1) * lh, height: lh, backgroundColor: c.lineHighlight }]}
               />
+              {debugLine ? (
+                <View pointerEvents="none" style={[styles.lineMark, { top: PAD_TOP + (debugLine - 1) * lh, height: lh, backgroundColor: 'rgba(246,195,67,0.28)', borderLeftWidth: 3, borderLeftColor: '#f6c343' }]} />
+              ) : null}
               {errorLine ? (
                 <View pointerEvents="none" style={[styles.lineMark, { top: PAD_TOP + (errorLine - 1) * lh, height: lh, backgroundColor: c.errSoft }]} />
               ) : null}
@@ -272,6 +305,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   measure: { position: 'absolute', opacity: 0, left: -9999, top: 0 },
   gutter: { borderRightWidth: StyleSheet.hairlineWidth, paddingRight: 8 },
+  bp: { position: 'absolute', left: 4, width: 10, height: 10, borderRadius: 5 },
   lineMark: { position: 'absolute', left: 0, right: 0 },
   // Overlay and input MUST share padding, font and line height (see the comment at the top).
   overlayBox: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 },

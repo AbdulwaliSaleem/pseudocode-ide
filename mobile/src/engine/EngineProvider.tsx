@@ -9,11 +9,13 @@ import { StyleSheet, View } from 'react-native';
 
 import { HiddenWebView, type HiddenWebViewHandle } from './HiddenWebView';
 import { buildRunnerHtml } from './runnerHtml';
-import type { CheckResult, FromWebView, RunOptions, RunResult } from './types';
+import type { CheckResult, DbgPause, EngineError, FromWebView, RunOptions, RunResult } from './types';
 
 type RunHandlers = {
   onOutput: (text: string) => void;
   onInputRequest: () => void;
+  /** Debugger paused on a line (only when RunOptions.debug is set). */
+  onPause?: (p: DbgPause) => void;
 };
 
 type EngineApi = {
@@ -25,6 +27,12 @@ type EngineApi = {
   sendInput: (value: string) => void;
   stop: () => void;
   check: (code: string, strict?: boolean) => Promise<CheckResult | null>;
+  /** Debugger: carry on after a pause. step / over / out, or run (to a breakpoint, or to `target`). */
+  debugCmd: (cmd: 'step' | 'over' | 'out' | 'run', bps: number[], target?: number) => void;
+  /** The JavaScript the engine makes from the program (View JavaScript). */
+  compile: (code: string, strict?: boolean) => Promise<{ js?: string; error?: EngineError } | null>;
+  /** INPUT analysis + test plan for generated tests (engine.js analyzeInputs / planTests). */
+  analyze: (code: string) => Promise<unknown>;
   format: (code: string) => Promise<string | null>;
 };
 
@@ -49,7 +57,7 @@ export function EngineProvider({ children }: { children: React.ReactNode }) {
   const readyRef = useRef(false);
   const readyWaiters = useRef<(() => void)[]>([]);
   const runIdRef = useRef(0);
-  const current = useRef<{ runId: number; handlers: RunHandlers; resolve: (r: RunResult) => void } | null>(null);
+  const current = useRef<{ runId: number; handlers: RunHandlers; resolve: (r: RunResult) => void; inputs: string[] } | null>(null);
   const reqId = useRef(0);
   const pendingReq = useRef(new Map<number, (v: any) => void>());
 
@@ -75,6 +83,12 @@ export function EngineProvider({ children }: { children: React.ReactNode }) {
       case 'out':
         if (current.current?.runId === m.runId) current.current.handlers.onOutput(m.text);
         break;
+      case 'dbg':
+        if (current.current?.runId === m.runId) current.current.handlers.onPause?.(m);
+        break;
+      case 'gin':
+        if (current.current?.runId === m.runId) current.current.inputs.push(m.v);
+        break;
       case 'input-request':
         if (current.current?.runId === m.runId) current.current.handlers.onInputRequest();
         break;
@@ -83,15 +97,18 @@ export function EngineProvider({ children }: { children: React.ReactNode }) {
         if (!c || c.runId !== m.runId) break;
         current.current = null;
         setRunning(false);
+        const extras = { dbg: m.dbg, counts: m.counts, tooMuch: m.tooMuch, inputs: c.inputs };
         c.resolve(m.ok
-          ? { ok: true, ms: m.ms ?? 0, files: m.files ?? {} }
-          : { ok: false, phase: m.phase ?? 'runtime', error: m.error, ms: m.ms, files: m.files });
+          ? { ok: true, ms: m.ms ?? 0, files: m.files ?? {}, ...extras }
+          : { ok: false, phase: m.phase ?? 'runtime', error: m.error, ms: m.ms, files: m.files, ...extras });
         break;
       }
       case 'check-result':
+      case 'compile-result':
+      case 'analyze-result':
       case 'format-result': {
         const f = pendingReq.current.get(m.id);
-        if (f) { pendingReq.current.delete(m.id); f(m.type === 'check-result' ? m.result : m.code); }
+        if (f) { pendingReq.current.delete(m.id); f(m.type === 'format-result' ? m.code : m.result); }
         break;
       }
     }
@@ -130,8 +147,8 @@ export function EngineProvider({ children }: { children: React.ReactNode }) {
     const runId = ++runIdRef.current;
     setRunning(true);
     return new Promise<RunResult>((resolve) => {
-      current.current = { runId, handlers, resolve };
-      post({ type: 'run', runId, code: opts.code, stdin: opts.stdin, files: opts.files ?? {}, strict: !!opts.strict, interactive: !!opts.interactive });
+      current.current = { runId, handlers, resolve, inputs: [] };
+      post({ type: 'run', runId, code: opts.code, stdin: opts.stdin, files: opts.files ?? {}, strict: !!opts.strict, interactive: !!opts.interactive, debug: opts.debug ?? null, spec: opts.spec ?? null });
     });
   }, [post, stop, whenReady]);
 
@@ -150,9 +167,12 @@ export function EngineProvider({ children }: { children: React.ReactNode }) {
 
   const check = useCallback((code: string, strict?: boolean) => request<CheckResult>({ type: 'check', code, strict }), [request]);
   const format = useCallback((code: string) => request<string>({ type: 'format', code }), [request]);
+  const compile = useCallback((code: string, strict?: boolean) => request<{ js?: string; error?: EngineError }>({ type: 'compile', code, strict }), [request]);
+  const analyze = useCallback((code: string) => request<unknown>({ type: 'analyze', code }), [request]);
+  const debugCmd = useCallback((cmd: 'step' | 'over' | 'out' | 'run', bps: number[], target?: number) => post({ type: 'dbg-cmd', cmd, bps, target: target ?? null }), [post]);
 
-  const api = useMemo<EngineApi>(() => ({ ready, running, run, sendInput, stop, check, format }),
-    [ready, running, run, sendInput, stop, check, format]);
+  const api = useMemo<EngineApi>(() => ({ ready, running, run, sendInput, stop, check, format, debugCmd, compile, analyze }),
+    [ready, running, run, sendInput, stop, check, format, debugCmd, compile, analyze]);
 
   return (
     <EngineContext.Provider value={api}>

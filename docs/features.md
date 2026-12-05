@@ -104,6 +104,8 @@ Overview: [mobile.md](mobile.md).
   `ThemePicker.tsx`) and a Buddy tab (`mobile/src/app/(tabs)/buddy.tsx`) that asks `/api/buddy`, with the theme's
   character. Theme colours and buddy characters are copied from `js/themes.js` and `js/buddy.js` by
   `mobile/scripts/sync-engine.js`, so run `npm run sync-engine` in `mobile/` after changing either.
+  Debugger and trace table (⋯ → Debug and trace table; `mobile/src/debug/`, Debug view on the Code tab, breakpoints by
+  tapping a line number), driven by the same debug protocol as the website's worker (`mobile/src/engine/runnerScript.ts`).
 
 ## Privacy and account deletion
 

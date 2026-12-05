@@ -5,7 +5,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo, BackHandler, Pressable, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
@@ -27,8 +27,11 @@ import { ActionSheet, type SheetAction } from '@/components/ActionSheet';
 import { takePendingLine } from '@/nav/pendingLine';
 import { useSettings } from '@/state/SettingsProvider';
 import { MONO } from '@/theme/colors';
+import { DebugBar } from '@/debug/DebugBar';
+import { DebugPanel } from '@/debug/DebugPanel';
+import { addRows, emptyDebug, type DebugState } from '@/debug/types';
 
-type View3 = 'code' | 'input' | 'output';
+type View3 = 'code' | 'input' | 'output' | 'debug';
 // Output shown on screen is capped and batched: re-rendering a huge Text many times a second freezes cheap
 // phones when a program prints in a loop. The engine itself stops a program after 2,000,000 characters.
 const MAX_OUTPUT = 30_000; // characters kept on screen (the newest)
@@ -40,7 +43,7 @@ export default function CodeScreen() {
   const { settings, update: updateSettings, colors: c } = useSettings();
   const { current, update, files, setFiles, create } = usePrograms();
   const [keyboardBox, keyboardPad] = useKeyboardPad();
-  const { run: noteRun } = useProgress();
+  const { run: noteRun, bump } = useProgress();
   const [menu, setMenu] = useState(false);
   const engine = useEngine();
   const editor = useRef<CodeEditorHandle>(null);
@@ -54,6 +57,9 @@ export default function CodeScreen() {
   const [cursorLine, setCursorLine] = useState(1);
   // Line of the last runtime error, marked in the editor until the code changes.
   const [runErrorLine, setRunErrorLine] = useState<number | undefined>(undefined);
+  // Debugger: state of the current debug run, and breakpoints per program (kept while the app is open).
+  const [dbg, setDbg] = useState<DebugState>(emptyDebug);
+  const [bpMap, setBpMap] = useState<Record<string, number[]>>({});
   const viewRef = useRef(view);
   useEffect(() => { viewRef.current = view; }, [view]);
   const { check, ready } = engine;
@@ -153,25 +159,50 @@ export default function CodeScreen() {
     if (!flushTimer.current) flushTimer.current = setTimeout(flushOut, OUTPUT_FLUSH_MS);
   }, [flushOut]);
 
-  const run = useCallback(async () => {
+  const bps = useMemo(() => (currentId && bpMap[currentId]) || [], [bpMap, currentId]);
+  const toggleBp = useCallback((line: number) => {
+    if (!currentId) return;
+    setBpMap((m) => {
+      const list = m[currentId] ?? [];
+      return { ...m, [currentId]: list.includes(line) ? list.filter((l) => l !== line) : [...list, line].sort((a, b) => a - b) };
+    });
+    Haptics.selectionAsync().catch(() => {});
+  }, [currentId]);
+
+  const run = useCallback(async (debug = false) => {
     if (!current) return;
     if (engine.running) { engine.stop(); return; }
+    const debugOpt = debug ? { mode: (bps.length ? 'run' : 'step') as 'run' | 'step', bps } : null;
+    setDbg(debug ? { ...emptyDebug(), active: true, startFiles: files, files } : emptyDebug());
     const stdin = input === '' ? [] : input.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n');
     outBuf.current = '';
     setSegments([{ kind: 'sys', text: `▶ Running ${current.name}${stdin.length ? ` with ${stdin.length} input line${stdin.length > 1 ? 's' : ''}` : ''}`, tone: 'muted' }]);
-    setView('output');
-    setUnseen(false);
+    if (debug) setView('debug'); else { setView('output'); setUnseen(false); }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     const r = await engine.run(
-      { code, stdin, files, strict: settings.strict, interactive: settings.interactive },
+      { code, stdin, files, strict: settings.strict, interactive: settings.interactive, debug: debugOpt },
       {
         onOutput: queueOut,
+        onPause: (p) => {
+          flushOut();
+          setDbg((s) => ({ ...s, ...addRows(s, p.rows), line: p.line, prev: s.view, view: { scal: p.scal, arrs: p.arrs, stack: p.stack }, files: p.files ?? s.files }));
+          editor.current?.revealLine(p.line);
+          AccessibilityInfo.announceForAccessibility(`Paused on line ${p.line}`);
+        },
         onInputRequest: () => { flushOut(); setAsking(true); setView('output'); AccessibilityInfo.announceForAccessibility('The program is waiting for input'); },
       }
     );
     flushOut();
     setAsking(false);
     setAnswer('');
+    if (debug) {
+      setDbg((s) => {
+        const d = r.dbg;
+        const next: DebugState = { ...s, ...addRows(s, d?.rows), active: false, line: 0, finished: true, files: r.files ?? s.files };
+        if (d?.last) { next.prev = s.view; next.view = { scal: d.last.scal, arrs: d.last.arrs, stack: [] }; }
+        return next;
+      });
+    }
     if (r.ok) {
       setLastError(null);
       noteRun(true);
@@ -190,7 +221,15 @@ export default function CodeScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
     }
     if (r.files && JSON.stringify(r.files) !== JSON.stringify(files)) setFiles(r.files);
-  }, [current, engine, input, code, files, settings.strict, settings.interactive, append, setFiles, queueOut, flushOut, noteRun]);
+  }, [current, engine, input, code, files, settings.strict, settings.interactive, append, setFiles, queueOut, flushOut, noteRun, bps]);
+
+  const dbgCmd = (cmd: 'run' | 'step' | 'over' | 'out') => {
+    if (!dbg.active || !dbg.line) return;
+    engine.debugCmd(cmd, bps);
+    if (cmd !== 'run') bump('steps');
+    setDbg((s) => ({ ...s, line: 0 }));
+  };
+  const startDebug = () => { if (!engine.running) run(true); };
 
   const sendAnswer = () => {
     append({ kind: 'in', text: answer });
@@ -214,6 +253,7 @@ export default function CodeScreen() {
 
   /** The "More" menu (⋯ on the Code header). Same tools as the website's toolbar, phone-sized. */
   const moreActions: SheetAction[] = [
+    { icon: 'bug-outline', label: 'Debug and trace table', hint: 'Step through line by line and watch the variables', onPress: startDebug },
     { icon: 'git-network-outline', label: 'Flowchart', hint: 'Draw this program with Cambridge symbols', onPress: () => router.push('/flowchart') },
     { icon: 'color-wand-outline', label: 'Format code', hint: 'Indent it the exam way', onPress: format },
     { icon: 'help-circle-outline', label: 'Syntax guide', hint: 'Every keyword, with examples to insert', onPress: () => router.push('/reference') },
@@ -241,7 +281,7 @@ export default function CodeScreen() {
           label={engine.running ? 'Stop' : 'Run'}
           kind={engine.running ? 'danger' : 'accent'}
           icon={<Ionicons name={engine.running ? 'stop' : 'play'} size={16} color={engine.running ? c.err : c.onAccent} />}
-          onPress={run}
+          onPress={() => run(false)}
           style={{ minWidth: 84, marginLeft: 4 }}
         />
       </View>
@@ -254,8 +294,18 @@ export default function CodeScreen() {
           { value: 'code', label: 'Code' },
           { value: 'input', label: 'Input' },
           { value: 'output', label: asking ? 'Output •' : 'Output', dot: unseen || asking },
+          { value: 'debug', label: 'Debug', dot: dbg.active && dbg.line > 0 },
         ]}
       />
+
+      {dbg.active && (view === 'code' || view === 'debug') && (
+        <DebugBar
+          text={dbg.line ? `Paused on line ${dbg.line}${dbg.view.stack.length ? ` in ${dbg.view.stack[dbg.view.stack.length - 1]}` : ''}` : asking ? 'Waiting for input (see Output)' : 'Running…'}
+          canStep={dbg.line > 0}
+          onCmd={dbgCmd}
+          onStop={() => engine.stop()}
+        />
+      )}
 
       {/* Keeps the code, key row and answer box above the keyboard (see src/lib/useKeyboardPad.ts). */}
       <View ref={keyboardBox} style={{ flex: 1, paddingBottom: keyboardPad }}>
@@ -276,6 +326,9 @@ export default function CodeScreen() {
               value={code}
               onChange={changeCode}
               errorLine={err?.line || runErrorLine}
+              breakpoints={bps}
+              onToggleBreakpoint={toggleBp}
+              debugLine={dbg.active ? dbg.line || undefined : undefined}
               onCursorLine={setCursorLine}
               placeholder="// Write your pseudocode here"
             />
@@ -310,6 +363,12 @@ export default function CodeScreen() {
               <Text style={{ color: c.text, flex: 1 }}>Ask me when the input runs out</Text>
               <Switch value={settings.interactive} onValueChange={(v) => updateSettings({ interactive: v })} trackColor={{ true: c.accent }} />
             </View>
+          </View>
+        )}
+
+        {view === 'debug' && (
+          <View style={[styles.panel, { borderColor: c.line }]}>
+            <DebugPanel s={dbg} onShowLine={showLine} onStart={startDebug} />
           </View>
         )}
 

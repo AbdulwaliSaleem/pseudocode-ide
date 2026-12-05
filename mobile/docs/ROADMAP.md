@@ -37,7 +37,7 @@ Keep this current: move items to Done when they ship, and add limitations you di
 6. Buddy extras from the website: practice questions, marking, past paper links, drawn characters (the app has the
    chat only). Done 2026-12-05: Buddy tab with AI answers and all website themes.
 7. Files screen, share/open programs, "Report a problem" and "Rate the app".
-8. Debugger and trace table, flowcharts (could reuse `js/flowchart.js` in a WebView), exam mode.
+8. Exam mode. Done 2026-12-05: flowcharts (reusing `js/flowchart.js`), debugger and trace table.
 9. Tablet two-pane layout, notifications, Urdu translation.
 
 ## Known limitations

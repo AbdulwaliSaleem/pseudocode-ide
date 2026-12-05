@@ -94,5 +94,33 @@ const output = (msgs, runId) => msgs.filter((x) => x.type === "out" && x.runId =
     ok("returns written files");
   }
 
+  { // debugger: pause, step, trace table rows
+    const b = boot();
+    b.send({ type: "run", runId: 6, code: "DECLARE T : INTEGER\nT ← 0\nFOR I ← 1 TO 3\n    T ← T + I\nNEXT I\nOUTPUT T", stdin: [], debug: { mode: "step", bps: [] } });
+    const p1 = await until(b.msgs, (x) => x.type === "dbg");
+    assert.ok(p1.line >= 1, "pauses on a line");
+    b.send({ type: "dbg-cmd", cmd: "step", bps: [] });
+    await until(b.msgs, (x) => x.type === "dbg" && x !== p1);
+    b.send({ type: "dbg-cmd", cmd: "run", bps: [] });
+    const d = await until(b.msgs, (x) => x.type === "done");
+    assert.strictEqual(d.ok, true);
+    assert.ok(d.dbg && d.dbg.rows.some((r) => r.ch.T === "6"), "trace table has T = 6");
+    assert.ok(d.dbg.rows.some((r) => r.out === "6"), "trace table has the OUTPUT");
+    ok("debugger pauses, steps and fills the trace table");
+  }
+
+  { // breakpoints + compile
+    const b = boot();
+    b.send({ type: "run", runId: 7, code: "X ← 1\nX ← 2\nX ← 3\nOUTPUT X", stdin: [], debug: { mode: "run", bps: [3] } });
+    const p = await until(b.msgs, (x) => x.type === "dbg");
+    assert.strictEqual(p.line, 3); assert.strictEqual(p.scal.X, "2");
+    b.send({ type: "dbg-cmd", cmd: "run", bps: [3] });
+    await until(b.msgs, (x) => x.type === "done");
+    b.send({ type: "compile", id: 10, code: "OUTPUT 1" });
+    const c = await until(b.msgs, (x) => x.type === "compile-result");
+    assert.ok(c.result && typeof c.result.js === "string" && c.result.js.length > 0);
+    ok("runs to a breakpoint and compiles to JavaScript");
+  }
+
   console.log(`Bridge tests: ${pass} passed`);
 })().catch((e) => { console.error("✗", e.message); process.exit(1); });

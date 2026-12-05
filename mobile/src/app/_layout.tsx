@@ -8,11 +8,13 @@ import * as SystemUI from 'expo-system-ui';
 import React, { useEffect } from 'react';
 
 import { CrashScreen } from '@/components/CrashScreen';
+import { BadgeBanner } from '@/components/BadgeBanner';
 import { WelcomeTour } from '@/components/WelcomeTour';
 import { EngineProvider } from '@/engine/EngineProvider';
 import { initMonitoring, wrapRoot } from '@/lib/monitoring';
 import { AuthProvider } from '@/state/AuthProvider';
 import { ProgramsProvider } from '@/state/ProgramsProvider';
+import { ProgressProvider } from '@/state/ProgressProvider';
 import { SettingsProvider, useSettings } from '@/state/SettingsProvider';
 
 initMonitoring();
@@ -38,7 +40,9 @@ function ThemedStack() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="reference" options={{ title: 'Syntax guide', presentation: 'modal' }} />
         <Stack.Screen name="signup" options={{ title: 'Create an account', presentation: 'modal' }} />
+        <Stack.Screen name="badges" options={{ title: 'Badges', presentation: 'modal' }} />
       </Stack>
+      <BadgeBanner />
       {loaded && !settings.onboarded && <WelcomeTour onDone={() => update({ onboarded: true })} />}
     </>
   );
@@ -49,9 +53,11 @@ function RootLayout() {
     <SettingsProvider>
       <ProgramsProvider>
         <AuthProvider>
-          <EngineProvider>
-            <ThemedStack />
-          </EngineProvider>
+          <ProgressProvider>
+            <EngineProvider>
+              <ThemedStack />
+            </EngineProvider>
+          </ProgressProvider>
         </AuthProvider>
       </ProgramsProvider>
     </SettingsProvider>

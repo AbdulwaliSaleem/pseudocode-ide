@@ -166,6 +166,8 @@ the box stays above the keyboard on edge-to-edge Android.
 
 ## Change log
 
+- 2026-12-05: Badges (`src/state/ProgressProvider.tsx`, `src/app/badges.tsx`, `BadgeBanner.tsx`), list generated from js/app.js; same `user_progress` data shape as the website. Rare themes locked until earned.
+
 - 2026-12-05: `PasswordInput` (show/hide eye) for every password field; use it for any new one.
 
 - 2026-12-05: Must-have audit before the batched build: DATA-SAFETY.md (Buddy, in-app accounts), listing.md, store screenshots 07-buddy and 08-themes, tour text.

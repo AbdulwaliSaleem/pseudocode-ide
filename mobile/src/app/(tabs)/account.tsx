@@ -1,10 +1,13 @@
 /** Account tab: sign in with the same account as the website, plus app settings and links. */
+import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import * as Linking from 'expo-linking';
 import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
+import { BADGES } from '@/engine/generated/badges';
+import { useProgress } from '@/state/ProgressProvider';
 import { PasswordInput } from '@/components/PasswordInput';
 import { ThemePicker } from '@/components/ThemePicker';
 import { Button, Card } from '@/components/ui';
@@ -17,6 +20,8 @@ export default function AccountScreen() {
   const { settings, update, colors: c } = useSettings();
   const { available, session, profile, signIn, signOut, deleteAccount, retry, resetPassword } = useAuth();
   const [keyboardBox, keyboardPad] = useKeyboardPad();
+  const { progress } = useProgress();
+  const earnedCount = BADGES.filter((b) => progress.badges[b.id]).length;
 
   // Two steps on purpose: deleting can't be undone, and a teacher's classes go with it.
   const confirmDelete = () => {
@@ -129,6 +134,20 @@ export default function AccountScreen() {
             </>
           )}
         </Card>
+
+        <Text style={[styles.h, { color: c.muted }]}>Badges</Text>
+        <Pressable onPress={() => router.push('/badges')} accessibilityRole="button" accessibilityLabel={`Badges, ${earnedCount} of ${BADGES.length} earned`}>
+          <Card>
+            <View style={styles.row}>
+              <Text style={{ fontSize: 26 }}>🏅</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: c.text, fontSize: 16, fontWeight: '700' }}>{`${earnedCount} of ${BADGES.length} badges earned`}</Text>
+                <Text style={{ color: c.text2, fontSize: 13.5 }}>Some unlock rare themes with their own buddy</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={c.text2} />
+            </View>
+          </Card>
+        </Pressable>
 
         <Text style={[styles.h, { color: c.muted }]}>Settings</Text>
         <Card>

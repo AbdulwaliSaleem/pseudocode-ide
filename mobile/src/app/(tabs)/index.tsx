@@ -22,6 +22,7 @@ import { insertBus } from '@/lib/insertBus';
 import { usePrograms } from '@/state/ProgramsProvider';
 import { setLastError } from '@/buddy/lastRun';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
+import { useProgress } from '@/state/ProgressProvider';
 import { useSettings } from '@/state/SettingsProvider';
 import { MONO } from '@/theme/colors';
 
@@ -37,6 +38,7 @@ export default function CodeScreen() {
   const { settings, update: updateSettings, colors: c } = useSettings();
   const { current, update, files, setFiles, create } = usePrograms();
   const [keyboardBox, keyboardPad] = useKeyboardPad();
+  const { run: noteRun } = useProgress();
   const engine = useEngine();
   const editor = useRef<CodeEditorHandle>(null);
 
@@ -163,6 +165,7 @@ export default function CodeScreen() {
     setAnswer('');
     if (r.ok) {
       setLastError(null);
+      noteRun(true);
       append({ kind: 'sys', text: `✓ Finished in ${fmtMs(r.ms)}`, tone: 'ok' });
       AccessibilityInfo.announceForAccessibility('Program finished');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -173,11 +176,12 @@ export default function CodeScreen() {
       append({ kind: 'error', error: e, phase: r.phase });
       setRunErrorLine(e.line || undefined);
       setLastError({ message: e.message, line: e.line || undefined, programId: current.id });
+      noteRun(false);
       AccessibilityInfo.announceForAccessibility(`Error${e.line ? ` on line ${e.line}` : ''}: ${e.message}`);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
     }
     if (r.files && JSON.stringify(r.files) !== JSON.stringify(files)) setFiles(r.files);
-  }, [current, engine, input, code, files, settings.strict, settings.interactive, append, setFiles, queueOut, flushOut]);
+  }, [current, engine, input, code, files, settings.strict, settings.interactive, append, setFiles, queueOut, flushOut, noteRun]);
 
   const sendAnswer = () => {
     append({ kind: 'in', text: answer });

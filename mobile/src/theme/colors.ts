@@ -70,7 +70,8 @@ const readable = (fg: string, bgs: string[], toward: string, min = 4.5) => {
 };
 const alpha = (h: string, a: number) => { const [r, g, b] = hexToRgb(h); return `rgba(${r},${g},${b},${a})`; };
 
-export type ThemeInfo = { id: string; name: string; tag: string; mode: 'dark' | 'light'; palette: Palette };
+/** rare themes are locked until the badge `unlock` is earned (same as the website). */
+export type ThemeInfo = { id: string; name: string; tag: string; mode: 'dark' | 'light'; rare: boolean; unlock: string | null; palette: Palette };
 
 function fromWeb(t: WebTheme): Palette {
   if (t.id === 'midnight') return dark;
@@ -97,7 +98,7 @@ function fromWeb(t: WebTheme): Palette {
   };
 }
 
-export const THEMES: ThemeInfo[] = WEB_THEMES.map((t) => ({ id: t.id, name: t.name, tag: t.tag, mode: t.mode, palette: fromWeb(t) }));
+export const THEMES: ThemeInfo[] = WEB_THEMES.map((t) => ({ id: t.id, name: t.name, tag: t.tag, mode: t.mode, rare: t.rare, unlock: t.unlock, palette: fromWeb(t) }));
 
 /** Settings value → palette. 'system' follows the phone; 'dark'/'light' are the old values (Midnight/Daylight). */
 export function paletteFor(theme: string, scheme: 'light' | 'dark' | null | undefined): Palette {

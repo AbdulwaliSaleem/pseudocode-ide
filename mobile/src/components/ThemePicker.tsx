@@ -4,8 +4,10 @@
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
 
+import { useProgress } from '@/state/ProgressProvider';
 import { useSettings } from '@/state/SettingsProvider';
 import { MONO, THEMES, type Palette } from '@/theme/colors';
 
@@ -19,6 +21,7 @@ const Preview = ({ p }: { p: Palette }) => (
 
 export function ThemePicker() {
   const { settings, update, colors: c } = useSettings();
+  const { unlocked, lockHint } = useProgress();
   const selected = settings.theme === 'dark' ? 'midnight' : settings.theme === 'light' ? 'daylight' : settings.theme;
 
   return (
@@ -35,19 +38,24 @@ export function ThemePicker() {
       <View style={styles.grid}>
         {THEMES.map((t) => {
           const on = selected === t.id;
+          const locked = !unlocked(t.id);
           const p = t.palette;
           return (
             <Pressable
               key={t.id}
-              onPress={() => update({ theme: t.id })}
+              onPress={() => locked
+                ? Alert.alert(`🔒 ${t.name} is a rare theme`, lockHint(t.id), [{ text: 'OK' }, { text: 'See badges', onPress: () => router.push('/badges') }])
+                : update({ theme: t.id })}
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
-              accessibilityLabel={`${t.name} theme, ${t.mode}. ${t.tag}`}
+              accessibilityLabel={`${t.name} theme, ${t.mode}. ${locked ? 'Locked. ' + lockHint(t.id) : t.tag}`}
               style={[styles.tile, { backgroundColor: p.codeBg, borderColor: on ? c.accent : p.line2, borderWidth: on ? 2 : 1 }]}>
-              <Preview p={p} />
+              <View style={locked ? { opacity: 0.45 } : undefined}><Preview p={p} /></View>
               <View style={styles.nameRow}>
                 <Text style={{ color: p.text, fontWeight: '700', fontSize: 13.5, flex: 1 }} numberOfLines={1}>{t.name}</Text>
                 {on && <Ionicons name="checkmark-circle" size={17} color={p.accent} />}
+                {locked && <Ionicons name="lock-closed" size={15} color={p.text2} />}
+                {t.rare && !locked && <Text style={{ color: p.accent, fontSize: 11, fontWeight: '800' }}>RARE</Text>}
               </View>
             </Pressable>
           );

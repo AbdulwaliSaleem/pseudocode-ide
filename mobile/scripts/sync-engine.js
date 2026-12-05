@@ -27,7 +27,7 @@ const E = require(path.join(root, "js", "engine.js"))();
 // Website themes (js/themes.js sets window.PSEUDO_THEMES); only the colours are copied, not the textures.
 const themeWin = {};
 require("vm").runInNewContext(fs.readFileSync(path.join(root, "js", "themes.js"), "utf8"), { window: themeWin });
-const THEMES = themeWin.PSEUDO_THEMES.map(({ id, name, mode, tag, ui, syntax }) => ({ id, name, mode, tag, ui, syntax }));
+const THEMES = themeWin.PSEUDO_THEMES.map(({ id, name, mode, tag, ui, syntax, rare, unlock }) => ({ id, name, mode, tag, ui, syntax, rare: !!rare, unlock: unlock || null }));
 
 // Buddy characters (one per theme) from js/buddy.js: the PERSONAS object literal is cut out and evaluated alone,
 // because buddy.js itself needs a browser. Keep that object plain data.
@@ -41,6 +41,13 @@ const PERSONAS = require("vm").runInNewContext("const P = (o) => o; (" + buddySr
 const clsSrc = fs.readFileSync(path.join(root, "js", "classroom.js"), "utf8");
 const cm = clsSrc.match(/const COUNTRIES = "([^"]+)"\.split\("\|"\)/);
 if (!cm) throw new Error("Could not find COUNTRIES in js/classroom.js");
+
+// Badges from js/app.js (the LIST inside the Badges section), so the app earns the same badges as the website.
+const appSrc = fs.readFileSync(path.join(root, "js", "app.js"), "utf8");
+const bStart = appSrc.indexOf("const LIST = [", appSrc.indexOf("const Badges = (() => {"));
+const bEnd = appSrc.indexOf("\n    ];", bStart);
+if (bStart < 0 || bEnd < 0) throw new Error("Could not find the badge LIST in js/app.js");
+const BADGES = require("vm").runInNewContext("(" + appSrc.slice(bStart + "const LIST = ".length, bEnd) + "\n])");
 
 const files = {
   "engineSource.ts":
@@ -67,10 +74,15 @@ const files = {
     header("js/classroom.js") +
     "/** Countries for the sign-up form (src/app/signup.tsx). */\n" +
     `export const COUNTRIES: string[] = ${JSON.stringify(cm[1].split("|"))};\n`,
+  "badges.ts":
+    header("js/app.js") +
+    "/** The website's badges (js/app.js Badges.LIST). Earned and synced by src/state/ProgressProvider.tsx. */\n" +
+    "export type Badge = { id: string; icon: string; name: string; desc: string; need: number; count: string };\n\n" +
+    `export const BADGES: Badge[] = ${JSON.stringify(BADGES, null, 2)};\n`,
   "themes.ts":
     header("js/themes.js") +
     "/** The website's themes (colours only). Turned into app palettes by src/theme/colors.ts. */\n" +
-    "export type WebTheme = { id: string; name: string; mode: 'dark' | 'light'; tag: string; ui: Record<string, string>; syntax: Record<string, string> };\n\n" +
+    "export type WebTheme = { id: string; name: string; mode: 'dark' | 'light'; tag: string; ui: Record<string, string>; syntax: Record<string, string>; rare: boolean; unlock: string | null };\n\n" +
     `export const WEB_THEMES: WebTheme[] = ${JSON.stringify(THEMES, null, 2)};\n`,
 };
 

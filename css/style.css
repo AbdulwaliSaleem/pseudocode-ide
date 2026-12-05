@@ -1317,3 +1317,4 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .bd-svg *, .bd-avatar { animation: none !important; }
   .modal { backdrop-filter: none; }
 }
+@media (max-width: 860px) { .set-row:has([data-setting="minimap"]) { display: none; } }

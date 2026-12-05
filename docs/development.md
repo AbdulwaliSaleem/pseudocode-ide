@@ -64,6 +64,11 @@ The UI has no automated tests. Check UI changes in a browser:
 
 ## Gotchas
 
+- **After any change to `index.html`'s `<head>` or to how Monaco loads, check the editor on desktop *and* phone.**
+  Click into the code and type. Check that the line numbers show, that there is no grey bar over line 1, and that the
+  text lands where you tapped. A quick console check: the computed `background-color` of `#editor textarea` must be
+  transparent. If it isn't, Monaco's CSS didn't load.
+
 - **Line endings**: `.gitattributes` keeps text files as LF. Don't commit CRLF.
 - **Editing files with scripts on Windows**: shell heredocs can mangle `\n` and `\b` inside JavaScript strings.
   Prefer an editor tool, or a small script file that does exact, checked replacements.

@@ -88,7 +88,7 @@ Everything is saved through `store.get/set`, which keeps JSON in `localStorage` 
 
 | Key | What |
 | --- | --- |
-| `pide.settings` | Theme, font size, buddy options, `suggest` (code suggestions on or off), strict mode and so on |
+| `pide.settings` | Theme, font size (`fontSize` for laptops, `fontSizePhone` for phones), word wrap (`wordWrap` / `wrapPhone`), buddy options, `suggest` (code suggestions on or off), strict mode and so on |
 | `pide.tabs`, `pide.activeTab` | Open editor tabs (name, code, preview flag) |
 | `pide.code`, `pide.name` | Old single-file format, read once to migrate |
 | `pide.input` | The Input box |

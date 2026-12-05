@@ -22,7 +22,9 @@ Each feature has a short description of what the user sees, then the code that d
 | Examples and syntax guide | 12 examples, insertable snippets | `js/examples.js`; `app.js` "examples", "reference" |
 | Code suggestions switch | Autocomplete, snippets and hover help on or off; always off in exam mode | `app.js` `suggestOn`, `suggestOptions`, `applySuggest`; setting `suggest` |
 | Shortcuts | Ctrl+Enter run, Ctrl+\ split, Alt+N new tab, Alt+W close tab (Ctrl+N/W only where the browser allows), F8–F11 debugger | `app.js` `initShortcuts` |
-| Phone layout | One panel at a time with a bottom nav; the keyboard opens on double-tap | `app.js` "mobile view", "touch screens"; CSS media queries |
+| Phone layout | One panel at a time with a bottom nav. The top bar is icon-only below 520px, so it fits down to 320px with Run always visible. Code wraps, with a slimmer gutter. Tap targets are about 40px. The buddy sits at the right end of the bottom nav, so it never covers code. Toasts sit full width above the nav | `app.js` "mobile view", `applySettings` (`phone()`, `fontKey`, `wrapOn`); CSS "phones: final pass" at the end of `style.css` |
+| Phone editing | Code is read-only until a double-tap (or the **Edit** pill), which opens the keyboard. It locks again when the editor loses focus **or when the keyboard is closed** (found by watching `visualViewport` height), so a single tap never opens the keyboard | `app.js` `initTouchEditing` |
+| Phone font size and wrap | Kept apart from the laptop settings (`fontSizePhone` default 14, `wrapPhone` default on). The Settings font stepper and Word wrap switch change the phone values when used on a phone | `app.js` `applySettings`, `initSettingsUI` |
 
 ## Tests
 

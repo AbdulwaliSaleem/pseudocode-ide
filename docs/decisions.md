@@ -5,6 +5,8 @@ doesn't ask again or undo it. Put the newest entries at the top of each list, an
 
 ## Owner decisions
 
+- **2026-12-05**: Phones must be properly usable ("people actually start using it"). Phones get their own font size and
+  word wrap (on by default). On touch screens only a double-tap opens the keyboard, every time.
 - **2026-12-05**: The PWA is for phones only: desktop browsers never get the manifest or the install offer.
 - **2026-12-05**: The store app is React Native with Expo (`mobile/`), aimed at Google Play and the App Store. It is the
   owner's first mobile app, so store steps are written out in `mobile/docs/STORE-RELEASE.md`.
@@ -44,6 +46,9 @@ doesn't ask again or undo it. Put the newest entries at the top of each list, an
   accounts was offered on 2026-12-04, with no answer yet.
 
 ## Known limits
+
+- Phone checks are done in an emulated browser (320, 360 and 412px wide). Keyboard behaviour can only be checked on a
+  real phone.
 
 - The free Supabase mailer sends only a few emails per hour, so confirmation and reset emails can be slow during testing.
 - Ctrl+N and Ctrl+W are reserved by most browsers; Alt+N and Alt+W always work.

@@ -1250,3 +1250,65 @@ body.gated .buddy { display: none; }
 .g-role input { display: none; }
 .g-role label:has(input:checked) { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--on-accent, #fff); }
 @media (max-width: 420px) { .g-two { grid-template-columns: 1fr; } .g-title { font-size: 27px; } }
+
+/* -------------------------------------------------------------- phones: final pass
+   Keeps the top bar on one line down to 320px wide, gives buttons finger-sized targets,
+   and parks the buddy inside the bottom nav so it never covers the code. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+@media (max-width: 860px) {
+  .topbar { gap: 0; padding: 0 6px 0 8px; }
+  .brand-mark-image { width: 30px; height: 30px; flex-basis: 30px; }
+  .menus { flex: none; }
+  .menus .btn { height: 40px; padding: 0 9px; }
+  .actions { gap: 0; flex: none; }
+  .actions > .btn.icon, .actions .menu > .btn.icon, .acc-btn { width: 40px; height: 40px; }
+  .btn.debug-btn { width: 40px; height: 40px; margin-right: 0; }
+  .btn.run { height: 40px; margin-left: 4px; padding: 0 14px 0 10px; font-size: 14px; }
+
+  .panel-head { height: 44px; gap: 4px; }
+  .ftab { height: 34px; }
+  .ftab .ftab-name { max-width: 150px; }
+  .ftab-close { width: 30px; height: 30px; }
+  .new-tab { width: 34px; height: 34px; }
+  .head-right { flex: none; gap: 4px; }
+  .edit-pill { height: 30px; padding: 0 14px; font-size: 12.5px; }
+  .problems { height: 30px; padding: 0 9px; max-width: 128px; }
+  .problems .p-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .problems.ok { width: 30px; padding: 0; justify-content: center; }
+  .problems.ok .p-text { display: none; }
+  .problems .p-icon { flex: none; width: 9px; height: 9px; }
+  .tab { height: 34px; }
+
+  /* The buddy sits at the right end of the bottom nav instead of floating over the editor. */
+  .buddy { right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .bd-avatar { width: 44px; height: 44px; padding: 3px; animation: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--bd-accent) 30%, transparent); }
+  body:has(.buddy:not([hidden])) .mobile-nav { padding-right: 54px; }
+  body.gated .mobile-nav { padding-right: 4px; }
+  .mobile-nav button { height: 44px; }
+  .dropdown button, .dropdown .set-row { min-height: 42px; }
+}
+@media (max-width: 520px) {
+  .menus .m-label, .menus .btn .chev { display: none; }
+  .menus .btn { width: 40px; padding: 0; justify-content: center; }
+  .menus .btn .i:first-child { display: block; width: 19px; height: 19px; }
+  .mobile-nav { gap: 2px; }
+  .mobile-nav button { gap: 5px; font-size: 12px; padding: 0 2px; }
+}
+@media (max-width: 360px) {
+  .btn.run { padding: 0 10px 0 8px; }
+  .mobile-nav button .i { display: none; }
+}
+@media (max-width: 860px) {
+  /* Messages sit just above the bottom nav and use the full width, so they read on one line. */
+  .toasts { left: 10px; right: 10px; transform: none; bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .toast { max-width: 100%; }
+  .panel-head > .tabs { min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .panel-head > .tabs::-webkit-scrollbar { display: none; }
+  .panel-head > .tabs .tab { flex: none; }
+}
+@media (max-width: 520px) {
+  /* The console already says how the run went; the header keeps just the coloured dot. */
+  .run-status { width: 24px; padding: 0; justify-content: center; font-size: 0; gap: 0; flex: none; margin-right: 0; }
+  .run-status .rs-dot { width: 9px; height: 9px; }
+  .panel-head .tab { padding: 0 8px; gap: 5px; }
+}

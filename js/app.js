@@ -14,7 +14,7 @@
   };
 
   // --------------------------------------------------------------- settings
-  const DEFAULTS = { theme: "midnight", fontSize: 15, autoArrow: true, wordWrap: false, minimap: false, strict: false, interactive: true, clearOnRun: true, buddy: true, buddyChatty: true, suggest: true };
+  const DEFAULTS = { theme: "midnight", fontSize: 15, fontSizePhone: 14, wrapPhone: true, autoArrow: true, wordWrap: false, minimap: false, strict: false, interactive: true, clearOnRun: true, buddy: true, buddyChatty: true, suggest: true };
   const settings = Object.assign({}, DEFAULTS, store.get("settings", {}));
   const saveSettings = () => store.set("settings", settings);
 
@@ -1660,6 +1660,7 @@
 
   // ------------------------------------------------------------- mobile view
   const mobileQuery = window.matchMedia("(max-width: 860px)");
+  mobileQuery.addEventListener("change", () => applySettings());
   function setMView(v) {
     app.dataset.mview = v;
     $$("#mobileNav [data-mview]").forEach((b) => {
@@ -2738,23 +2739,34 @@
   }
 
   // ---------------------------------------------------------------- settings UI
+  // Phones have their own font size and word wrap (on by default), so long lines don't run
+  // off a narrow screen and a change on the phone doesn't change the laptop layout.
+  const phone = () => mobileQuery.matches;
+  const fontKey = () => (phone() ? "fontSizePhone" : "fontSize");
+  const fontSize = () => settings[fontKey()];
+  const wrapOn = () => !!settings[phone() ? "wrapPhone" : "wordWrap"];
   function applySettings() {
     applyTheme();
-    $("#fontSizeOut").textContent = settings.fontSize;
+    const fs = fontSize();
+    $("#fontSizeOut").textContent = fs;
+    const wrapBox = $('[data-setting="wordWrap"], [data-setting="wrapPhone"]');
+    if (wrapBox) wrapBox.dataset.setting = phone() ? "wrapPhone" : "wordWrap";
     $$("[data-setting]").forEach((el) => { el.checked = !!settings[el.dataset.setting]; });
     $("#sbMode").textContent = settings.strict ? "Strict declarations" : "Lenient declarations";
     if (monaco) {
       editor.raw.updateOptions({
-        fontSize: settings.fontSize, lineHeight: Math.round(settings.fontSize * 1.65),
-        wordWrap: settings.wordWrap ? "on" : "off", minimap: { enabled: settings.minimap },
+        fontSize: fs, lineHeight: Math.round(fs * 1.6),
+        wordWrap: wrapOn() ? "on" : "off", wrappingIndent: "indent", minimap: { enabled: settings.minimap && !phone() },
+        // A slimmer gutter on phones leaves more room for the code.
+        lineNumbersMinChars: phone() ? 2 : 3, folding: !phone(), 
       });
       applySuggest();
-      inputEditor.raw.updateOptions({ fontSize: settings.fontSize - 1, lineHeight: Math.round((settings.fontSize - 1) * 1.65) });
+      inputEditor.raw.updateOptions({ fontSize: fs - 1, lineHeight: Math.round((fs - 1) * 1.65), wordWrap: phone() ? "on" : "off" });
     } else if (editor) {
-      editor.raw.style.fontSize = settings.fontSize + "px";
-      editor.raw.style.whiteSpace = settings.wordWrap ? "pre-wrap" : "pre";
+      editor.raw.style.fontSize = fs + "px";
+      editor.raw.style.whiteSpace = wrapOn() ? "pre-wrap" : "pre";
     }
-    $("#console").style.fontSize = Math.max(11, settings.fontSize - 1.5) + "px";
+    $("#console").style.fontSize = Math.max(11, fs - 1.5) + "px";
     if (buddyReady) Buddy.setOptions({ enabled: settings.buddy, chatty: settings.buddyChatty });
   }
   let buddyReady = false;
@@ -2822,7 +2834,7 @@
     }));
     $$("[data-font]").forEach((b) => b.addEventListener("click", (e) => {
       e.preventDefault();
-      settings.fontSize = Math.min(24, Math.max(11, settings.fontSize + +b.dataset.font));
+      settings[fontKey()] = Math.min(24, Math.max(11, fontSize() + +b.dataset.font));
       saveSettings();
       applySettings();
     }));
@@ -2886,12 +2898,14 @@
       const raw = ed.raw;
       const textarea = () => host.querySelector("textarea");
       const lock = () => {
+        open = false; kbUp = false;
         raw.updateOptions({ readOnly: true, domReadOnly: true, readOnlyMessage: { value: "Double-tap to edit" } });
         const ta = textarea();
         if (ta) { ta.readOnly = true; ta.blur(); }
-        if (isCode) { pill.textContent = "Double-tap to edit"; pill.classList.remove("editing"); }
+        if (isCode) { pill.textContent = "Edit"; pill.classList.remove("editing"); }
       };
       const unlock = () => {
+        open = true; kbUp = false;
         raw.updateOptions({ readOnly: false, domReadOnly: false });
         const ta = textarea();
         if (ta) { ta.readOnly = false; ta.blur(); }
@@ -2899,7 +2913,21 @@
         if (ta) ta.focus();
         if (isCode) { pill.textContent = "Done"; pill.classList.add("editing"); }
       };
+      let open = false, kbUp = false;
       lock();
+      // Closing the keyboard with the phone's back button or arrow doesn't blur the editor,
+      // so a later single tap would open the keyboard again. Watch the visible screen height
+      // instead: once the keyboard has come up and gone down again, lock the editor.
+      const vv = window.visualViewport;
+      if (vv) {
+        let fullH = vv.height;
+        vv.addEventListener("resize", () => {
+          fullH = Math.max(fullH, vv.height);
+          if (!open) return;
+          if (vv.height < fullH * 0.8) kbUp = true;
+          else if (kbUp && vv.height > fullH * 0.9) lock();
+        });
+      }
       let lastTap = 0, moved = false, startX = 0, startY = 0;
       host.addEventListener("touchstart", (e) => {
         moved = false;

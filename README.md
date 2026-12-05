@@ -135,6 +135,9 @@ to a plain text editor and everything else still works.
 
 ## On phones
 
+- **Made for small screens.** On a phone the IDE shows one panel at a time with a bottom nav. The top bar is compact
+  with Run always in reach, code wraps to the screen, and the buddy sits in the nav bar. Code is read-only until you
+  double-tap it (or press **Edit**), so scrolling never pops up the keyboard.
 - **Install the website (PWA).** On a phone, open the site and use **File → Install app** (Android) or
   **Share → Add to Home Screen** (iPhone). It opens full screen and works offline. Desktop browsers don't offer it.
   How it works: [`docs/PWA.md`](docs/PWA.md).

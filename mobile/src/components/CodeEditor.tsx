@@ -46,6 +46,8 @@ type Props = {
   onToggleBreakpoint?: (line: number) => void;
   /** Debugger: the line it is paused on (yellow mark), scrolled into view. */
   debugLine?: number;
+  /** Plain text (Markdown notes): no syntax colours and no automatic ←. */
+  plain?: boolean;
 };
 
 type Sel = { start: number; end: number };
@@ -59,9 +61,11 @@ export const lineAt = (text: string, pos: number) => text.slice(0, pos).split('\
 const colAt = (text: string, pos: number) => pos - (text.lastIndexOf('\n', pos - 1) + 1);
 
 export const CodeEditor = forwardRef<CodeEditorHandle, Props>(function CodeEditor(
-  { value, onChange, onCursorLine, errorLine, placeholder, breakpoints, onToggleBreakpoint, debugLine }, ref) {
+  { value, onChange, onCursorLine, errorLine, placeholder, breakpoints, onToggleBreakpoint, debugLine, plain }, ref) {
   const { settings, colors: c } = useSettings();
-  const { fontSize, autoArrow, highlight } = settings;
+  const { fontSize } = settings;
+  const autoArrow = settings.autoArrow && !plain;
+  const highlight = settings.highlight && !plain;
   const lh = Math.round(fontSize * 1.55);
 
   const input = useRef<TextInputInstance>(null);

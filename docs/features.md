@@ -113,6 +113,7 @@ Overview: [mobile.md](mobile.md).
   questions, Use my question (pasted text; photos and PDFs are website-only), Mark my answer, past paper links.
   Exam mode (`mobile/src/exam/`, `mobile/src/app/exam.tsx`): timed question, countdown bar, hidden tests, marking on submit.
   Classes (`mobile/src/classes/`, `mobile/src/app/classes.tsx`): join, tasks and hand-in for students; classes, tasks and results for teachers.
+  Markdown notes: programs named `.md` get Write/Preview on the Code tab. Not in the app (on purpose): split view and keyboard shortcuts.
 
 ## Privacy and account deletion
 

@@ -7,7 +7,7 @@ import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AccessibilityInfo, BackHandler, Pressable, Share, StyleSheet, Switch, Text, TextInput, View,
+  AccessibilityInfo, Alert, BackHandler, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -32,6 +32,7 @@ import { ExamBar } from '@/exam/ExamBar';
 import { useExam } from '@/exam/ExamProvider';
 import { DebugBar } from '@/debug/DebugBar';
 import { DebugPanel } from '@/debug/DebugPanel';
+import { Markdown } from '@/buddy/Markdown';
 import { addRows, emptyDebug, type DebugState } from '@/debug/types';
 
 type View3 = 'code' | 'input' | 'output' | 'debug';
@@ -69,6 +70,9 @@ export default function CodeScreen() {
   const { check, ready } = engine;
 
   const code = current?.code ?? '';
+  // Markdown notes (a program whose name ends in .md): no checking or running, and a Preview, like the website's .md tabs.
+  const isMd = /\.md$/i.test(current?.name ?? '');
+  const [preview, setPreview] = useState(false);
   const input = current?.input ?? '';
 
   // Undo/redo: one History per program, kept while the app is open.
@@ -120,10 +124,10 @@ export default function CodeScreen() {
 
   // Live error checking, like the website's red underlines: re-check 600 ms after typing stops.
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || isMd) return;
     const t = setTimeout(() => { check(code, settings.strict).then((r) => r && setProblems(r)); }, 600);
     return () => clearTimeout(t);
-  }, [code, settings.strict, ready, check]);
+  }, [code, settings.strict, ready, check, isMd]);
 
   // Snippets inserted from the syntax guide.
   useEffect(() => insertBus.subscribe((text) => { setView('code'); setTimeout(() => editor.current?.insert(text), 50); }), []);
@@ -175,6 +179,7 @@ export default function CodeScreen() {
 
   const run = useCallback(async (debug = false) => {
     if (!current) return;
+    if (isMd && !engine.running) { Alert.alert('This is a note', `${current.name} is a Markdown note, so it can't be run. Open a pseudocode program to run it.`); return; }
     if (engine.running) { engine.stop(); return; }
     const debugOpt = debug ? { mode: (bps.length ? 'run' : 'step') as 'run' | 'step', bps } : null;
     setDbg(debug ? { ...emptyDebug(), active: true, startFiles: files, files } : emptyDebug());
@@ -225,7 +230,7 @@ export default function CodeScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
     }
     if (r.files && JSON.stringify(r.files) !== JSON.stringify(files)) setFiles(r.files);
-  }, [current, engine, input, code, files, settings.strict, settings.interactive, append, setFiles, queueOut, flushOut, noteRun, bps]);
+  }, [current, engine, input, code, files, settings.strict, settings.interactive, append, setFiles, queueOut, flushOut, noteRun, bps, isMd]);
 
   const dbgCmd = (cmd: 'run' | 'step' | 'over' | 'out') => {
     if (!dbg.active || !dbg.line) return;
@@ -257,20 +262,26 @@ export default function CodeScreen() {
 
   if (!current) return <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} />;
 
-  const err = problems?.errors[0];
+  const err = isMd ? undefined : problems?.errors[0];
   // Real warnings first; style tips (info) only when there is nothing else to say.
-  const warn = problems?.warnings?.find((w) => !w.info) ?? problems?.warnings?.[0];
+  const warn = isMd ? undefined : problems?.warnings?.find((w) => !w.info) ?? problems?.warnings?.[0];
 
   /** The "More" menu (⋯ on the Code header). Same tools as the website's toolbar, phone-sized. */
+  // Tools that only make sense for pseudocode are left out for Markdown notes.
   const moreActions: SheetAction[] = [
+    ...(isMd ? [] : [
     { icon: 'bug-outline', label: 'Debug and trace table', hint: 'Step through line by line and watch the variables', onPress: startDebug },
     { icon: 'checkmark-done-outline', label: `Tests${current.tests?.length ? ` (${current.tests.length})` : ''}`, hint: 'Check the output for set inputs, or make tests from your code', onPress: () => router.push('/tests') },
     { icon: 'git-network-outline', label: 'Flowchart', hint: 'Draw this program with Cambridge symbols', onPress: () => router.push('/flowchart') },
+    ] as SheetAction[]),
     { icon: 'folder-open-outline', label: `Files${Object.keys(files).length ? ` (${Object.keys(files).length})` : ''}`, hint: 'Text files for OPENFILE, READFILE and WRITEFILE', onPress: () => router.push('/files') },
     { icon: 'share-social-outline', label: 'Share program', hint: 'Send a link that opens it on the website', onPress: shareProgram },
-    { icon: 'color-wand-outline', label: 'Format code', hint: 'Indent it the exam way', onPress: format },
-    { icon: 'logo-javascript', label: 'View JavaScript', hint: 'See what your pseudocode turns into', onPress: () => router.push('/javascript') },
+    ...(isMd ? [] : [
+      { icon: 'color-wand-outline', label: 'Format code', hint: 'Indent it the exam way', onPress: format },
+      { icon: 'logo-javascript', label: 'View JavaScript', hint: 'See what your pseudocode turns into', onPress: () => router.push('/javascript') },
+    ] as SheetAction[]),
     { icon: 'timer-outline', label: exam ? 'Exam: open the question' : 'Exam mode', hint: exam ? exam.title : 'A timed Paper 2 question, marked when you submit', onPress: () => router.push(exam ? '/question' : '/exam') },
+    { icon: 'document-text-outline', label: 'New note', hint: 'A Markdown file for your own notes', onPress: () => { create({ name: 'notes.md', code: '# My notes\n\n' }); setPreview(false); setView('code'); } },
     { icon: 'help-circle-outline', label: 'Syntax guide', hint: 'Every keyword, with examples to insert', onPress: () => router.push('/reference') },
   ];
 
@@ -335,6 +346,14 @@ export default function CodeScreen() {
                 <Text style={{ color: c.accent, fontSize: 12.5, fontWeight: '700' }}>{current.task.assignmentId ? 'Class task · hand in' : current.task.lastMark ? 'Marked · view' : 'Question'}</Text>
               </Pressable>
             )}
+            {isMd ? (
+              <View style={[styles.problems, { backgroundColor: c.panel, borderBottomColor: c.line }]}>
+                <Ionicons name="document-text-outline" size={15} color={c.accent2} />
+                <Text style={{ flex: 1, color: c.text2, fontSize: 12.5 }}>Markdown note</Text>
+                <Segmented value={preview ? 'preview' : 'write'} onChange={(v) => setPreview(v === 'preview')} style={{ width: 170 }}
+                  options={[{ value: 'write', label: 'Write' }, { value: 'preview', label: 'Preview' }]} />
+              </View>
+            ) : (
             <Pressable
               onPress={() => { const l = err?.line || warn?.line; if (l) showLine(l); }}
               style={[styles.problems, { backgroundColor: err ? c.errSoft : c.panel, borderBottomColor: c.line }]}
@@ -345,17 +364,25 @@ export default function CodeScreen() {
               </Text>
               <Text style={{ color: c.muted, fontSize: 12, fontFamily: MONO }}>Ln {cursorLine}</Text>
             </Pressable>
+            )}
+            {isMd && preview ? (
+              <ScrollView style={{ flex: 1, backgroundColor: c.codeBg }} contentContainerStyle={{ padding: 14, paddingBottom: 40 }}>
+                {code.trim() ? <Markdown text={code} color={c.text} /> : <Text style={{ color: c.muted }}>Nothing to preview yet. Tap Write and add some notes.</Text>}
+              </ScrollView>
+            ) : (
             <CodeEditor
               ref={editor}
               value={code}
               onChange={changeCode}
               errorLine={err?.line || runErrorLine}
               breakpoints={bps}
-              onToggleBreakpoint={toggleBp}
+              onToggleBreakpoint={isMd ? undefined : toggleBp}
               debugLine={dbg.active ? dbg.line || undefined : undefined}
               onCursorLine={setCursorLine}
-              placeholder="// Write your pseudocode here"
+              placeholder={isMd ? '# My notes\n\nWrite in Markdown: # headings, - lists, **bold**' : '// Write your pseudocode here'}
+              plain={isMd}
             />
+            )}
             <SymbolBar
               onInsert={(t) => editor.current?.insert(t)}
               onUndo={() => step('undo')}

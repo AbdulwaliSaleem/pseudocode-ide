@@ -96,7 +96,7 @@ function Blocks({ text, color }: { text: string; color: string }) {
         if (b.k === 'table') {
           const n = Math.max(...b.rows.map((r) => r.length));
           // Each column as wide as its longest cell needs, within limits, so short columns (marks) stay narrow.
-          const widths = Array.from({ length: n }, (_, ci) => Math.min(220, Math.max(56, 16 + 7.2 * Math.max(...b.rows.map((r) => (r[ci] ?? '').replace(/\*\*|`/g, '').length)))));
+          const widths = Array.from({ length: n }, (_, ci) => Math.min(230, Math.max(64, 24 + 8.6 * Math.max(...b.rows.map((r) => (r[ci] ?? '').replace(/\*\*|`/g, '').length)))));
           return (
             <ScrollView key={i} horizontal style={{ marginVertical: 2 }}>
               <View style={[styles.table, { borderColor: c.line2 }]}>

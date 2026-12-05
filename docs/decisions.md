@@ -5,6 +5,8 @@ doesn't ask again or undo it. Put the newest entries at the top of each list, an
 
 ## Owner decisions
 
+- **2026-12-05**: The owner's Play developer account is already verified, so no D-U-N-S step. Until there is a support address on the owner's own domain, the privacy policy points to the developer contact on the Play page.
+
 - **2026-12-05**: The owner wants phone app changes batched into one test build (each APK takes about 20 minutes).
   Work on the `mobile-batch` branch and merge to `main` (which starts the build) only when the owner says the list is
   complete. Sign-up in the app asks "I'm 13 or older" to match the privacy policy.

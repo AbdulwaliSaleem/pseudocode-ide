@@ -3,6 +3,7 @@
 Newest first. Add a line for every change you push (date, then what changed for the user). Git history has the detail.
 
 ## 2026-12-05
+- Privacy policy: the contact line now points to the developer contact on the Google Play page.
 - Phone app: badges, the same 14 as the website and synced with your account (Account → Badges). Rare themes are locked until their badge is earned, like on the website.
 - Phone app: an eye button on every password box to show or hide the password.
 - Launch checklist re-checked for the new build: the Data safety answers now cover the Buddy and sign-up in the app, the store listing mentions the buddy and themes, two new store screenshots (Buddy, themes), and the welcome tour points to the Buddy tab.

@@ -20,7 +20,7 @@ Identifiers (set in `app.json`, they can't change after the first store upload):
 | Account | Cost | Notes |
 | --- | --- | --- |
 | Expo (expo.dev) | Free | Runs the cloud builds. Free plan has a monthly build allowance. |
-| Google Play Console (**organization** account) | US$25 once | The owner is using a company account. Needs the company's **D-U-N-S number** and organization verification. Organization accounts don't need the 12-tester closed test. |
+| Google Play Console (**organization** account) | US$25 once | The owner's company account is already verified and ready (2026-12-05). Organization accounts don't need the 12-tester closed test. The account's developer email is the contact shown on the store page and named in the privacy policy. |
 | Apple Developer Program | US$99 per year | Needed for TestFlight and the App Store. |
 
 ## 2. Link the project to Expo (you, once, before the first store build)

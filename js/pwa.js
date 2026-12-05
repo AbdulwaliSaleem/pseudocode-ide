@@ -23,6 +23,7 @@
       navigator.serviceWorker.register("/sw.js").catch(function () { /* offline support is optional */ });
     });
   }
+  initTour();
   if (standalone) return; // already installed: nothing to offer
 
   var ua = navigator.userAgent || "";
@@ -102,5 +103,60 @@
     var b0 = menuItem();
     if (b0) b0.addEventListener("click", install);
     if (isIOS) { showMenuItem(); setTimeout(maybeShowBanner, 4000); }
+  }
+  // ----- welcome tour (phones only, first visit). Same pages as the store app's
+  // mobile/src/components/WelcomeTour.tsx, reworded for the website. Remembered in pide.onboarded.
+  // It waits until the login page is closed (body.gated), so it never covers sign-in.
+  function initTour() {
+    var KEY = "pide.onboarded";
+    try { if (localStorage.getItem(KEY) || /[?&]notour\b/.test(location.search)) return; } catch (e) { return; }
+    var PAGES = [
+      { art: '<img src="assets/brand/icon-192.png" width="84" height="84" alt="">', title: "Welcome to PseudoIDE",
+        body: "Write, run and fix Cambridge O Level (2210) and IGCSE (0478) pseudocode on your phone. It works offline too." },
+      { art: '<pre class="tour-code"><b>FOR</b> I ← 1 <b>TO</b> 5\n    <b>OUTPUT</b> I * I\n<b>NEXT</b> I</pre>', title: "Double-tap to type",
+        body: "Your code is locked so it doesn't scroll by accident. Double-tap it to open the keyboard. Typing <- turns into ← by itself." },
+      { art: '<span class="tour-run">▶ Run</span><pre class="tour-code">1\n4\n9\n16\n25</pre>', title: "Run it",
+        body: "Press Run at the top to see the output. Put INPUT values in Input &amp; tests, one per line, or type them while the program runs." },
+      { art: '<pre class="tour-code tour-err">Line 2: Expected THEN after the IF condition</pre>', title: "Fix mistakes fast",
+        body: "Errors tell you the line and what went wrong, in plain English. Examples and the syntax guide are one tap away, and the buddy helps when you're stuck." }
+    ];
+    var i = 0, wrap = null;
+    function done() {
+      try { localStorage.setItem(KEY, "1"); } catch (e) { /* ignore */ }
+      if (wrap) { wrap.remove(); wrap = null; }
+    }
+    function render() {
+      var p = PAGES[i], last = i === PAGES.length - 1, dots = "";
+      for (var d = 0; d < PAGES.length; d++) dots += '<i class="' + (d === i ? "on" : "") + '"></i>';
+      wrap.querySelector(".tour-card").innerHTML =
+        '<button type="button" class="tour-skip" data-tour="skip">Skip</button>' +
+        '<div class="tour-art">' + p.art + "</div>" +
+        '<h2 id="tourTitle">' + p.title + "</h2><p>" + p.body + "</p>" +
+        '<div class="tour-dots" aria-label="Page ' + (i + 1) + " of " + PAGES.length + '">' + dots + "</div>" +
+        '<button type="button" class="btn accent tour-next" data-tour="next">' + (last ? "Start coding" : "Next") + "</button>";
+      var next = wrap.querySelector(".tour-next"); if (next) next.focus();
+    }
+    function show() {
+      if (wrap || !document.body) return;
+      wrap = document.createElement("div");
+      wrap.className = "tour";
+      wrap.setAttribute("role", "dialog");
+      wrap.setAttribute("aria-modal", "true");
+      wrap.setAttribute("aria-labelledby", "tourTitle");
+      wrap.innerHTML = '<div class="tour-card"></div>';
+      wrap.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-tour]"); if (!b) return;
+        if (b.dataset.tour === "skip" || i === PAGES.length - 1) done(); else { i++; render(); }
+      });
+      document.body.appendChild(wrap);
+      render();
+    }
+    function whenReady() {
+      var body = document.body;
+      if (!body.classList.contains("gated")) { setTimeout(function () { if (!body.classList.contains("gated")) show(); else whenReady(); }, 600); return; }
+      var mo = new MutationObserver(function () { if (!body.classList.contains("gated")) { mo.disconnect(); whenReady(); } });
+      mo.observe(body, { attributes: true, attributeFilter: ["class"] });
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", whenReady); else whenReady();
   }
 })();

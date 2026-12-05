@@ -3,6 +3,7 @@
 Newest first. Add a line for every change you push (date, then what changed for the user). Git history has the detail.
 
 ## 2026-12-05
+- Welcome tour on phones for the website too (4 short pages, shown once after the login page, Skip any time). Before this only the store app had it.
 - Phone app launch must-haves: undo and redo, syntax colours and line numbers in the editor, a welcome tour, a friendly crash screen with crash reports (Sentry, off until a DSN is set), over-the-air updates (expo-updates), bigger buttons and clearer text, Android Back goes from Input/Output to Code, and a new app icon. Store listing text, screenshots and a feature graphic are in `mobile/store/`.
 - New privacy policy page (`/privacy.html`) and account deletion: "Delete my account" in the app, and a web page (`/delete-account.html`) for Google Play. Uses the new `delete_my_account` function (migration 004).
 - Fixed: the editor lost all its styles (visible input box, cursor in the wrong place, no line numbers) because of a preload tag for Monaco's CSS. That tag is removed.

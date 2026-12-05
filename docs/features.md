@@ -89,6 +89,9 @@ Overview: [mobile.md](mobile.md).
 - **Installable website (PWA), phones only**: `manifest.webmanifest`, `sw.js`, `js/pwa.js`, `css/pwa.css`. File →
   **Install app** on Android, Share-sheet steps on iPhone, a one-time install banner, works offline. Desktop browsers
   never get the manifest, so they never offer to install. Details: [PWA.md](PWA.md).
+- **Welcome tour on phones (website)**: `initTour()` in `js/pwa.js`, styles at the end of `css/pwa.css`. Four pages,
+  shown once after the login page closes, then `pide.onboarded` is set. Add `?notour` to the URL to skip it in tests.
+  Keep its wording in step with the store app's `mobile/src/components/WelcomeTour.tsx`.
 - **Android and iPhone app** (`mobile/`, Expo / React Native): Code / Input / Output editor with a key row for ← and
   keywords, live errors, Format, Run/Stop, interactive INPUT, examples, syntax guide with Insert, programs saved on the
   phone, sign-in with the website account, theme and settings. It runs `js/engine.js` itself (copied in by

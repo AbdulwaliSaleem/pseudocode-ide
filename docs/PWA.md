@@ -9,8 +9,8 @@ still opens offline. **It is mobile only on purpose:** desktop browsers never of
 | --- | --- |
 | `manifest.webmanifest` | App name, icons (normal + maskable), colours, `display: standalone`, portrait. |
 | `sw.js` | Service worker: offline support (rules below). Has a `VERSION` constant. |
-| `js/pwa.js` | Registers the service worker, keeps Chrome's install prompt, shows **File → Install app** and a one-time banner; on iPhone shows "Share → Add to Home Screen" steps. Does not touch `js/app.js`. |
-| `css/pwa.css` | Notch-safe top bar when installed, install banner and iOS sheet styles. |
+| `js/pwa.js` | Registers the service worker, keeps Chrome's install prompt, shows **File → Install app** and a one-time banner; on iPhone shows "Share → Add to Home Screen" steps. Also shows the first-visit welcome tour (`initTour`, key `pide.onboarded`). Does not touch `js/app.js`. |
+| `css/pwa.css` | Notch-safe top bar when installed, install banner, iOS sheet and welcome tour styles. |
 | `index.html` `<head>` | Apple/Android meta tags and a small inline script that links the manifest **only** on touch screens or windows ≤ 860 px (`window.PSEUDO_PWA.mobile`). |
 | `vercel.json` | Serves `sw.js` with `Cache-Control: no-cache` so updates are picked up; correct manifest content type. |
 | `assets/brand/icon-maskable-*.png`, `apple-touch-icon.png` | Icons with a solid background for Android masks and iOS. |

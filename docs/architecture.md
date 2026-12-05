@@ -143,7 +143,8 @@ Both are Vercel Node functions (CommonJS `module.exports = handler`). `tools/ser
   `<link rel="manifest">`. `js/pwa.js` loads after `js/app.js`, registers `sw.js` on phones only and owns the
   `[data-action="install"]` menu item (app.js ignores that action). It adds the class `pwa-standalone` to `<html>`
   when the site runs installed. Details: [PWA.md](PWA.md).
-- Storage key: `pide.pwaBannerDismissed` (the install banner was closed).
+- Storage keys: `pide.pwaBannerDismissed` (the install banner was closed), `pide.onboarded` (the phone welcome tour
+  was finished or skipped).
 - `mobile/` is a separate Expo app that bundles a copy of `js/engine.js` and `js/examples.js` and runs the engine in a
   hidden WebView. See [mobile.md](mobile.md) and [mobile/AGENTS.md](../mobile/AGENTS.md).
 

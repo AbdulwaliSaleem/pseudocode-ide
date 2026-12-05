@@ -34,3 +34,33 @@
 .pwa-sheet-card h3 { margin: 0; font-size: 17px; }
 .pwa-sheet-card ol { margin: 0; padding-left: 20px; line-height: 1.6; color: var(--text-2); font-size: 14px; }
 .pwa-sheet-card .btn { align-self: stretch; justify-content: center; height: 42px; }
+
+/* Welcome tour (js/pwa.js initTour), phones only. */
+.tour {
+  position: fixed; inset: 0; z-index: 1100; display: flex; align-items: center; justify-content: center;
+  background: var(--bg, #0a0d1a); padding: calc(16px + env(safe-area-inset-top)) 18px calc(16px + env(safe-area-inset-bottom));
+}
+.tour-card {
+  position: relative; width: 100%; max-width: 420px; height: 100%; max-height: 640px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  text-align: center; color: var(--text);
+}
+.tour-skip {
+  position: absolute; top: 0; right: 0; min-width: 44px; min-height: 44px; padding: 0 12px;
+  background: none; border: 0; color: var(--text-2); font: inherit; font-size: 15px; font-weight: 600;
+}
+.tour-art { min-height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+.tour-art img { border-radius: 20px; }
+.tour-code {
+  margin: 0; padding: 12px 16px; text-align: left; border-radius: 12px; border: 1px solid var(--line-2);
+  background: var(--panel); color: var(--text); font: 600 15px/1.5 "JetBrains Mono", ui-monospace, monospace; white-space: pre;
+}
+.tour-code b { color: var(--accent); }
+.tour-err { color: #ff8a8a; white-space: normal; }
+.tour-run { padding: 10px 22px; border-radius: 12px; background: #6352e8; color: #fff; font-weight: 700; font-size: 16px; }
+.tour-card h2 { margin: 6px 0 0; font-size: 25px; font-weight: 800; }
+.tour-card p { margin: 0; font-size: 16.5px; line-height: 1.55; color: var(--text-2); }
+.tour-dots { display: flex; gap: 8px; margin-top: 8px; }
+.tour-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line-2); }
+.tour-dots i.on { width: 22px; border-radius: 4px; background: var(--accent); }
+.tour-next { align-self: stretch; justify-content: center; height: 48px; font-size: 16px; margin-top: 6px; }

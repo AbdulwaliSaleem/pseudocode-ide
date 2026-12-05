@@ -3,6 +3,7 @@
 Newest first. Add a line for every change you push (date, then what changed for the user). Git history has the detail.
 
 ## 2026-12-05
+- Phone app: Buddy extras. Practice questions (pick a topic, short or 15 marks), Use my question (paste a question and its mark scheme), Mark my answer (runs the tests, then marks point by point), and Past papers links. The question opens as a new program with starter code and tests, and the Code tab shows a link back to it. Buddy answers now show headings, lists, tables and links.
 - Phone app: Files (see, edit, rename, share and delete the text files programs use), View JavaScript, and Share program (a link that opens the program on the website). All in the ⋯ menu.
 - Phone app: Tests (⋯ menu → Tests). Run all tests with contest-style verdicts (Accepted, Wrong answer, Runtime error, Time limit), see the first different line, add your own tests, or generate tests from your code that wait for your review. Examples that come with tests, like Rainfall statistics, bring them along.
 - Phone app: debugger and trace table (⋯ menu → Debug and trace table). Step, step over, step out, continue; tap a line number for a red breakpoint dot; a Debug view shows the variables and arrays (changes in yellow), a Paper 2 style trace table (tap a line to see it in the code) and the files on the disk.

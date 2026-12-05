@@ -7,8 +7,11 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { EXAMPLES } from '@/engine/generated/examples';
 import { KEYS, loadJSON, saveJSON } from '@/lib/storage';
 import type { TestCase } from '@/tests/types';
+import type { Task } from '@/practice/types';
 
-export type Program = { id: string; name: string; code: string; input: string; updatedAt: number; tests?: TestCase[] };
+export type Program = { id: string; name: string; code: string; input: string; updatedAt: number; tests?: TestCase[];
+  /** A practice question this program answers (from the Buddy tab). */
+  task?: Task };
 
 type Ctx = {
   loaded: boolean;
@@ -16,8 +19,8 @@ type Ctx = {
   current: Program | null;
   files: Record<string, string>;
   open: (id: string) => void;
-  create: (init?: Partial<Pick<Program, 'name' | 'code' | 'input' | 'tests'>>) => Program;
-  update: (id: string, patch: Partial<Pick<Program, 'name' | 'code' | 'input' | 'tests'>>) => void;
+  create: (init?: Partial<Pick<Program, 'name' | 'code' | 'input' | 'tests' | 'task'>>) => Program;
+  update: (id: string, patch: Partial<Pick<Program, 'name' | 'code' | 'input' | 'tests' | 'task'>>) => void;
   remove: (id: string) => void;
   setFiles: (files: Record<string, string>) => void;
 };
@@ -59,14 +62,14 @@ export function ProgramsProvider({ children }: { children: React.ReactNode }) {
 
   const open = useCallback((id: string) => setCurrentId(id), []);
 
-  const create = useCallback((init?: Partial<Pick<Program, 'name' | 'code' | 'input' | 'tests'>>) => {
-    const p: Program = { id: newId(), name: init?.name ?? 'untitled.pseudo', code: init?.code ?? '', input: init?.input ?? '', updatedAt: Date.now(), tests: init?.tests ?? [] };
+  const create = useCallback((init?: Partial<Pick<Program, 'name' | 'code' | 'input' | 'tests' | 'task'>>) => {
+    const p: Program = { id: newId(), name: init?.name ?? 'untitled.pseudo', code: init?.code ?? '', input: init?.input ?? '', updatedAt: Date.now(), tests: init?.tests ?? [], task: init?.task };
     setPrograms((list) => [p, ...list]);
     setCurrentId(p.id);
     return p;
   }, []);
 
-  const update = useCallback((id: string, patch: Partial<Pick<Program, 'name' | 'code' | 'input' | 'tests'>>) => {
+  const update = useCallback((id: string, patch: Partial<Pick<Program, 'name' | 'code' | 'input' | 'tests' | 'task'>>) => {
     setPrograms((list) => list.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: Date.now() } : p)));
   }, []);
 

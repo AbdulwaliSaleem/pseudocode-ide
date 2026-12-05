@@ -109,6 +109,8 @@ Overview: [mobile.md](mobile.md).
   Tests (⋯ → Tests; `mobile/src/app/tests.tsx`, tests saved on each program) with the same verdicts and generated tests as the website.
   Files (`mobile/src/app/files.tsx`), View JavaScript (`javascript.tsx`) and Share program (`mobile/src/lib/shareLink.ts`, the
   website's `#p=` link format, so it opens on the website).
+  Buddy extras (`mobile/src/practice/`, `mobile/src/app/practice.tsx`, `question.tsx`, `mobile/src/buddy/papers.ts`): practice
+  questions, Use my question (pasted text; photos and PDFs are website-only), Mark my answer, past paper links.
 
 ## Privacy and account deletion
 

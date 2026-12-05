@@ -4,7 +4,7 @@
  * website's /api/buddy with the open program's code and its last run error (src/buddy/api.ts).
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useNavigation } from 'expo-router';
+import { router, useNavigation } from 'expo-router';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
@@ -14,6 +14,8 @@ import {
 import { askBuddy, type ChatMsg } from '@/buddy/api';
 import { getLastError } from '@/buddy/lastRun';
 import { Markdown } from '@/buddy/Markdown';
+import { isPaperQuery, pastPapers } from '@/buddy/papers';
+import { usePractice } from '@/practice/usePractice';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { PERSONAS } from '@/engine/generated/personas';
 import { usePrograms } from '@/state/ProgramsProvider';
@@ -48,12 +50,36 @@ export default function BuddyScreen() {
     ) : undefined });
   }, [navigation, face, persona.name, msgs.length, c.text2]);
 
+  const { markPractice } = usePractice();
+
+  const say = (who: ChatMsg['who'], t: string) => setMsgs((m) => [...m, { who, text: t }]);
+
+  // Extras from the website's buddy: past papers, practice questions, and marking the answer to one.
+  const papers = () => { say('user', 'Past papers'); say('buddy', pastPapers('past papers')); };
+  const markMine = async () => {
+    if (busy || !current) return;
+    say('user', 'Mark my answer');
+    if (!current.task) { say('buddy', 'Open the program with your answer first, or tap **Practice question** to get a question.'); return; }
+    setBusy(true);
+    try {
+      const r = await markPractice(current);
+      const pct = r.outOf ? r.score / r.outOf : 0;
+      say('buddy', `${pct >= 0.85 ? 'Excellent work!' : pct >= 0.5 ? "Good effort, that's a solid answer." : "Let's improve it together."} You got **${r.score} out of ${r.outOf}**${r.total ? ` and passed ${r.passed} of ${r.total} tests` : ''}. Each marking point, with what to improve, is on the question screen.`);
+      router.push('/question');
+    } catch (e) {
+      say('buddy', (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const send = async (q: string) => {
     const question = q.trim();
     if (!question || busy) return;
     const history = msgs;
     setMsgs((m) => [...m, { who: 'user', text: question }]);
     setText('');
+    if (isPaperQuery(question)) { say('buddy', pastPapers(question)); return; }
     setBusy(true);
     try {
       const answer = await askBuddy({ question, code: current?.code ?? '', error: getLastError(current?.id), history, persona });
@@ -104,6 +130,14 @@ export default function BuddyScreen() {
           </View>
         )}
       </ScrollView>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+        style={{ flexGrow: 0, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }} contentContainerStyle={styles.extras}>
+        {current?.task && <Extra icon="ribbon-outline" label="Mark my answer" onPress={markMine} />}
+        {current?.task && <Extra icon="document-text-outline" label="My question" onPress={() => router.push('/question')} />}
+        <Extra icon="bulb-outline" label="Practice question" onPress={() => router.push('/practice')} />
+        <Extra icon="clipboard-outline" label="Use my question" onPress={() => router.push({ pathname: '/practice', params: { mode: 'mine' } })} />
+        <Extra icon="library-outline" label="Past papers" onPress={papers} />
+      </ScrollView>
       <View style={[styles.bar, { borderTopColor: c.line, backgroundColor: c.panel }]}>
         <TextInput
           value={text}
@@ -125,6 +159,16 @@ export default function BuddyScreen() {
         </Pressable>
       </View>
     </View>
+  );
+}
+
+function Extra({ icon, label, onPress }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; onPress: () => void }) {
+  const { colors: c } = useSettings();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" style={[styles.extra, { borderColor: c.line2, backgroundColor: c.panel2 }]}>
+      <Ionicons name={icon} size={16} color={c.accent} />
+      <Text style={{ color: c.text, fontSize: 13.5, fontWeight: '600' }}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -150,6 +194,8 @@ const styles = StyleSheet.create({
   small: { fontSize: 14, lineHeight: 20 },
   quick: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4, paddingLeft: 42 },
   chip: { borderWidth: 1, borderRadius: 18, paddingHorizontal: 14, minHeight: 40, justifyContent: 'center' },
+  extras: { flexDirection: 'row', gap: 8, paddingHorizontal: 8, paddingVertical: 6 },
+  extra: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 18, paddingHorizontal: 12, minHeight: 38 },
   bar: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, padding: 8, borderTopWidth: StyleSheet.hairlineWidth },
   input: { flex: 1, borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10, fontSize: 15.5, maxHeight: 120, minHeight: 44 },
   send: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },

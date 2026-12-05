@@ -29,7 +29,7 @@ new kind of data, update this file, the privacy policy and the Play form togethe
 | Personal info → User IDs (username) | Yes | No | Optional | App functionality, Account management |
 | Personal info → Other info (country, student/teacher) | Yes | No | Optional | App functionality |
 | App activity → Other user-generated content (hand-ins, badge progress) | Yes | No | Optional | App functionality |
-| App activity → Other user-generated content (questions and code sent to the Buddy) | Yes, processed ephemerally | No | Optional (only when you ask the Buddy) | App functionality |
+| App activity → Other user-generated content (questions and code sent to the Buddy, practice questions pasted in, answers sent for marking) | Yes, processed ephemerally | No | Optional (only when you ask the Buddy) | App functionality |
 | App info and performance → Crash logs, Diagnostics | Yes (once Sentry is switched on) | No | Not optional | Analytics (crash fixing) |
 
 Notes for the form:

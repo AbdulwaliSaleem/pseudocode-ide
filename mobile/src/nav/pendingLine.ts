@@ -7,7 +7,12 @@ import { router } from 'expo-router';
 let pending: number | null = null;
 export function goToCodeLine(line: number) {
   pending = line;
-  if (router.canGoBack()) router.back();
+  goToCode();
+}
+/** Back to the Code tab from a screen on top of the tabs (navigate alone can open a second copy of the tabs). */
+export function goToCode() {
+  if (router.canDismiss()) router.dismissAll();
+  else if (router.canGoBack()) router.back();
   router.navigate('/');
 }
 export function takePendingLine(): number | null { const l = pending; pending = null; return l; }

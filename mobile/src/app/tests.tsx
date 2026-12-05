@@ -12,6 +12,7 @@ import { AccessibilityInfo, Alert, Pressable, ScrollView, StyleSheet, Text, Text
 
 import { Button } from '@/components/ui';
 import { useEngine } from '@/engine/EngineProvider';
+import { runCase, splitInput, type CaseRun } from '@/engine/runCase';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { goToCodeLine } from '@/nav/pendingLine';
 import { usePrograms } from '@/state/ProgramsProvider';
@@ -21,11 +22,9 @@ import { judge, normOut, tid, VERDICT, type TestCase, type TestResult } from '@/
 import { MONO, type Palette } from '@/theme/colors';
 
 const fmtMs = (ms: number) => (ms < 1000 ? `${Math.max(1, Math.round(ms))} ms` : `${(ms / 1000).toFixed(2)} s`);
-const now = () => Date.now();
 const RUN_MS = 6000;
 const GEN_MS = 5000;
 
-type CaseRun = { ok: boolean; phase?: string; error?: { message: string; line: number }; out: string; ms: number; tle: boolean; inputs: string[]; counts?: Record<string, number> | null; tooMuch?: boolean };
 
 export default function TestsScreen() {
   const { colors: c, settings } = useSettings();
@@ -52,22 +51,7 @@ export default function TestsScreen() {
     return n;
   });
 
-  /** Runs the program once, stopping it after `ms` (the engine's Stop restarts the runner). */
-  const runCase = async (stdin: string[], ms: number, spec?: object): Promise<CaseRun> => {
-    let out = '';
-    let tle = false;
-    const t0 = now();
-    const timer = setTimeout(() => { tle = true; engine.stop(); }, ms);
-    const r = await engine.run(
-      { code, stdin, files, strict: settings.strict, interactive: false, spec },
-      { onOutput: (t) => { out += t; }, onInputRequest: () => {} },
-    );
-    clearTimeout(timer);
-    return {
-      ok: r.ok, phase: r.ok ? undefined : r.phase, error: r.ok ? undefined : r.error, out, ms: r.ms ?? now() - t0,
-      tle, inputs: r.inputs ?? [], counts: r.counts, tooMuch: r.tooMuch,
-    };
-  };
+  const exec = (stdin: string[], ms: number, spec?: object) => runCase(engine, { code, stdin, files, strict: settings.strict, ms, spec });
 
   const toResult = (m: CaseRun, expected: string | null): TestResult => {
     if (m.tle) return { verdict: 'tle', ms: m.ms, out: m.out };
@@ -78,8 +62,7 @@ export default function TestsScreen() {
 
   const runOne = async (t: TestCase) => {
     setResult(t.id, { verdict: 'running' });
-    const text = (t.input || '').replace(/\r\n/g, '\n');
-    const m = await runCase(text === '' ? [] : text.replace(/\n$/, '').split('\n'), RUN_MS);
+    const m = await exec(splitInput(t.input), RUN_MS);
     const r = toResult(m, t.expected || '');
     setResult(t.id, r);
     return r;
@@ -137,13 +120,13 @@ export default function TestsScreen() {
     setBusy('Reading your code…');
     try {
       const first = { kind: 'typical', seed: 1, name: an.analysis.vars.length ? 'Typical values' : 'Run with no input' };
-      const probe = await runCase([], GEN_MS, first);
+      const probe = await exec([], GEN_MS, first);
       let specs: { name: string }[] = [first];
       if (an.analysis.vars.length) specs = (await engine.analyze(code, probe.counts ?? {}))?.plan ?? [first];
       const made = [{ spec: specs[0], m: probe }];
       for (let i = 1; i < specs.length; i++) {
         setBusy(`Generating ${i + 1} of ${specs.length}…`);
-        made.push({ spec: specs[i], m: await runCase([], GEN_MS, specs[i]) });
+        made.push({ spec: specs[i], m: await exec([], GEN_MS, specs[i]) });
       }
       // Replace earlier generated tests that were never reviewed; keep everything else.
       const keep = tests.filter((t) => !(t.auto && t.review));

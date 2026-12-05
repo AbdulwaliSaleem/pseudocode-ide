@@ -29,13 +29,15 @@ new kind of data, update this file, the privacy policy and the Play form togethe
 | Personal info → User IDs (username) | Yes | No | Optional | App functionality, Account management |
 | Personal info → Other info (country, student/teacher) | Yes | No | Optional | App functionality |
 | App activity → Other user-generated content (hand-ins, badge progress) | Yes | No | Optional | App functionality |
+| App activity → Other user-generated content (questions and code sent to the Buddy) | Yes, processed ephemerally | No | Optional (only when you ask the Buddy) | App functionality |
 | App info and performance → Crash logs, Diagnostics | Yes (once Sentry is switched on) | No | Not optional | Analytics (crash fixing) |
 
 Notes for the form:
 - "Shared" means sent to a third party for *their* use. Supabase, Vercel, Google Gemini and Sentry process data **on our
   behalf** (service providers), which Play doesn't count as sharing.
 - Programs and settings saved only on the phone are not "collected" (they never leave the device).
-- AI features send the question and code to our server and Google Gemini to make the answer and are not stored. The app
-  doesn't have AI features yet; when they're added, add "App activity → Other user-generated content: App functionality,
-  processed ephemerally".
+- The Buddy tab sends the question, the open program's code and its last error to our server and Google Gemini to make
+  the answer. Nothing is stored, so tick "processed ephemerally" for that row.
+- Accounts can be created in the app (Account → Create an account), so answer "Yes" to "Can users create an account
+  in your app?" and give the delete-account web link.
 - No location, contacts, photos, files, audio, device IDs or advertising ID are collected.

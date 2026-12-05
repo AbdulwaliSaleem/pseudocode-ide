@@ -52,10 +52,14 @@ FOR I ← 1 TO 5
     OUTPUT I, ". ", Scores[I]
 NEXT I`;
 
+const BUDDY_ANSWER = "Hoo, good question. Your array is `Marks[1:5]`, but the loop on line 4 goes up to **6**. On the last turn the program tries to use `Marks[6]`, which doesn't exist.\n\nChange the loop so it stops at the last index:\n```\nFOR I ← 1 TO 5\n```\nRun it again and the total will work.";
+
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 async function session(scheme) {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, colorScheme: scheme });
   const p = await ctx.newPage();
+  // A fixed buddy answer for the screenshot (the real one comes from Gemini through the website).
+  await p.route('**/api/buddy', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ answer: BUDDY_ANSWER }) }));
   await p.goto('http://localhost:5810/');
   await p.waitForTimeout(1500);
   return p;
@@ -89,6 +93,11 @@ await p.waitForTimeout(400);
 await p.getByRole('button', { name: 'Run' }).click();
 await p.waitForTimeout(1000);
 await shot(p, '03-error');
+await p.locator('a[role=tab][href="/buddy"]').click();
+await p.waitForTimeout(600);
+await p.getByText("Why doesn't my code work?").click();
+await p.waitForTimeout(1200);
+await shot(p, '07-buddy');
 await p.getByRole('tab', { name: /Examples/ }).click();
 await p.waitForTimeout(600);
 await shot(p, '04-examples');
@@ -106,6 +115,11 @@ await editor(l).evaluate((el) => { el.setSelectionRange(0, 0); el.blur(); });
 await toTop(l);
 await l.waitForTimeout(300);
 await shot(l, '06-light');
+await l.locator('a[role=tab][href="/account"]').click();
+await l.waitForTimeout(800);
+await l.getByText('Theme', { exact: true }).evaluate((el) => el.scrollIntoView({ block: 'start' }));
+await l.waitForTimeout(400);
+await shot(l, '08-themes');
 
 await browser.close();
 server.close();

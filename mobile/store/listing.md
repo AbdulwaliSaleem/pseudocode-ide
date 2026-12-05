@@ -9,7 +9,7 @@ Graphics in this folder are made by `scripts/store-screenshots.mjs` + `scripts/s
 | Short description (max 80) | Write, run and fix O Level 2210 and IGCSE 0478 pseudocode on your phone. |
 | App icon (512×512) | `store/icon-512.png` |
 | Feature graphic (1024×500) | `store/feature-graphic.png` |
-| Phone screenshots (2–8, 1080×1920) | `store/screenshots/01-code.png` … `06-light.png` (not the `raw/` folder) |
+| Phone screenshots (2–8, 1080×1920) | `store/screenshots/01-code.png` … `08-themes.png` (not the `raw/` folder) |
 | Category | Education |
 | Tags | Education, Programming / Coding, Study tools |
 | Contact email | (your support email) |
@@ -40,13 +40,19 @@ FIX MISTAKES FAST
 • Problems are checked while you type
 • Tap "Show line" to jump straight to the problem
 
+ASK YOUR BUDDY
+• Stuck? The compiler buddy explains your error, gives a hint or answers any pseudocode question (AI)
+• It sees the program you have open, so you don't have to copy anything
+• It gives hints instead of doing your work for you
+
 LEARN AS YOU GO
 • Example programs for every topic: totalling, validation, bubble sort, linear search, 2D arrays, string handling, files and more
 • The full syntax guide, with snippets you can insert into your code
 
 YOUR WORK, YOUR PHONE
 • Works offline: programs are saved on your phone
-• Sign in with your PseudoIDE account from pseudocodecompiler.vercel.app (optional)
+• Create a free account in the app or sign in with your PseudoIDE website account (optional)
+• 16 themes, from Midnight and Daylight to Ocean Depths and Neon Arcade, each with its own buddy character
 • No ads
 
 PseudoIDE is an independent study tool. It follows the published Cambridge pseudocode guide but is not made, approved or endorsed by Cambridge University Press & Assessment.
@@ -55,5 +61,5 @@ PseudoIDE is an independent study tool. It follows the published Cambridge pseud
 ## What's new (first release)
 
 ```
-First release: write and run O Level 2210 / IGCSE 0478 pseudocode with syntax colours, a key row for ← and keywords, plain-English errors, examples and the full syntax guide.
+First release: write and run O Level 2210 / IGCSE 0478 pseudocode with syntax colours, a key row for ← and keywords, plain-English errors, examples, the full syntax guide, an AI compiler buddy and 16 themes.
 ```

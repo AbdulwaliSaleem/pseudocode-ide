@@ -27,6 +27,8 @@ CAPTIONS = [
     ("04-examples", "Examples for every", "exam topic"),
     ("05-guide", "The whole syntax guide,", "one tap to insert"),
     ("06-light", "Light or dark,", "your choice"),
+    ("07-buddy", "Stuck? Ask your", "compiler buddy"),
+    ("08-themes", "16 themes,", "each with its own buddy"),
 ]
 
 

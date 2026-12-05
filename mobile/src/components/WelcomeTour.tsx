@@ -57,7 +57,7 @@ const PAGES: Page[] = [
   },
   {
     title: 'Fix mistakes fast',
-    body: 'Errors tell you the line and what went wrong, in plain English. Tap "Show line" to jump there. Examples and the syntax guide are one tap away.',
+    body: 'Errors tell you the line and what went wrong, in plain English. Tap "Show line" to jump there. Still stuck? Ask your buddy in the Buddy tab.',
     art: (c) => (
       <View style={[styles.err, { backgroundColor: c.errSoft, borderColor: c.err }]}>
         <Text style={{ color: c.err, fontWeight: '700', fontSize: 12.5, letterSpacing: 0.5 }}>RUNTIME ERROR · LINE 4</Text>

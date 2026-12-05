@@ -5,6 +5,7 @@ import * as Linking from 'expo-linking';
 import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
+import { PasswordInput } from '@/components/PasswordInput';
 import { ThemePicker } from '@/components/ThemePicker';
 import { Button, Card } from '@/components/ui';
 import { PRIVACY_URL, SITE_URL } from '@/lib/config';
@@ -112,7 +113,7 @@ export default function AccountScreen() {
               <TextInput value={login} onChangeText={setLogin} style={field} autoCapitalize="none" autoCorrect={false}
                 autoComplete="username" textContentType="username" placeholder="you@example.com" placeholderTextColor={c.muted} />
               <Text style={label}>Password</Text>
-              <TextInput value={password} onChangeText={setPassword} style={field} secureTextEntry autoComplete="current-password"
+              <PasswordInput value={password} onChangeText={setPassword} style={field} autoComplete="current-password"
                 textContentType="password" onSubmitEditing={doSignIn} returnKeyType="go" placeholder="Password" placeholderTextColor={c.muted} />
               {!!msg && <Text style={{ color: c.err }}>{msg}</Text>}
               <Button label="Sign in" kind="accent" onPress={doSignIn} busy={busy} />

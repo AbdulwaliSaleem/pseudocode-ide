@@ -12,6 +12,7 @@ import {
   type TextInputProps,
 } from 'react-native';
 
+import { PasswordInput } from '@/components/PasswordInput';
 import { Button, Card, Segmented } from '@/components/ui';
 import { COUNTRIES } from '@/engine/generated/countries';
 import { PRIVACY_URL } from '@/lib/config';
@@ -48,10 +49,12 @@ export default function SignUpScreen() {
     else router.back();
   };
 
-  const field = (label: string, value: string, onChange: (v: string) => void, props: TextInputProps = {}) => (
+  const field = (label: string, value: string, onChange: (v: string) => void, props: TextInputProps = {}, password = false) => {
+    const Input = password ? PasswordInput : TextInput;
+    return (
     <View style={{ gap: 6, flex: 1 }}>
       <Text style={[styles.label, { color: c.text2 }]}>{label}</Text>
-      <TextInput
+      <Input
         value={value}
         onChangeText={onChange}
         placeholderTextColor={c.muted}
@@ -60,7 +63,8 @@ export default function SignUpScreen() {
         {...props}
       />
     </View>
-  );
+    );
+  };
 
   if (sentTo) {
     return (
@@ -104,8 +108,8 @@ export default function SignUpScreen() {
               <Ionicons name="chevron-down" size={18} color={c.text2} />
             </Pressable>
           </View>
-          {field('Password', f.password, set('password'), { secureTextEntry: true, autoComplete: 'new-password', textContentType: 'newPassword', placeholder: 'At least 6 characters' })}
-          {field('Confirm password', confirm, setConfirm, { secureTextEntry: true, autoComplete: 'new-password', textContentType: 'newPassword' })}
+          {field('Password', f.password, set('password'), { autoComplete: 'new-password', textContentType: 'newPassword', placeholder: 'At least 6 characters' }, true)}
+          {field('Confirm password', confirm, setConfirm, { autoComplete: 'new-password', textContentType: 'newPassword' }, true)}
           <View style={styles.agree}>
             <Switch value={agree} onValueChange={setAgree} trackColor={{ true: c.accent }} accessibilityLabel="I am 13 or older and agree to the privacy policy" />
             <Text style={{ color: c.text2, flex: 1, fontSize: 14.5, lineHeight: 20 }}>

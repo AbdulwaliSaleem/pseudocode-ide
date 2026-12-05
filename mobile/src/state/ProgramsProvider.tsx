@@ -6,8 +6,9 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 
 import { EXAMPLES } from '@/engine/generated/examples';
 import { KEYS, loadJSON, saveJSON } from '@/lib/storage';
+import type { TestCase } from '@/tests/types';
 
-export type Program = { id: string; name: string; code: string; input: string; updatedAt: number };
+export type Program = { id: string; name: string; code: string; input: string; updatedAt: number; tests?: TestCase[] };
 
 type Ctx = {
   loaded: boolean;
@@ -15,8 +16,8 @@ type Ctx = {
   current: Program | null;
   files: Record<string, string>;
   open: (id: string) => void;
-  create: (init?: Partial<Pick<Program, 'name' | 'code' | 'input'>>) => Program;
-  update: (id: string, patch: Partial<Pick<Program, 'name' | 'code' | 'input'>>) => void;
+  create: (init?: Partial<Pick<Program, 'name' | 'code' | 'input' | 'tests'>>) => Program;
+  update: (id: string, patch: Partial<Pick<Program, 'name' | 'code' | 'input' | 'tests'>>) => void;
   remove: (id: string) => void;
   setFiles: (files: Record<string, string>) => void;
 };
@@ -58,14 +59,14 @@ export function ProgramsProvider({ children }: { children: React.ReactNode }) {
 
   const open = useCallback((id: string) => setCurrentId(id), []);
 
-  const create = useCallback((init?: Partial<Pick<Program, 'name' | 'code' | 'input'>>) => {
-    const p: Program = { id: newId(), name: init?.name ?? 'untitled.pseudo', code: init?.code ?? '', input: init?.input ?? '', updatedAt: Date.now() };
+  const create = useCallback((init?: Partial<Pick<Program, 'name' | 'code' | 'input' | 'tests'>>) => {
+    const p: Program = { id: newId(), name: init?.name ?? 'untitled.pseudo', code: init?.code ?? '', input: init?.input ?? '', updatedAt: Date.now(), tests: init?.tests ?? [] };
     setPrograms((list) => [p, ...list]);
     setCurrentId(p.id);
     return p;
   }, []);
 
-  const update = useCallback((id: string, patch: Partial<Pick<Program, 'name' | 'code' | 'input'>>) => {
+  const update = useCallback((id: string, patch: Partial<Pick<Program, 'name' | 'code' | 'input' | 'tests'>>) => {
     setPrograms((list) => list.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: Date.now() } : p)));
   }, []);
 

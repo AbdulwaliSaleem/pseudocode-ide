@@ -32,7 +32,7 @@ type EngineApi = {
   /** The JavaScript the engine makes from the program (View JavaScript). */
   compile: (code: string, strict?: boolean) => Promise<{ js?: string; error?: EngineError } | null>;
   /** INPUT analysis + test plan for generated tests (engine.js analyzeInputs / planTests). */
-  analyze: (code: string) => Promise<unknown>;
+  analyze: (code: string, counts?: Record<string, number> | null) => Promise<{ analysis: { vars: unknown[]; usesRandom: boolean }; plan: { name: string }[] | null } | null>;
   format: (code: string) => Promise<string | null>;
 };
 
@@ -168,7 +168,8 @@ export function EngineProvider({ children }: { children: React.ReactNode }) {
   const check = useCallback((code: string, strict?: boolean) => request<CheckResult>({ type: 'check', code, strict }), [request]);
   const format = useCallback((code: string) => request<string>({ type: 'format', code }), [request]);
   const compile = useCallback((code: string, strict?: boolean) => request<{ js?: string; error?: EngineError }>({ type: 'compile', code, strict }), [request]);
-  const analyze = useCallback((code: string) => request<unknown>({ type: 'analyze', code }), [request]);
+  const analyze = useCallback((code: string, counts?: Record<string, number> | null) =>
+    request<{ analysis: { vars: unknown[]; usesRandom: boolean }; plan: { name: string }[] | null }>({ type: 'analyze', code, counts: counts ?? {} }), [request]);
   const debugCmd = useCallback((cmd: 'step' | 'over' | 'out' | 'run', bps: number[], target?: number) => post({ type: 'dbg-cmd', cmd, bps, target: target ?? null }), [post]);
 
   const api = useMemo<EngineApi>(() => ({ ready, running, run, sendInput, stop, check, format, debugCmd, compile, analyze }),

@@ -150,7 +150,7 @@ export const RUNNER_SCRIPT = String.raw`
       }
       if (m.type === "analyze") {
         var plan = null;
-        try { var a = E.analyzeInputs(m.code); plan = { analysis: a, plan: E.planTests ? E.planTests(a) : null }; } catch (err) { plan = null; }
+        try { var a = E.analyzeInputs(m.code); plan = { analysis: a, plan: a.vars.length ? E.planTests(a, m.counts || {}) : null }; } catch (err) { plan = null; }
         send({ type: "analyze-result", id: m.id, result: plan });
         return;
       }

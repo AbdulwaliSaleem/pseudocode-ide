@@ -254,6 +254,7 @@ export default function CodeScreen() {
   /** The "More" menu (⋯ on the Code header). Same tools as the website's toolbar, phone-sized. */
   const moreActions: SheetAction[] = [
     { icon: 'bug-outline', label: 'Debug and trace table', hint: 'Step through line by line and watch the variables', onPress: startDebug },
+    { icon: 'checkmark-done-outline', label: `Tests${current.tests?.length ? ` (${current.tests.length})` : ''}`, hint: 'Check the output for set inputs, or make tests from your code', onPress: () => router.push('/tests') },
     { icon: 'git-network-outline', label: 'Flowchart', hint: 'Draw this program with Cambridge symbols', onPress: () => router.push('/flowchart') },
     { icon: 'color-wand-outline', label: 'Format code', hint: 'Indent it the exam way', onPress: format },
     { icon: 'help-circle-outline', label: 'Syntax guide', hint: 'Every keyword, with examples to insert', onPress: () => router.push('/reference') },

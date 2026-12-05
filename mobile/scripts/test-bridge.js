@@ -122,5 +122,18 @@ const output = (msgs, runId) => msgs.filter((x) => x.type === "out" && x.runId =
     ok("runs to a breakpoint and compiles to JavaScript");
   }
 
+  { // generated tests: analyze, then run with a spec (the engine picks the INPUT values)
+    const b = boot();
+    const code = "DECLARE N : INTEGER\nINPUT N\nIF N > 10 THEN\n    OUTPUT \"big\"\nELSE\n    OUTPUT \"small\"\nENDIF";
+    b.send({ type: "run", runId: 8, code, stdin: [], spec: { kind: "typical", seed: 1, name: "Typical values" } });
+    const gin = await until(b.msgs, (x) => x.type === "gin");
+    const d = await until(b.msgs, (x) => x.type === "done" && x.runId === 8);
+    assert.strictEqual(d.ok, true); assert.ok(gin.v !== undefined && d.counts, "records inputs and counts");
+    b.send({ type: "analyze", id: 11, code, counts: d.counts });
+    const a = await until(b.msgs, (x) => x.type === "analyze-result");
+    assert.ok(a.result && a.result.analysis.vars.length === 1 && a.result.plan.length >= 3, "plans several tests");
+    ok("generates test inputs and a test plan");
+  }
+
   console.log(`Bridge tests: ${pass} passed`);
 })().catch((e) => { console.error("✗", e.message); process.exit(1); });

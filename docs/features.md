@@ -106,6 +106,7 @@ Overview: [mobile.md](mobile.md).
   `mobile/scripts/sync-engine.js`, so run `npm run sync-engine` in `mobile/` after changing either.
   Debugger and trace table (⋯ → Debug and trace table; `mobile/src/debug/`, Debug view on the Code tab, breakpoints by
   tapping a line number), driven by the same debug protocol as the website's worker (`mobile/src/engine/runnerScript.ts`).
+  Tests (⋯ → Tests; `mobile/src/app/tests.tsx`, tests saved on each program) with the same verdicts and generated tests as the website.
 
 ## Privacy and account deletion
 

@@ -7,6 +7,7 @@ import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 import { EXAMPLES } from '@/engine/generated/examples';
 import type { Example } from '@/engine/types';
 import { usePrograms } from '@/state/ProgramsProvider';
+import { tid } from '@/tests/types';
 import { useTheme } from '@/state/SettingsProvider';
 
 export default function ExamplesScreen() {
@@ -20,7 +21,11 @@ export default function ExamplesScreen() {
   }, []);
 
   const open = (e: Example) => {
-    create({ name: `${e.id}.pseudo`, code: e.code, input: e.input ?? '' });
+    create({
+      name: `${e.id}.pseudo`, code: e.code, input: e.input ?? '',
+      // Examples like Rainfall statistics come with tests, as on the website.
+      tests: (e.tests ?? []).map((t, i) => ({ id: tid(), name: t.name || `Test ${i + 1}`, input: t.input, expected: t.expected })),
+    });
     router.navigate('/');
   };
 

@@ -18,7 +18,7 @@ type BtnProps = {
 
 export function Button({ label, onPress, kind = 'plain', icon, disabled, busy, style, small, accessibilityLabel }: BtnProps) {
   const c = useTheme();
-  const bg = kind === 'accent' ? c.accent : kind === 'danger' ? c.errSoft : c.panel2;
+  const bg = kind === 'accent' ? c.accentBtn : kind === 'danger' ? c.errSoft : c.panel2;
   const fg = kind === 'accent' ? c.onAccent : kind === 'danger' ? c.err : c.text;
   return (
     <Pressable
@@ -71,12 +71,13 @@ export function Card({ children, style }: { children: React.ReactNode; style?: S
 }
 
 const styles = StyleSheet.create({
-  btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1 },
-  small: { height: 32, paddingHorizontal: 10, borderRadius: 8 },
+  // Touch targets: 44+ high (Apple 44pt, Android 48dp with the surrounding gap). See docs/ACCESSIBILITY.md.
+  btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 46, paddingHorizontal: 16, borderRadius: 11, borderWidth: 1 },
+  small: { height: 40, paddingHorizontal: 12, borderRadius: 9 },
   btnText: { fontSize: 15, fontWeight: '600' },
-  smallText: { fontSize: 13 },
+  smallText: { fontSize: 14 },
   seg: { flexDirection: 'row', borderWidth: 1, borderRadius: 12, padding: 3, gap: 3 },
-  segItem: { flex: 1, height: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 },
+  segItem: { flex: 1, height: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 },
   segText: { fontSize: 13.5, fontWeight: '600' },
   dot: { width: 7, height: 7, borderRadius: 4 },
   card: { borderWidth: 1, borderRadius: 14, padding: 14, gap: 10 },

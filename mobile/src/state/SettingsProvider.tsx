@@ -15,9 +15,13 @@ export type Settings = {
   interactive: boolean;
   /** Turn "<-" into "←" while typing. */
   autoArrow: boolean;
+  /** Coloured code. Off = plain text editor (a fallback if colours ever misalign on a phone). */
+  highlight: boolean;
+  /** The first-run welcome tour has been seen. */
+  onboarded: boolean;
 };
 
-export const DEFAULT_SETTINGS: Settings = { theme: 'system', fontSize: 14, strict: false, interactive: true, autoArrow: true };
+export const DEFAULT_SETTINGS: Settings = { theme: 'system', fontSize: 14, strict: false, interactive: true, autoArrow: true, highlight: true, onboarded: false };
 
 type Ctx = { settings: Settings; update: (patch: Partial<Settings>) => void; colors: Palette; loaded: boolean };
 const SettingsContext = createContext<Ctx | null>(null);

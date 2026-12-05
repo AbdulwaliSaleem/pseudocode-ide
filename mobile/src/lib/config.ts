@@ -28,3 +28,7 @@ export function getSupabaseConfig(): Promise<SupabaseConfig | null> {
     });
   return cached;
 }
+
+/** Public pages on the website that the stores and the app link to. */
+export const PRIVACY_URL = `${SITE_URL}/privacy.html`;
+export const DELETE_ACCOUNT_URL = `${SITE_URL}/delete-account.html`;

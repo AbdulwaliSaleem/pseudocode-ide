@@ -147,6 +147,12 @@ Both are Vercel Node functions (CommonJS `module.exports = handler`). `tools/ser
 - `mobile/` is a separate Expo app that bundles a copy of `js/engine.js` and `js/examples.js` and runs the engine in a
   hidden WebView. See [mobile.md](mobile.md) and [mobile/AGENTS.md](../mobile/AGENTS.md).
 
+## Legal pages
+
+- `privacy.html` and `delete-account.html` are standalone pages with `css/legal.css`. They don't load `js/app.js`.
+  `delete-account.html` gets the Supabase URL and anon key from `/api/config`, loads supabase-js from jsDelivr, and
+  doesn't keep the session (`persistSession: false`).
+
 ## Assets
 
 - `assets/brand/` holds the logo, the favicons and `og-image.png` (the link preview), plus the PWA icons

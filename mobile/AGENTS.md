@@ -43,11 +43,15 @@ npm start                   # sync engine + start Expo; scan the QR code with Ex
 npm run verify              # everything CI runs: check-engine, test:bridge, typecheck, lint
 npm run sync-engine         # copy ../js/engine.js + ../js/examples.js into src/engine/generated/
 npm run test:bridge         # runs the WebView bridge script in Node against the real engine
+npm run test:editor         # syntax colouring + undo/redo logic
+node scripts/e2e-web.mjs    # end-to-end checks in Chrome against the web build (docs/TESTING.md)
 npx expo install <package>  # ALWAYS use this (not npm install <pkg>) so versions match the SDK
 npx expo-doctor             # diagnose dependency/config problems
 ```
 
-Run `npm run verify` before you say a task is done. There is no device in CI, so also say what you could not test on a phone.
+Run `npm run verify` before you say a task is done. For UI changes also run the web end-to-end check
+(`docs/TESTING.md`): the app runs in a desktop browser with the real engine. There is no device in CI, so also say
+what you could not test on a phone.
 
 ## Layout
 
@@ -56,15 +60,26 @@ mobile/
   AGENTS.md            ← you are here (CLAUDE.md just points here)
   README.md            ← human quick start (run on your phone, build, publish)
   app.json             ← app name, ids (com.abdulwalisaleem.pseudoide), icons, splash, plugins
-  eas.json             ← EAS build profiles: preview (APK to share), production (store builds)
+  eas.json             ← EAS build profiles: preview (APK to share), production (store builds), update channels
+  metro.config.js      ← Sentry's Expo Metro config (source map Debug IDs)
+  store/               ← Play listing text, feature graphic, icon, framed screenshots (raw/ = unframed)
   .env.example         ← optional overrides (EXPO_PUBLIC_* only, never secrets)
   assets/              ← app icon, adaptive icon layers, splash (made from ../assets/brand/icon-master.png)
   scripts/
-    sync-engine.js     ← copies the shared engine/examples in (and --check for CI)
+    sync-engine.js     ← copies the shared engine/examples/keyword lists in (and --check for CI)
     test-bridge.js     ← Node test of the WebView bridge script
+    test-editor.js     ← Node test of highlight.ts and history.ts (TypeScript via Babel)
+    e2e-web.mjs        ← Chrome end-to-end checks against the web build
+    store-screenshots.mjs, store-frames.py ← make the store screenshots and graphics
   docs/
     ENGINE-BRIDGE.md   ← how code runs (WebView), protocol, how to add engine features
     STORE-RELEASE.md   ← step-by-step Play Store + App Store release (accounts, EAS, testing rules)
+    DATA-SAFETY.md     ← Play Console Data safety / App content answers (keep in step with ../privacy.html)
+    UPDATES.md         ← over-the-air updates (expo-updates / EAS Update)
+    MONITORING.md      ← crash reporting (Sentry) and how to switch it on
+    ACCESSIBILITY.md   ← touch target, contrast and screen-reader rules
+    TESTING.md         ← automated checks, browser e2e, cheap-Android checklist
+    MONETIZATION.md    ← plan for earning without ads (not built yet)
     ROADMAP.md         ← what's done, what's next, known limitations
   src/
     app/               ← Expo Router screens (every file is a route)
@@ -77,13 +92,17 @@ mobile/
       reference.tsx       ← syntax guide modal (Insert / Copy snippets)
     engine/
       EngineProvider.tsx  ← hidden WebView + useEngine() (run, stop, sendInput, check, format)
+      HiddenWebView.tsx / .web.tsx ← the WebView on phones / a sandboxed iframe on web (tests, screenshots)
       runnerScript.ts     ← JS that runs inside the WebView (plain JS in a string)
       runnerHtml.ts       ← builds the WebView page
       types.ts            ← shared types (errors, messages, examples)
       generated/          ← AUTO-GENERATED copies of the website's engine/examples. Do not edit.
-    components/        ← CodeEditor, Console, SymbolBar, ui (Button, Segmented, Card)
+    editor/            ← highlight.ts (syntax colours), history.ts (undo/redo): pure logic, unit tested
+    components/        ← CodeEditor (colour overlay + gutter), Console, SymbolBar (key row + undo/redo), CodeText,
+                         WelcomeTour, CrashScreen, ui (Button, Segmented, Card)
     state/             ← SettingsProvider (theme), ProgramsProvider (saved programs, files), AuthProvider
-    lib/               ← config (site URL, Supabase config), supabase client, storage keys, insertBus
+    lib/               ← config (site/privacy URLs, Supabase config), supabase client, storage keys, insertBus,
+                         monitoring (Sentry)
     theme/colors.ts    ← dark/light palettes copied from ../css/style.css
 ```
 
@@ -98,7 +117,14 @@ mobile/
 - **Never create or edit `ios/` or `android/`.** They are generated (Continuous Native Generation). Configure
   native things in `app.json` / config plugins. Both folders are git-ignored.
 - Routes in `src/app/` only; everything else outside it. Import with the `@/` alias (`@/components/ui`).
-- Colours only from `useTheme()` (`src/theme/colors.ts`), never hard-coded in screens.
+- Colours only from `useTheme()` (`src/theme/colors.ts`), never hard-coded in screens. Filled buttons use `accentBtn`.
+  Follow `docs/ACCESSIBILITY.md` (44+ touch targets, AA contrast, labels on icon buttons).
+- **The editor overlay** (`CodeEditor.tsx`): the TextInput's text is transparent and a coloured `<Text>` sits under it.
+  Both must keep identical font, size, line height and padding, and the TextInput must not wrap or scroll by itself.
+  Read the comment at the top of the file before touching it, and re-run `npm run test:editor` (tokens must rebuild
+  every line exactly) plus the web e2e check.
+- Privacy: never send user code, input or output to Sentry or anywhere else. If you add any SDK or data flow, update
+  `../privacy.html`, `docs/DATA-SAFETY.md` and the Play form together.
 - Copy for students: short, plain, friendly English, the same voice as the website. Error text comes from the engine.
 - TypeScript strict, `npm run lint` clean (the React Compiler lint rules are on: no ref writes during render,
   no synchronous setState in effects).
@@ -107,6 +133,8 @@ mobile/
 
 ## Data and accounts
 
+- Account deletion: Account → Delete my account calls `delete_my_account()` (migration 004); the web page is
+  `../delete-account.html`. Both are required by Google Play and Apple.
 - Programs, settings and virtual files are stored on the phone with AsyncStorage. Keys are in `src/lib/storage.ts`
   (`pseudoide.*.v1`). If you change a stored shape, bump the key's version and migrate the old data.
 - Accounts use the **same Supabase project and tables as the website** (`../supabase/schema.sql`, row level
@@ -133,5 +161,9 @@ When you finish a change in `mobile/`:
 
 ## Change log
 
+- 2026-12-05: Launch must-haves: privacy policy + Data safety answers, account deletion (app, web, migration 004),
+  undo/redo, syntax colours + line numbers, Sentry crash reporting + crash screen, welcome tour, expo-updates,
+  accessibility pass, Android Back, output batching, new adaptive icon, store listing assets, web test build + e2e
+  script, docs (UPDATES, MONITORING, ACCESSIBILITY, TESTING, DATA-SAFETY, MONETIZATION).
 - 2026-12-04: Created the app: Expo SDK 58, WebView engine bridge, Code/Examples/Programs/Account tabs, syntax guide,
   Supabase sign-in, EAS config, CI, docs.

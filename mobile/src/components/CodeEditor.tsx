@@ -1,16 +1,27 @@
 /**
- * The code editor: a monospace multi-line TextInput (no syntax colouring yet, see docs/ROADMAP.md).
+ * The phone code editor: syntax colours, line numbers, current-line and error-line marks, no line wrapping.
  *
- * - Turns "<-" into "←" as you type (setting: autoArrow).
- * - insert(text) puts text at the cursor; a "|" in the text marks where the cursor ends up.
- * - goToLine(n) moves the cursor to the start of line n (used by "Show line" on errors).
- * - Reports the cursor's line number so the screen can show "Ln 12".
+ * How it works (read before changing): a TextInput with TRANSPARENT text sits exactly on top of a coloured <Text>
+ * (the "overlay") built from src/editor/highlight.ts. The TextInput handles typing, the caret and selection; the
+ * overlay shows the colours. For the two to line up they must share font, size, line height and padding, and the
+ * TextInput must not scroll or wrap by itself. So:
+ *   - both live inside one horizontal ScrollView (no wrapping) inside one vertical ScrollView;
+ *   - the TextInput is as wide as the longest line (+ slack) and as tall as all lines, with scrollEnabled={false};
+ *   - we scroll the ScrollViews ourselves to keep the caret visible (ensureVisible).
+ * If colours ever drift on some phone, Settings → "Syntax colours" off shows the plain editor (no overlay).
+ *
+ * Imperative API (ref): insert(text) with "|" marking the caret, goToLine(n), focus().
  */
-import React, { forwardRef, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
-import { StyleSheet, TextInput, type TextInputSelectionChangeEvent, type TextInputInstance } from 'react-native';
+import React, { forwardRef, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  Platform, ScrollView, StyleSheet, Text, TextInput, View,
+  type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent,
+  type ScrollViewInstance, type TextInputInstance, type TextInputSelectionChangeEvent,
+} from 'react-native';
 
+import { tokenizeLine } from '@/editor/highlight';
 import { useSettings } from '@/state/SettingsProvider';
-import { MONO } from '@/theme/colors';
+import { MONO, type Palette } from '@/theme/colors';
 
 export type CodeEditorHandle = {
   insert: (text: string) => void;
@@ -18,49 +29,98 @@ export type CodeEditorHandle = {
   focus: () => void;
 };
 
+/** How a change happened: typing merges into one undo step; inserts are their own step. */
+export type ChangeKind = 'type' | 'insert';
+
 type Props = {
   value: string;
-  onChange: (code: string) => void;
+  onChange: (code: string, kind: ChangeKind) => void;
   onCursorLine?: (line: number) => void;
+  /** Line with a compile/runtime error (1-based), marked red in the gutter. */
+  errorLine?: number;
   placeholder?: string;
-  autoArrow?: boolean;
 };
 
 type Sel = { start: number; end: number };
 
+const PAD_X = 12;
+const PAD_TOP = 10;
+const PAD_BOTTOM = 80; // room to scroll the last line above the key row
+const SLACK_CHARS = 12; // extra width so typing at the end of the longest line doesn't wrap before re-render
+
 export const lineAt = (text: string, pos: number) => text.slice(0, pos).split('\n').length;
+const colAt = (text: string, pos: number) => pos - (text.lastIndexOf('\n', pos - 1) + 1);
 
 export const CodeEditor = forwardRef<CodeEditorHandle, Props>(function CodeEditor(
-  { value, onChange, onCursorLine, placeholder, autoArrow = true }, ref) {
+  { value, onChange, onCursorLine, errorLine, placeholder }, ref) {
   const { settings, colors: c } = useSettings();
+  const { fontSize, autoArrow, highlight } = settings;
+  const lh = Math.round(fontSize * 1.55);
+
   const input = useRef<TextInputInstance>(null);
-  const sel = useRef<Sel>({ start: value.length, end: value.length });
-  // Only set while we move the cursor ourselves; otherwise the TextInput owns its selection.
-  const [forced, setForced] = useState<Sel | undefined>(undefined);
+  const vScroll = useRef<ScrollViewInstance>(null);
+  const hScroll = useRef<ScrollViewInstance>(null);
+  const sel = useRef<Sel>({ start: 0, end: 0 });
+  const scroll = useRef({ x: 0, y: 0, w: 0, h: 0 });
   const valueRef = useRef(value);
   useLayoutEffect(() => { valueRef.current = value; }, [value]);
 
-  const moveTo = useCallback((pos: number) => {
+  // Only set while we move the caret ourselves; otherwise the TextInput owns its selection.
+  const [forced, setForced] = useState<Sel | undefined>(undefined);
+  const [cursorLine, setCursorLine] = useState(1);
+  const [view, setView] = useState({ w: 0, h: 0 });
+  const [charW, setCharW] = useState(fontSize * 0.6);
+
+  const lines = useMemo(() => value.split('\n'), [value]);
+  const digits = Math.max(2, String(lines.length).length);
+  const gutterW = Math.ceil(digits * charW * 0.85) + 18;
+  const longest = lines.reduce((m, l) => Math.max(m, l.length), 0);
+  const contentW = Math.max(view.w, PAD_X * 2 + (longest + SLACK_CHARS) * charW);
+  const contentH = Math.max(view.h, PAD_TOP + lines.length * lh + PAD_BOTTOM);
+
+  /** Scrolls so the caret at `pos` is on screen (we turned off the TextInput's own scrolling). */
+  const ensureVisible = useCallback((pos: number, text = valueRef.current) => {
+    const s = scroll.current;
+    if (!s.h) return;
+    const top = PAD_TOP + (lineAt(text, pos) - 1) * lh;
+    if (top < s.y + lh * 0.5) vScroll.current?.scrollTo({ y: Math.max(0, top - lh), animated: false });
+    else if (top + lh > s.y + s.h - lh * 0.5) vScroll.current?.scrollTo({ y: top + 2 * lh - s.h, animated: false });
+    const left = PAD_X + colAt(text, pos) * charW;
+    if (left < s.x + charW * 2) hScroll.current?.scrollTo({ x: Math.max(0, left - charW * 6), animated: false });
+    else if (left > s.x + s.w - charW * 3) hScroll.current?.scrollTo({ x: left - s.w + charW * 8, animated: false });
+  }, [lh, charW]);
+
+  const reportLine = useCallback((pos: number, text: string) => {
+    const l = lineAt(text, pos);
+    setCursorLine(l);
+    onCursorLine?.(l);
+  }, [onCursorLine]);
+
+  const moveTo = useCallback((pos: number, text = valueRef.current) => {
     sel.current = { start: pos, end: pos };
     setForced({ start: pos, end: pos });
-    onCursorLine?.(lineAt(valueRef.current, pos));
-  }, [onCursorLine]);
+    reportLine(pos, text);
+    requestAnimationFrame(() => ensureVisible(pos, text));
+  }, [reportLine, ensureVisible]);
 
   const onSelectionChange = (e: TextInputSelectionChangeEvent) => {
     sel.current = e.nativeEvent.selection;
     if (forced) setForced(undefined);
-    onCursorLine?.(lineAt(valueRef.current, sel.current.start));
+    reportLine(sel.current.end, valueRef.current);
+    ensureVisible(sel.current.end);
   };
 
   const onChangeText = (text: string) => {
     if (autoArrow && text.includes('<-')) {
       const idx = text.indexOf('<-');
       const next = text.split('<-').join('←');
-      onChange(next);
-      moveTo(idx + 1);
+      valueRef.current = next;
+      onChange(next, 'insert');
+      moveTo(idx + 1, next);
       return;
     }
-    onChange(text);
+    valueRef.current = text;
+    onChange(text, 'type');
   };
 
   useImperativeHandle(ref, () => ({
@@ -69,51 +129,143 @@ export const CodeEditor = forwardRef<CodeEditorHandle, Props>(function CodeEdito
       const { start, end } = sel.current;
       const cursor = snippet.indexOf('|');
       const clean = snippet.replace('|', '');
-      // Keep the indentation of the current line for multi-line snippets.
+      // Multi-line snippets keep the indentation of the current line.
       const lineStart = v.lastIndexOf('\n', start - 1) + 1;
       const indent = (v.slice(lineStart).match(/^[ \t]*/) || [''])[0];
       const text = clean.replace(/\n/g, '\n' + indent);
       const extra = cursor < 0 ? 0 : (clean.slice(0, cursor).match(/\n/g) || []).length * indent.length;
       const next = v.slice(0, start) + text + v.slice(end);
-      onChange(next);
       valueRef.current = next;
-      moveTo(start + (cursor < 0 ? text.length : cursor + extra));
+      onChange(next, 'insert');
+      moveTo(start + (cursor < 0 ? text.length : cursor + extra), next);
       input.current?.focus();
     },
     goToLine(line: number) {
-      const lines = valueRef.current.split('\n');
+      const ls = valueRef.current.split('\n');
       let pos = 0;
-      for (let i = 0; i < Math.min(line - 1, lines.length); i++) pos += lines[i].length + 1;
+      for (let i = 0; i < Math.min(line - 1, ls.length); i++) pos += ls[i].length + 1;
       moveTo(pos);
       input.current?.focus();
     },
     focus() { input.current?.focus(); },
   }), [onChange, moveTo]);
 
+  const text = { fontFamily: MONO, fontSize, lineHeight: lh };
+  const onV = (e: NativeSyntheticEvent<NativeScrollEvent>) => { scroll.current.y = e.nativeEvent.contentOffset.y; };
+  const onH = (e: NativeSyntheticEvent<NativeScrollEvent>) => { scroll.current.x = e.nativeEvent.contentOffset.x; };
+  const onVLayout = (e: LayoutChangeEvent) => { scroll.current.h = e.nativeEvent.layout.height; setView((v) => ({ ...v, h: e.nativeEvent.layout.height })); };
+  const onHLayout = (e: LayoutChangeEvent) => { scroll.current.w = e.nativeEvent.layout.width; setView((v) => ({ ...v, w: e.nativeEvent.layout.width })); };
+
   return (
-    <TextInput
-      ref={input}
-      value={value}
-      onChangeText={onChangeText}
-      onSelectionChange={onSelectionChange}
-      selection={forced}
-      multiline
-      scrollEnabled
-      textAlignVertical="top"
-      autoCapitalize="none"
-      autoCorrect={false}
-      autoComplete="off"
-      spellCheck={false}
-      smartInsertDelete={false}
-      keyboardType={undefined}
-      placeholder={placeholder}
-      placeholderTextColor={c.muted}
-      accessibilityLabel="Code editor"
-      style={[styles.editor, { color: c.text, backgroundColor: c.codeBg, fontSize: settings.fontSize, lineHeight: Math.round(settings.fontSize * 1.55) }]}
-    />
+    <View style={[styles.wrap, { backgroundColor: c.codeBg }]}>
+      {/* Measures one monospace character, so widths and caret scrolling are exact on every phone. */}
+      <Text
+        style={[text, styles.measure]}
+        onTextLayout={(e) => { const w = e.nativeEvent.lines[0]?.width; if (w) setCharW(w / 40); }}
+        accessible={false}>
+        {'M'.repeat(40)}
+      </Text>
+
+      <ScrollView
+        ref={vScroll}
+        onScroll={onV}
+        scrollEventThrottle={16}
+        onLayout={onVLayout}
+        keyboardShouldPersistTaps="handled"
+        style={styles.fill}>
+        <View style={{ flexDirection: 'row', minHeight: contentH }}>
+          <View style={[styles.gutter, { width: gutterW, borderRightColor: c.line, paddingTop: PAD_TOP }]} accessible={false}>
+            <Text style={[text, { fontSize: fontSize * 0.85, textAlign: 'right', color: c.gutter }]}>
+              {lines.map((_, i) => {
+                const n = i + 1;
+                const color = n === errorLine ? c.err : n === cursorLine ? c.text : undefined;
+                return <Text key={i} style={color ? { color, fontWeight: '700' } : undefined}>{n + (i < lines.length - 1 ? '\n' : '')}</Text>;
+              })}
+            </Text>
+          </View>
+
+          <ScrollView
+            ref={hScroll}
+            horizontal
+            nestedScrollEnabled
+            onScroll={onH}
+            scrollEventThrottle={16}
+            onLayout={onHLayout}
+            keyboardShouldPersistTaps="handled"
+            showsHorizontalScrollIndicator={false}
+            style={styles.fill}>
+            <View style={{ width: contentW, minHeight: contentH }}>
+              <View
+                pointerEvents="none"
+                style={[styles.lineMark, { top: PAD_TOP + (cursorLine - 1) * lh, height: lh, backgroundColor: c.lineHighlight }]}
+              />
+              {errorLine ? (
+                <View pointerEvents="none" style={[styles.lineMark, { top: PAD_TOP + (errorLine - 1) * lh, height: lh, backgroundColor: c.errSoft }]} />
+              ) : null}
+              {highlight && (
+                <Text pointerEvents="none" style={[text, styles.overlay, { color: c.syntax.id }]} accessible={false}>
+                  {lines.map((line, i) => <ColouredLine key={i} line={line} last={i === lines.length - 1} colors={c} />)}
+                </Text>
+              )}
+              <TextInput
+                ref={input}
+                value={value}
+                onChangeText={onChangeText}
+                onSelectionChange={onSelectionChange}
+                selection={forced}
+                multiline
+                scrollEnabled={false}
+                textAlignVertical="top"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="off"
+                spellCheck={false}
+                smartInsertDelete={false}
+                importantForAutofill="no"
+                placeholder={placeholder}
+                placeholderTextColor={c.muted}
+                selectionColor={Platform.OS === 'ios' ? c.accent : c.accentSoft}
+                cursorColor={c.accent}
+                accessibilityLabel="Code editor"
+                accessibilityHint="Your pseudocode. Use the key row below for arrows and keywords."
+                style={[
+                  text,
+                  styles.input,
+                  { width: contentW, minHeight: contentH, color: highlight ? 'transparent' : c.text },
+                ]}
+              />
+            </View>
+          </ScrollView>
+        </View>
+      </ScrollView>
+    </View>
+  );
+});
+
+/**
+ * One coloured line. Memoised on its text, so typing re-renders only the line that changed: this keeps long
+ * programs smooth on cheap phones.
+ */
+const ColouredLine = React.memo(function ColouredLine({ line, last, colors }: { line: string; last: boolean; colors: Palette }) {
+  const tokens = tokenizeLine(line);
+  return (
+    <Text>
+      {tokens.map((t, j) => <Text key={j} style={{ color: colors.syntax[t.kind] }}>{t.text}</Text>)}
+      {last ? '' : '\n'}
+    </Text>
   );
 });
 
 const styles = StyleSheet.create({
-  editor: { flex: 1, fontFamily: MONO, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 40 },
+  wrap: { flex: 1 },
+  fill: { flex: 1 },
+  measure: { position: 'absolute', opacity: 0, left: -9999, top: 0 },
+  gutter: { borderRightWidth: StyleSheet.hairlineWidth, paddingRight: 8 },
+  lineMark: { position: 'absolute', left: 0, right: 0 },
+  // Overlay and input MUST share padding, font and line height (see the comment at the top).
+  overlay: { position: 'absolute', left: 0, top: 0, paddingLeft: PAD_X, paddingTop: PAD_TOP, includeFontPadding: false },
+  input: {
+    paddingLeft: PAD_X, paddingRight: PAD_X, paddingTop: PAD_TOP, paddingBottom: PAD_BOTTOM,
+    margin: 0, borderWidth: 0, includeFontPadding: false, backgroundColor: 'transparent',
+  },
 });

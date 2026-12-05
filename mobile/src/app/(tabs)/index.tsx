@@ -4,26 +4,30 @@
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView, Pressable, StyleSheet, Switch, Text, TextInput, View,
+  AccessibilityInfo, BackHandler, KeyboardAvoidingView, Pressable, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { CodeEditor, type CodeEditorHandle } from '@/components/CodeEditor';
+import { CodeEditor, type ChangeKind, type CodeEditorHandle } from '@/components/CodeEditor';
 import { Console, type Segment } from '@/components/Console';
 import { SymbolBar } from '@/components/SymbolBar';
 import { Button, Segmented } from '@/components/ui';
 import { useEngine } from '@/engine/EngineProvider';
 import type { CheckResult } from '@/engine/types';
+import { History } from '@/editor/history';
 import { insertBus } from '@/lib/insertBus';
 import { usePrograms } from '@/state/ProgramsProvider';
 import { useSettings } from '@/state/SettingsProvider';
 import { MONO } from '@/theme/colors';
 
 type View3 = 'code' | 'input' | 'output';
-const MAX_OUTPUT = 200_000; // characters kept on screen
+// Output shown on screen is capped and batched: re-rendering a huge Text many times a second freezes cheap
+// phones when a program prints in a loop. The engine itself stops a program after 2,000,000 characters.
+const MAX_OUTPUT = 30_000; // characters kept on screen (the newest)
+const OUTPUT_FLUSH_MS = 100;
 
 const fmtMs = (ms: number) => (ms < 1000 ? `${Math.max(1, Math.round(ms))} ms` : `${(ms / 1000).toFixed(2)} s`);
 
@@ -40,12 +44,55 @@ export default function CodeScreen() {
   const [answer, setAnswer] = useState('');
   const [problems, setProblems] = useState<CheckResult | null>(null);
   const [cursorLine, setCursorLine] = useState(1);
+  // Line of the last runtime error, marked in the editor until the code changes.
+  const [runErrorLine, setRunErrorLine] = useState<number | undefined>(undefined);
   const viewRef = useRef(view);
   useEffect(() => { viewRef.current = view; }, [view]);
   const { check, ready } = engine;
 
   const code = current?.code ?? '';
   const input = current?.input ?? '';
+
+  // Undo/redo: one History per program, kept while the app is open.
+  const histories = useRef(new Map<string, History>());
+  const [hist, setHist] = useState({ canUndo: false, canRedo: false });
+  const syncHist = (h: History | undefined) => setHist({ canUndo: !!h?.canUndo, canRedo: !!h?.canRedo });
+  const currentId = current?.id;
+  useEffect(() => {
+    if (!currentId) return;
+    let h = histories.current.get(currentId);
+    if (!h) { h = new History(code); histories.current.set(currentId, h); }
+    syncHist(h);
+    // Only when switching programs; edits update the history themselves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentId]);
+  const changeCode = useCallback((next: string, kind: ChangeKind) => {
+    if (!currentId) return;
+    const h = histories.current.get(currentId);
+    h?.record(next, Date.now(), kind === 'insert');
+    update(currentId, { code: next });
+    syncHist(h);
+    setRunErrorLine(undefined);
+  }, [currentId, update]);
+  const step = (dir: 'undo' | 'redo') => {
+    if (!currentId) return;
+    const h = histories.current.get(currentId);
+    const v = h ? (dir === 'undo' ? h.undo() : h.redo()) : null;
+    if (v == null) return;
+    update(currentId, { code: v });
+    syncHist(h);
+    Haptics.selectionAsync().catch(() => {});
+  };
+
+  // Android Back: from Input or Output, go back to Code instead of leaving the app.
+  useFocusEffect(useCallback(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (viewRef.current === 'code') return false;
+      setView('code');
+      return true;
+    });
+    return () => sub.remove();
+  }, []));
 
   // Live error checking, like the website's red underlines: re-check 600 ms after typing stops.
   useEffect(() => {
@@ -60,24 +107,43 @@ export default function CodeScreen() {
   const append = useCallback((seg: Segment) => {
     setSegments((list) => {
       const last = list[list.length - 1];
-      let next: Segment[];
-      if (seg.kind === 'out' && last && last.kind === 'out') next = [...list.slice(0, -1), { kind: 'out', text: last.text + seg.text }];
-      else next = [...list, seg];
-      // Keep the screen responsive if a program prints a lot.
-      const total = next.reduce((n, s) => n + (s.kind === 'out' ? s.text.length : 0), 0);
-      if (total > MAX_OUTPUT) {
-        const i = next.findIndex((s) => s.kind === 'out');
-        if (i >= 0) { const s = next[i] as { kind: 'out'; text: string }; next[i] = { kind: 'out', text: '…' + s.text.slice(total - MAX_OUTPUT) }; }
+      const next: Segment[] = seg.kind === 'out' && last && last.kind === 'out'
+        ? [...list.slice(0, -1), { kind: 'out', text: last.text + seg.text }]
+        : [...list, seg];
+      // Drop the oldest output once there is more than MAX_OUTPUT on screen.
+      let extra = next.reduce((n, s) => n + (s.kind === 'out' ? s.text.length : 0), 0) - MAX_OUTPUT;
+      for (let i = 0; extra > 0 && i < next.length; i++) {
+        const s = next[i];
+        if (s.kind !== 'out') continue;
+        const cut = Math.min(extra, s.text.length);
+        next[i] = { kind: 'out', text: '…' + s.text.slice(cut + 1) };
+        extra -= cut;
       }
       return next;
     });
     if (viewRef.current !== 'output') setUnseen(true);
   }, []);
 
+  // Program output is collected here and shown at most every OUTPUT_FLUSH_MS.
+  const outBuf = useRef('');
+  const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flushOut = useCallback(() => {
+    if (flushTimer.current) { clearTimeout(flushTimer.current); flushTimer.current = null; }
+    const text = outBuf.current;
+    outBuf.current = '';
+    if (text) append({ kind: 'out', text });
+  }, [append]);
+  const queueOut = useCallback((text: string) => {
+    outBuf.current += text;
+    if (outBuf.current.length > MAX_OUTPUT * 2) outBuf.current = outBuf.current.slice(-MAX_OUTPUT);
+    if (!flushTimer.current) flushTimer.current = setTimeout(flushOut, OUTPUT_FLUSH_MS);
+  }, [flushOut]);
+
   const run = useCallback(async () => {
     if (!current) return;
     if (engine.running) { engine.stop(); return; }
     const stdin = input === '' ? [] : input.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n');
+    outBuf.current = '';
     setSegments([{ kind: 'sys', text: `▶ Running ${current.name}${stdin.length ? ` with ${stdin.length} input line${stdin.length > 1 ? 's' : ''}` : ''}`, tone: 'muted' }]);
     setView('output');
     setUnseen(false);
@@ -85,23 +151,28 @@ export default function CodeScreen() {
     const r = await engine.run(
       { code, stdin, files, strict: settings.strict, interactive: settings.interactive },
       {
-        onOutput: (text) => append({ kind: 'out', text }),
-        onInputRequest: () => { setAsking(true); setView('output'); },
+        onOutput: queueOut,
+        onInputRequest: () => { flushOut(); setAsking(true); setView('output'); AccessibilityInfo.announceForAccessibility('The program is waiting for input'); },
       }
     );
+    flushOut();
     setAsking(false);
     setAnswer('');
     if (r.ok) {
       append({ kind: 'sys', text: `✓ Finished in ${fmtMs(r.ms)}`, tone: 'ok' });
+      AccessibilityInfo.announceForAccessibility('Program finished');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     } else if (r.phase === 'stopped') {
       append({ kind: 'sys', text: '■ Stopped', tone: 'muted' });
     } else {
-      append({ kind: 'error', error: r.error ?? { message: 'Unknown error', line: 0 }, phase: r.phase });
+      const e = r.error ?? { message: 'Unknown error', line: 0 };
+      append({ kind: 'error', error: e, phase: r.phase });
+      setRunErrorLine(e.line || undefined);
+      AccessibilityInfo.announceForAccessibility(`Error${e.line ? ` on line ${e.line}` : ''}: ${e.message}`);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
     }
     if (r.files && JSON.stringify(r.files) !== JSON.stringify(files)) setFiles(r.files);
-  }, [current, engine, input, code, files, settings.strict, settings.interactive, append, setFiles]);
+  }, [current, engine, input, code, files, settings.strict, settings.interactive, append, setFiles, queueOut, flushOut]);
 
   const sendAnswer = () => {
     append({ kind: 'in', text: answer });
@@ -112,7 +183,7 @@ export default function CodeScreen() {
 
   const format = async () => {
     const f = await engine.format(code);
-    if (f != null && current) update(current.id, { code: f });
+    if (f != null && f !== code) changeCode(f, 'insert');
   };
 
   const showLine = (line: number) => { setView('code'); setTimeout(() => editor.current?.goToLine(line), 80); };
@@ -120,7 +191,8 @@ export default function CodeScreen() {
   if (!current) return <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} />;
 
   const err = problems?.errors[0];
-  const warn = problems?.warnings?.[0];
+  // Real warnings first; style tips (info) only when there is nothing else to say.
+  const warn = problems?.warnings?.find((w) => !w.info) ?? problems?.warnings?.[0];
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: c.bg }}>
@@ -164,24 +236,30 @@ export default function CodeScreen() {
         {view === 'code' && (
           <View style={[styles.panel, { borderColor: c.line }]}>
             <Pressable
-              onPress={() => err && showLine(err.line)}
+              onPress={() => { const l = err?.line || warn?.line; if (l) showLine(l); }}
               style={[styles.problems, { backgroundColor: err ? c.errSoft : c.panel, borderBottomColor: c.line }]}
-              accessibilityRole={err ? 'button' : undefined}>
-              <View style={[styles.dot, { backgroundColor: err ? c.err : warn ? c.warn : c.ok }]} />
+              accessibilityRole={err || warn ? 'button' : undefined}>
+              <View style={[styles.dot, { backgroundColor: err ? c.err : warn && !warn.info ? c.warn : warn ? c.accent2 : c.ok }]} />
               <Text numberOfLines={2} style={{ flex: 1, color: err ? c.err : c.text2, fontSize: 12.5 }}>
-                {err ? `Line ${err.line}: ${err.message}` : warn ? `Line ${warn.line}: ${warn.message}` : problems ? 'No problems' : 'Checking…'}
+                {err ? `Line ${err.line}: ${err.message}` : warn ? `${warn.info ? 'Tip' : 'Line'} ${warn.info ? `(line ${warn.line})` : warn.line}: ${warn.msg}` : problems ? 'No problems' : 'Checking…'}
               </Text>
               <Text style={{ color: c.muted, fontSize: 12, fontFamily: MONO }}>Ln {cursorLine}</Text>
             </Pressable>
             <CodeEditor
               ref={editor}
               value={code}
-              onChange={(v) => update(current.id, { code: v })}
+              onChange={changeCode}
+              errorLine={err?.line || runErrorLine}
               onCursorLine={setCursorLine}
-              autoArrow={settings.autoArrow}
               placeholder="// Write your pseudocode here"
             />
-            <SymbolBar onInsert={(t) => editor.current?.insert(t)} />
+            <SymbolBar
+              onInsert={(t) => editor.current?.insert(t)}
+              onUndo={() => step('undo')}
+              onRedo={() => step('redo')}
+              canUndo={hist.canUndo}
+              canRedo={hist.canRedo}
+            />
           </View>
         )}
 
@@ -244,14 +322,14 @@ export default function CodeScreen() {
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   name: { flex: 1, fontFamily: MONO, fontSize: 15, fontWeight: '600', paddingVertical: 6 },
-  iconBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   seg: { marginHorizontal: 10, marginTop: 8, marginBottom: 6 },
   panel: { flex: 1, marginHorizontal: 8, marginBottom: 8, borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
-  problems: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  problems: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, minHeight: 40, borderBottomWidth: StyleSheet.hairlineWidth },
   dot: { width: 8, height: 8, borderRadius: 4 },
   hint: { fontSize: 13, paddingHorizontal: 14, paddingTop: 12 },
   inputBox: { flex: 1, fontFamily: MONO, padding: 14 },
   switchRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
   ask: { flexDirection: 'row', gap: 8, padding: 8, borderTopWidth: StyleSheet.hairlineWidth },
-  askInput: { flex: 1, height: 40, borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 12, fontFamily: MONO, fontSize: 15 },
+  askInput: { flex: 1, height: 46, borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 12, fontFamily: MONO, fontSize: 15 },
 });

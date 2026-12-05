@@ -6,8 +6,8 @@
  */
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
+import { HiddenWebView, type HiddenWebViewHandle } from './HiddenWebView';
 import { buildRunnerHtml } from './runnerHtml';
 import type { CheckResult, FromWebView, RunOptions, RunResult } from './types';
 
@@ -38,22 +38,10 @@ export function useEngine(): EngineApi {
 
 const HTML = buildRunnerHtml();
 
-// react-native-webview 14's prop types collapse to `never` with React Native 0.88's types (iOS and Android
-// prop types conflict). Runtime is fine. This narrow typed alias keeps type checking for the props we use.
-// Remove it once a react-native-webview update fixes its types.
-type HiddenWebViewProps = {
-  ref: React.Ref<WebView>;
-  originWhitelist: string[];
-  source: { html: string };
-  onMessage: (e: WebViewMessageEvent) => void;
-  javaScriptEnabled: boolean;
-  onContentProcessDidTerminate: () => void;
-  onRenderProcessGone: () => void;
-};
-const HiddenWebView = WebView as unknown as React.ComponentType<HiddenWebViewProps>;
+
 
 export function EngineProvider({ children }: { children: React.ReactNode }) {
-  const webRef = useRef<WebView>(null);
+  const webRef = useRef<HiddenWebViewHandle>(null);
   const [ready, setReady] = useState(false);
   const [running, setRunning] = useState(false);
   const [webKey, setWebKey] = useState(0);
@@ -75,9 +63,9 @@ export function EngineProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const onMessage = useCallback((e: WebViewMessageEvent) => {
+  const onMessage = useCallback((data: string) => {
     let m: FromWebView;
-    try { m = JSON.parse(e.nativeEvent.data); } catch { return; }
+    try { m = JSON.parse(data); } catch { return; }
     switch (m.type) {
       case 'ready':
         readyRef.current = true;
@@ -170,17 +158,7 @@ export function EngineProvider({ children }: { children: React.ReactNode }) {
     <EngineContext.Provider value={api}>
       {children}
       <View style={styles.hidden} pointerEvents="none">
-        <HiddenWebView
-          key={webKey}
-          ref={webRef}
-          originWhitelist={['*']}
-          source={{ html: HTML }}
-          onMessage={onMessage}
-          javaScriptEnabled
-          // If the WebView's process dies (low memory), start a fresh one.
-          onContentProcessDidTerminate={onCrash}
-          onRenderProcessGone={onCrash}
-        />
+        <HiddenWebView key={webKey} ref={webRef} html={HTML} onMessage={onMessage} onCrash={onCrash} />
       </View>
     </EngineContext.Provider>
   );

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Delete your account · PseudoIDE</title>
+  <meta name="description" content="Delete your PseudoIDE account and the data linked to it.">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="assets/brand/favicon.ico">
+  <link rel="stylesheet" href="css/legal.css">
+</head>
+<body>
+<main>
+  <header><img src="assets/brand/icon-192.png" width="36" height="36" alt=""><a href="/">PseudoIDE</a></header>
+  <h1>Delete your account</h1>
+  <p>This deletes your PseudoIDE account and everything linked to it straight away: your profile, class memberships,
+  hand-ins and badge progress. If you are a teacher, the classes you created, with their tasks and hand-ins, are deleted
+  too. <strong>This can't be undone.</strong> Programs saved on your own device are not affected.</p>
+  <p>You can also do this in the app: <strong>Account → Delete my account</strong>. Questions? See the
+  <a href="/privacy.html">privacy policy</a>.</p>
+
+  <div class="card" id="signin">
+    <form id="form">
+      <label for="login">Email or username</label>
+      <input id="login" autocomplete="username" autocapitalize="off" required>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button type="submit" id="go">Sign in to continue</button>
+      <div class="msg" id="msg" role="status"></div>
+    </form>
+  </div>
+
+  <div class="card" id="confirm" hidden>
+    <p>Signed in as <strong id="who"></strong>.</p>
+    <label for="typed">Type <strong>DELETE</strong> to confirm</label>
+    <input id="typed" autocapitalize="characters" autocomplete="off">
+    <button class="danger" id="del" disabled>Delete my account</button>
+    <div class="msg" id="msg2" role="status"></div>
+  </div>
+
+  <div class="card" id="done" hidden>
+    <p class="msg ok">Your account has been deleted.</p>
+    <p><a href="/">Back to PseudoIDE</a></p>
+  </div>
+</main>
+<script type="module">
+  // Same sign-in as js/classroom.js (email or username), then the delete_my_account() RPC (migration 004).
+  const $ = (s) => document.querySelector(s);
+  const say = (el, text, ok) => { el.textContent = text; el.className = "msg " + (ok ? "ok" : "err"); };
+  let sb = null;
+  async function client() {
+    if (sb) return sb;
+    const cfg = await fetch("/api/config").then((r) => r.json()).catch(() => null);
+    if (!cfg || !cfg.supabase) throw new Error("Accounts aren't available right now. Please try again later.");
+    const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+    sb = createClient(cfg.supabase.url, cfg.supabase.anonKey, { auth: { persistSession: false } });
+    return sb;
+  }
+  $("#form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const msg = $("#msg"), btn = $("#go");
+    btn.disabled = true; say(msg, "Signing in…", true);
+    try {
+      const s = await client();
+      let email = $("#login").value.trim();
+      const password = $("#password").value;
+      if (!email.includes("@")) {
+        const r = await s.rpc("email_for_login", { p_login: email, p_password: password });
+        if (r.error || !r.data) throw new Error("That username or password is wrong.");
+        email = r.data;
+      }
+      const { data, error } = await s.auth.signInWithPassword({ email, password });
+      if (error) throw new Error(/invalid/i.test(error.message) ? "That email/username or password is wrong." : error.message);
+      $("#who").textContent = data.user.email;
+      $("#signin").hidden = true; $("#confirm").hidden = false; $("#typed").focus();
+    } catch (err) { say(msg, err.message); }
+    finally { btn.disabled = false; }
+  });
+  $("#typed").addEventListener("input", () => { $("#del").disabled = $("#typed").value.trim().toUpperCase() !== "DELETE"; });
+  $("#del").addEventListener("click", async () => {
+    const msg = $("#msg2"), btn = $("#del");
+    btn.disabled = true; say(msg, "Deleting…", true);
+    const { error } = await sb.rpc("delete_my_account");
+    if (error) { say(msg, "Something went wrong: " + error.message); btn.disabled = false; return; }
+    await sb.auth.signOut().catch(() => {});
+    $("#confirm").hidden = true; $("#done").hidden = false;
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+# Testing the app
+
+## Automated (run before every push: `npm run verify`)
+
+| Command | What it checks |
+| --- | --- |
+| `npm run check-engine` | `src/engine/generated/` matches `../js/engine.js` and `../js/examples.js` |
+| `npm run test:bridge` | The WebView bridge script with the real engine (run, input, errors, check, format, files) |
+| `npm run test:editor` | Syntax colouring (tokens rebuild every example exactly) and undo/redo history |
+| `npm run typecheck`, `npm run lint` | TypeScript strict and Expo's lint rules (incl. React Compiler rules) |
+
+## In a desktop browser (agents can do this)
+
+The app runs on web for testing: `HiddenWebView.web.tsx` swaps the WebView for a sandboxed iframe, so Run, Stop,
+interactive INPUT and live errors all work. Store screenshots are made this way.
+```bash
+npx expo install react-native-web        # once (don't commit if you only need it for a check)
+npx expo export --platform web --output-dir /tmp/pseudoide-web
+PLAYWRIGHT=<path to playwright/index.mjs> node scripts/e2e-web.mjs /tmp/pseudoide-web
+```
+`scripts/e2e-web.mjs` goes through the welcome tour, runs a program with the Input tab and interactively, stops an
+endless loop, checks runtime and live errors. It can't check native-only things (keyboard, Back button, real fonts).
+
+## On a cheap Android phone (owner, before each store release)
+
+Use the slowest Android phone you can borrow (2–3 GB RAM). Install a **preview** build
+(`npx eas-cli@latest build -p android --profile preview`), not Expo Go, so it behaves like the store app.
+
+- [ ] First launch shows the welcome tour; Skip and Start coding both work; it doesn't come back after a restart.
+- [ ] Typing in the editor: colours stay exactly under the letters (no doubled or shifted text) at code sizes 12, 14 and 18.
+- [ ] Type past the right edge: the editor scrolls sideways and keeps the caret visible. Long programs (paste 150+ lines) still type smoothly.
+- [ ] The keyboard never covers the key row; the key row inserts at the caret; undo/redo work.
+- [ ] Type `<-`: it becomes `←`.
+- [ ] Run the Welcome example; run it with an empty Input box and answer in the Output tab.
+- [ ] `WHILE TRUE DO … ENDWHILE`: the app stays responsive and Stop works; Run works again after.
+- [ ] A program that prints in a big loop doesn't freeze the app.
+- [ ] Runtime error → Show line jumps to the right line, which is marked red.
+- [ ] Android Back from Output goes to Code; Back again leaves the app.
+- [ ] Rotate / split screen / dark ↔ light mode: nothing breaks.
+- [ ] Airplane mode: writing and running still work; Account says it can't connect.
+- [ ] Sign in, sign out; Delete my account (with a throwaway account) removes it.
+- [ ] TalkBack on: buttons are read with sensible names; a finished run is announced.

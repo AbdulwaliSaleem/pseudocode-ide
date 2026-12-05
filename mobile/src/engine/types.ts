@@ -23,7 +23,10 @@ export type EngineError = {
   trace?: { name: string; line: number }[] | null;
 };
 
-export type CheckResult = { errors: EngineError[]; warnings: EngineError[] };
+/** A compile warning from the engine (note: `msg`, not `message`). `info` = gentle style tip, not a problem. */
+export type EngineWarning = { line: number; col?: number; len?: number; msg: string; info?: boolean };
+
+export type CheckResult = { errors: EngineError[]; warnings: EngineWarning[] };
 
 export type RunOptions = {
   code: string;

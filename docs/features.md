@@ -93,3 +93,14 @@ Overview: [mobile.md](mobile.md).
   keywords, live errors, Format, Run/Stop, interactive INPUT, examples, syntax guide with Insert, programs saved on the
   phone, sign-in with the website account, theme and settings. It runs `js/engine.js` itself (copied in by
   `mobile/scripts/sync-engine.js`). Details: [mobile/AGENTS.md](../mobile/AGENTS.md).
+  Also: undo/redo (`mobile/src/editor/history.ts`), syntax colours and line numbers (`mobile/src/editor/highlight.ts`,
+  `mobile/src/components/CodeEditor.tsx`), welcome tour (`WelcomeTour.tsx`), crash screen and Sentry
+  (`CrashScreen.tsx`, `mobile/src/lib/monitoring.ts`), over-the-air updates (`mobile/docs/UPDATES.md`), and
+  "Delete my account" on the Account tab.
+
+## Privacy and account deletion
+
+- **Privacy policy**: `privacy.html` (styles in `css/legal.css`). Linked from the app's Account tab and the Play listing.
+  Change it whenever the app starts collecting something new, and update `mobile/docs/DATA-SAFETY.md` with it.
+- **Delete account on the web**: `delete-account.html`. Sign in with email or username, type DELETE, and it calls the
+  `delete_my_account` RPC. Google Play needs this web link as well as the in-app button.

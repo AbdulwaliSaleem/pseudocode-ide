@@ -2,16 +2,39 @@
 import Constants from 'expo-constants';
 import * as Linking from 'expo-linking';
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { Button, Card, Segmented } from '@/components/ui';
-import { SITE_URL } from '@/lib/config';
+import { PRIVACY_URL, SITE_URL } from '@/lib/config';
 import { useAuth } from '@/state/AuthProvider';
 import { useSettings, type Settings } from '@/state/SettingsProvider';
 
 export default function AccountScreen() {
   const { settings, update, colors: c } = useSettings();
-  const { available, session, profile, signIn, signOut, retry } = useAuth();
+  const { available, session, profile, signIn, signOut, deleteAccount, retry } = useAuth();
+
+  // Two steps on purpose: deleting can't be undone, and a teacher's classes go with it.
+  const confirmDelete = () => {
+    const teacher = profile?.role === 'teacher';
+    Alert.alert(
+      'Delete your account?',
+      'This deletes your account, class memberships, hand-ins and badge progress straight away.' +
+        (teacher ? ' The classes you created, with their tasks and hand-ins, are deleted too.' : '') +
+        " It can't be undone. Programs saved on this phone stay.",
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete', style: 'destructive', onPress: () =>
+            Alert.alert('Are you sure?', `Delete ${profile?.email || session?.user.email || 'this account'} for good?`, [
+              { text: 'Keep my account', style: 'cancel' },
+              { text: 'Delete for good', style: 'destructive', onPress: async () => {
+                const err = await deleteAccount();
+                Alert.alert(err ? 'Could not delete your account' : 'Account deleted', err ?? 'Your account and its data have been deleted.');
+              } },
+            ]),
+        },
+      ]);
+  };
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
@@ -61,8 +84,11 @@ export default function AccountScreen() {
               </Text>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <Button label="Open classes" onPress={() => Linking.openURL(SITE_URL)} small />
-                <Button label="Sign out" kind="danger" onPress={signOut} small />
+                <Button label="Sign out" onPress={signOut} small />
               </View>
+              <Pressable onPress={confirmDelete} accessibilityRole="button" style={styles.link}>
+                <Text style={{ color: c.err, fontWeight: '600' }}>Delete my account</Text>
+              </Pressable>
             </>
           )}
           {available && !session && (
@@ -98,6 +124,7 @@ export default function AccountScreen() {
             <Text style={{ color: c.text, width: 34, textAlign: 'center' }}>{settings.fontSize}</Text>
             <Button label="A+" small onPress={() => update({ fontSize: Math.min(22, settings.fontSize + 1) })} accessibilityLabel="Bigger code" />
           </View>
+          {toggle('highlight', 'Syntax colours', 'Colour keywords, strings and numbers in the editor')}
           {toggle('autoArrow', 'Turn <- into ←', 'As you type, like the website')}
           {toggle('interactive', 'Ask for input while running', 'When the Input box runs out')}
           {toggle('strict', 'Strict mode', 'Every variable must be DECLAREd')}
@@ -108,7 +135,11 @@ export default function AccountScreen() {
           <Text style={{ color: c.text2 }}>
             PseudoIDE {Constants.expoConfig?.version ?? ''} · Cambridge O Level 2210 and IGCSE 0478 pseudocode. Programs are saved on this phone.
           </Text>
-          <Button label="Open the website" small onPress={() => Linking.openURL(SITE_URL)} />
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            <Button label="Open the website" small onPress={() => Linking.openURL(SITE_URL)} />
+            <Button label="Privacy policy" small onPress={() => Linking.openURL(PRIVACY_URL)} />
+            <Button label="Welcome tour" small onPress={() => update({ onboarded: false })} />
+          </View>
         </Card>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -121,4 +152,5 @@ const styles = StyleSheet.create({
   label: { fontSize: 13, fontWeight: '600', marginBottom: -4 },
   field: { height: 44, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 15 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  link: { minHeight: 44, justifyContent: 'center' },
 });

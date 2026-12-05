@@ -22,6 +22,7 @@ const header = (src) =>
 
 const engineSrc = fs.readFileSync(path.join(root, "js", "engine.js"), "utf8").replace(/^﻿/, "");
 const { EXAMPLES, REFERENCE } = require(path.join(root, "js", "examples.js"));
+const E = require(path.join(root, "js", "engine.js"))();
 
 const files = {
   "engineSource.ts":
@@ -33,6 +34,12 @@ const files = {
     "import type { Example, ReferenceSection } from '../types';\n\n" +
     `export const EXAMPLES: Example[] = ${JSON.stringify(EXAMPLES, null, 2)};\n\n` +
     `export const REFERENCE: ReferenceSection[] = ${JSON.stringify(REFERENCE, null, 2)};\n`,
+  "language.ts":
+    header("js/engine.js") +
+    "/** Word lists from the engine, used for syntax colouring (src/editor/highlight.ts). */\n" +
+    `export const KEYWORDS: string[] = ${JSON.stringify(E.KEYWORDS)};\n` +
+    `export const TYPES: string[] = ${JSON.stringify(E.TYPES)};\n` +
+    `export const BUILTINS: string[] = ${JSON.stringify(Object.keys(E.BUILTINS))};\n`,
 };
 
 let stale = [];

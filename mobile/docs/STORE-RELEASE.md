@@ -20,17 +20,18 @@ Identifiers (set in `app.json`, they can't change after the first store upload):
 | Account | Cost | Notes |
 | --- | --- | --- |
 | Expo (expo.dev) | Free | Runs the cloud builds. Free plan has a monthly build allowance. |
-| Google Play Console | US$25 once | Needs identity verification. |
+| Google Play Console (**organization** account) | US$25 once | The owner is using a company account. Needs the company's **D-U-N-S number** and organization verification. Organization accounts don't need the 12-tester closed test. |
 | Apple Developer Program | US$99 per year | Needed for TestFlight and the App Store. |
 
-## 2. Link the project to Expo (you, once)
+## 2. Link the project to Expo (you, once, before the first store build)
 
 ```bash
 cd mobile
 npx eas-cli@latest login
-npx eas-cli@latest init        # creates the project on expo.dev and writes its id into app.json
+npx eas-cli@latest init                # creates the project on expo.dev and writes its id into app.json
+npx eas-cli@latest update:configure    # turns on over-the-air updates (docs/UPDATES.md)
 ```
-Commit the `app.json` change.
+Commit the `app.json` changes. Optional but recommended: switch on crash reports (docs/MONITORING.md).
 
 ## 3. Android
 
@@ -38,14 +39,15 @@ Commit the `app.json` change.
    `npx eas-cli@latest build --platform android --profile preview` → open the link on your phone and install.
 2. Store build (AAB): `npx eas-cli@latest build --platform android --profile production`.
    EAS creates and keeps the signing key for you (say **yes** when asked).
-3. In Play Console **(you)**: create the app, fill in the store listing (description, screenshots, icon 512×512 from
-   `assets/brand/icon-512.png`, feature graphic 1024×500), content rating questionnaire, data safety form
-   (the app stores programs on the device; accounts use email), target audience (students: answer the
-   "children" questions carefully), and a privacy policy URL.
-4. **New personal accounts must run a closed test first:** at least **12 testers opted in for 14 days in a row**
-   before you can apply for production. Upload the AAB to a *Closed testing* track, invite 12+ classmates (Google
-   accounts), and keep them opted in for the full 14 days.
-5. Then apply for production access in Play Console and roll out.
+3. In Play Console **(you)**: create the app, then
+   - **Store listing**: copy from `../store/listing.md`; icon `../store/icon-512.png`, feature graphic
+     `../store/feature-graphic.png`, screenshots `../store/screenshots/0*.png`.
+   - **App content**: answers in `DATA-SAFETY.md` (privacy policy URL, ads: no, target audience 13+, data safety,
+     account deletion URL, a test login for reviewers).
+4. Test first: upload the AAB to **Internal testing** (up to 100 testers, available in minutes), install it from the
+   Play link on a few phones, and go through `TESTING.md` → "On a cheap Android phone".
+5. Then promote the release to **Production** (start with a staged rollout, e.g. 20%) and send it for review.
+   (Personal accounts made after Nov 2023 must first run a 12-tester, 14-day closed test; organization accounts don't.)
    Later uploads can be automated: `npx eas-cli@latest submit --platform android` (needs a Google service account key; see Expo's docs).
 
 ## 4. iPhone / iPad

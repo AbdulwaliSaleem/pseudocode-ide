@@ -28,6 +28,8 @@ A WebView is a full browser engine in a separate process. Programs run there exa
 | `src/engine/runnerScript.ts` | Plain JS (in a string) that runs in the WebView: creates `PseudoEngine()`, handles messages. Not type-checked or transpiled, so keep it ES2019. |
 | `src/engine/runnerHtml.ts` | Builds the WebView page (engine + runner, `</script` escaped). |
 | `src/engine/EngineProvider.tsx` | Renders the hidden WebView once at the app root; exposes `useEngine()`. |
+| `src/engine/HiddenWebView.tsx` | The native WebView (phones). |
+| `src/engine/HiddenWebView.web.tsx` | Web-only stand-in: a sandboxed iframe (own process, so endless loops don't freeze the page). Used for browser tests and store screenshots. |
 | `src/engine/types.ts` | Message and result types. |
 | `scripts/test-bridge.js` | Runs `runnerScript` + the real engine in Node's `vm` and checks every message type. |
 
@@ -71,5 +73,8 @@ WebView → React Native, via `window.ReactNativeWebView.postMessage(JSON)`:
 - `injectJavaScript` is queued while the page is busy; that's why Stop remounts instead of sending a message.
 - If the WebView process dies (low memory), `onRenderProcessGone` / `onContentProcessDidTerminate` fail the current
   run with a friendly message and start a fresh WebView.
-- react-native-webview 14's TypeScript props resolve to `never` with RN 0.88 types, so `EngineProvider.tsx` uses a
-  narrow typed alias (`HiddenWebView`). Remove it when the library fixes its types.
+- react-native-webview 14's TypeScript props resolve to `never` with RN 0.88 types, so `HiddenWebView.tsx` uses a
+  narrow typed alias. Remove it when the library fixes its types.
+- Compile warnings use `msg` (not `message`) and may have `info: true` for gentle style tips (`EngineWarning` in
+  `types.ts`). The Code screen shows real warnings before tips.
+- Output is batched in the Code screen (`queueOut`, every 100 ms) and capped to the newest 30,000 characters on screen.

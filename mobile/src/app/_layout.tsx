@@ -7,13 +7,23 @@ import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import React, { useEffect } from 'react';
 
+import { CrashScreen } from '@/components/CrashScreen';
+import { WelcomeTour } from '@/components/WelcomeTour';
 import { EngineProvider } from '@/engine/EngineProvider';
+import { initMonitoring, wrapRoot } from '@/lib/monitoring';
 import { AuthProvider } from '@/state/AuthProvider';
 import { ProgramsProvider } from '@/state/ProgramsProvider';
-import { SettingsProvider, useTheme } from '@/state/SettingsProvider';
+import { SettingsProvider, useSettings } from '@/state/SettingsProvider';
+
+initMonitoring();
+
+/** Expo Router shows this instead of a crashed screen (and reports the error). */
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  return <CrashScreen error={error} retry={() => { retry(); }} />;
+}
 
 function ThemedStack() {
-  const c = useTheme();
+  const { colors: c, settings, loaded, update } = useSettings();
   useEffect(() => { SystemUI.setBackgroundColorAsync(c.bg).catch(() => {}); }, [c.bg]);
   return (
     <>
@@ -28,11 +38,12 @@ function ThemedStack() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="reference" options={{ title: 'Syntax guide', presentation: 'modal' }} />
       </Stack>
+      {loaded && !settings.onboarded && <WelcomeTour onDone={() => update({ onboarded: true })} />}
     </>
   );
 }
 
-export default function RootLayout() {
+function RootLayout() {
   return (
     <SettingsProvider>
       <ProgramsProvider>
@@ -45,3 +56,5 @@ export default function RootLayout() {
     </SettingsProvider>
   );
 }
+
+export default wrapRoot(RootLayout);

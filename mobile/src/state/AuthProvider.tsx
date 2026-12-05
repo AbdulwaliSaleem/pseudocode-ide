@@ -24,6 +24,8 @@ type Ctx = {
   profile: Profile | null;
   signIn: (login: string, password: string) => Promise<string | null>;
   signOut: () => Promise<void>;
+  /** Deletes the account and everything linked to it (migration 004). Returns an error message or null. */
+  deleteAccount: () => Promise<string | null>;
   retry: () => void;
 };
 
@@ -76,8 +78,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => { await sb?.auth.signOut(); }, [sb]);
 
-  const value = useMemo<Ctx>(() => ({ available, session, profile, signIn, signOut, retry: () => setAttempt((a) => a + 1) }),
-    [available, session, profile, signIn, signOut]);
+  const deleteAccount = useCallback(async (): Promise<string | null> => {
+    if (!sb) return "Can't reach the server. Check your internet connection.";
+    const { error } = await sb.rpc('delete_my_account');
+    if (error) return error.message;
+    await sb.auth.signOut({ scope: 'local' }).catch(() => {});
+    setSession(null);
+    return null;
+  }, [sb]);
+
+  const value = useMemo<Ctx>(() => ({ available, session, profile, signIn, signOut, deleteAccount, retry: () => setAttempt((a) => a + 1) }),
+    [available, session, profile, signIn, signOut, deleteAccount]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

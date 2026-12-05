@@ -12,23 +12,38 @@ Keep this current: move items to Done when they ship, and add limitations you di
 - Sign in with the website account (email or username). Settings: theme, code size, strict mode, interactive input.
 - EAS build profiles, app icons and splash, CI checks.
 
+## Done: launch must-haves (2026-12-05)
+
+- Privacy policy (`../../privacy.html`), Data safety answers (`DATA-SAFETY.md`), account deletion in the app (Account →
+  Delete my account) and on the web (`../../delete-account.html`, Supabase `delete_my_account()`, migration 004).
+- Undo/redo (`src/editor/history.ts`, buttons on the key row).
+- Syntax colours, line numbers, current/error line marks, no wrapping (`src/components/CodeEditor.tsx`).
+- Crash reporting with Sentry (off until the DSN is set) and a friendly crash screen (`MONITORING.md`).
+- First-run welcome tour (`src/components/WelcomeTour.tsx`).
+- Over-the-air updates (`expo-updates`, `UPDATES.md`; needs `eas init` + `update:configure` by the owner).
+- Accessibility pass: 44+ touch targets, AA contrast, screen-reader announcements, Android Back (`ACCESSIBILITY.md`).
+- Output batching and a 30,000-character on-screen cap so print-heavy programs don't freeze cheap phones.
+- Store assets and listing text (`../store/`), new adaptive icon, testing checklist (`TESTING.md`).
+- Web build for testing and screenshots (`HiddenWebView.web.tsx`, `scripts/e2e-web.mjs`, `scripts/store-screenshots.mjs`).
+
 ## Next (suggested order)
 
-1. **Store prerequisites:** privacy policy page on the website, in-app "Delete my account" (Apple guideline 5.1.1(v)
-   expects it for apps with accounts; needs a Supabase function, coordinate with the Supabase work), store screenshots.
-2. **Syntax colouring** in the editor (overlay a coloured `Text` under a transparent `TextInput`, or a WebView editor
-   such as CodeMirror 6 if performance allows).
-3. **Tests tab:** test cases and verdicts like the website (`planTests`/`makeProvider` are in the engine already).
+1. Owner tasks before the first release (see `STORE-RELEASE.md`): Expo login (`eas init`, `update:configure`),
+   Sentry keys, support email in `privacy.html`, package name decision, test on a cheap Android phone.
+2. **Tests tab:** test cases and verdicts like the website (`planTests`/`makeProvider` are in the engine already).
+3. Sign-up and password reset inside the app.
 4. **Classes:** join a class, see tasks, hand in (same Supabase tables/RPCs as `js/classroom.js`).
-5. **Compiler buddy / AI answers** through the website's `/api/buddy` (never put the Gemini key in the app).
-6. Sign-up and password reset inside the app.
-7. Debugger and trace table, flowcharts (could reuse `js/flowchart.js` in a WebView).
-8. Files tab UI (files already persist; there is no screen to view/edit them yet).
-9. Over-the-air updates with `expo-updates` (`eas update`) so fixes ship without a store review.
+5. Programs backed up to the account (sync across devices).
+6. **Compiler buddy / AI answers** through the website's `/api/buddy` (never put the Gemini key in the app). This is
+   also the base for Pro (`MONETIZATION.md`).
+7. Files screen, share/open programs, "Report a problem" and "Rate the app".
+8. Debugger and trace table, flowcharts (could reuse `js/flowchart.js` in a WebView), exam mode.
+9. Tablet two-pane layout, notifications, Urdu translation.
 
 ## Known limitations
 
-- No syntax colouring or line numbers yet (the bar shows `Ln N`).
-- Long lines wrap (React Native's multi-line TextInput can't scroll sideways).
+- The colour overlay is verified in a browser, not yet on a physical phone: if colours drift on some phone, turn off
+  Account → Syntax colours and report the phone model.
+- Undo history lives in memory: it's lost when the app is closed (programs themselves are saved).
 - `check`/`format` don't run while a program is running.
 - Nothing has been tested on a physical device by an agent: the owner tests with Expo Go.

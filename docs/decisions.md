@@ -5,6 +5,13 @@ doesn't ask again or undo it. Put the newest entries at the top of each list, an
 
 ## Owner decisions
 
+- **2026-12-05**: The phone app goes on Google Play first, under a company (organization) Play account, so the 12-tester
+  closed test doesn't apply (it needs a D-U-N-S number instead).
+- **2026-12-05**: No ads, ever. Money later comes from a Pro subscription built around the AI quota, school licences,
+  exam packs and a tip jar, with the core IDE free forever. Plan: `mobile/docs/MONETIZATION.md`.
+- **2026-12-05**: Accounts are for ages 13+ (keeps the app out of Play's Families policy). Crash reports send no
+  personal data (`sendDefaultPii: false`, no console breadcrumbs).
+
 - **2026-12-05**: Speed on phones matters ("the speed is really terrible"). See "Performance rules" in
   [architecture.md](architecture.md) before adding animations, filters or large libraries.
 - **2026-12-05**: Phones must be properly usable ("people actually start using it"). Phones get their own font size and

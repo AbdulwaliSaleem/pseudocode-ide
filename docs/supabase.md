@@ -38,6 +38,7 @@ A trigger, `on_auth_user_created`, runs `handle_new_user()`. It makes a `profile
 | `join_class(p_code)` | signed in | Joins the class with that code. Errors: "No class has that code", "You teach this class" |
 | `email_for_login(p_login, p_password)` | anon | If `p_login` has an `@`, returns it. Otherwise returns the email for that username **only if the password is right**, so usernames can't be used to find email addresses |
 | `username_available(p_username)` | anon | True if the username matches `^[a-z0-9_.]{3,20}$` and is free |
+| `delete_my_account()` | signed in | Deletes the caller's own `auth.users` row. Everything else (profile, classes they teach, memberships, hand-ins, progress) goes with it through `on delete cascade`. Used by the app and `delete-account.html` |
 
 ## Migrations
 
@@ -46,6 +47,7 @@ A trigger, `on_auth_user_created`, runs `handle_new_user()`. It makes a `profile
 | `schema.sql` | Base tables, RLS and helpers, with 002 appended (for new projects only) |
 | `migrations/002_profile_fields.sql` | Registration fields, username sign-in, `username_available` |
 | `migrations/003_user_progress.sql` | `user_progress` table for per-account badges |
+| `migrations/004_delete_account.sql` | `delete_my_account()` for in-app and web account deletion (Google Play rule). Applied to the live project on 2026-12-05 |
 
 ## Auth settings (Supabase dashboard)
 

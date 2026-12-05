@@ -23,7 +23,7 @@
     "android": {
       "package": "com.abdulwalisaleem.pseudoide",
       "adaptiveIcon": {
-        "backgroundColor": "#07090e",
+        "backgroundColor": "#0a0d1a",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -34,10 +34,27 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://sentry.io/",
+          "organization": "pseudoide",
+          "project": "pseudoide-mobile",
+          "note": "Set SENTRY_AUTH_TOKEN (EAS env var) to upload source maps. See docs/MONITORING.md."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     }
   }
 }

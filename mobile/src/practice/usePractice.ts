@@ -43,11 +43,12 @@ export function usePractice() {
   }, [engine, files, settings.strict, create, bump]);
 
   /** Marks the program's answer. Returns the score, or throws with a message for the student. */
-  const markPractice = useCallback(async (p: Program) => {
+  const markPractice = useCallback(async (p: Program, o: { heading?: string; meta?: string; withSolution?: boolean } = {}) => {
     const task = p.task;
     if (!task) throw new Error('This program has no practice question. Make one in the Buddy tab first.');
     if (!task.markScheme?.length) throw new Error('This question has no mark scheme, so I can\'t mark it.');
-    if (!p.code.trim() || /^\s*(\/\/[^\n]*\s*|DECLARE[^\n]*\s*)*$/i.test(p.code)) throw new Error(`Write your answer in ${p.name} first.`);
+    if (task.exam && !o.heading) throw new Error('This is an exam: submit it with the Submit button.');
+    if (!o.heading && (!p.code.trim() || /^\s*(\/\/[^\n]*\s*|DECLARE[^\n]*\s*)*$/i.test(p.code))) throw new Error(`Write your answer in ${p.name} first.`);
     const results: { name: string; input: string; expected: string; got: string; pass: boolean }[] = [];
     for (const t of task.tests ?? []) {
       const m = await runCase(engine, { code: p.code, stdin: splitInput(t.input), files, strict: settings.strict, ms: 5000 });
@@ -60,13 +61,14 @@ export function usePractice() {
     const rows = res.points.map((x) => `| ${x.awarded >= x.marks ? '✅' : x.awarded > 0 ? '🟡' : '❌'} ${cell(x.point)} | ${x.awarded}/${x.marks} | ${cell(x.comment || '')} |`).join('\n');
     const testRows = results.map((r) => `| ${r.pass ? '✅' : '❌'} ${cell(r.name)} | ${r.input.replace(/\n/g, ', ').replace(/\|/g, '/') || '(none)'} | ${cell(r.expected)} | ${cell(r.got)} |`).join('\n');
     const pct = res.outOf ? Math.round((res.score / res.outOf) * 100) : 0;
-    const md = `# Marked answer\n\n**Score: ${res.score} / ${res.outOf}** (${pct}%)${results.length ? ` · tests passed ${passed} / ${results.length}` : ''}\n\n${res.summary || ''}\n\n` +
+    const md = `# ${o.heading ?? 'Marked answer'}\n\n**Score: ${res.score} / ${res.outOf}** (${pct}%)${o.meta ? ` · ${o.meta}` : ''}${results.length ? ` · tests passed ${passed} / ${results.length}` : ''}\n\n${res.summary || ''}\n\n` +
       `## ${task.msOfficial ? 'Official mark scheme' : 'Mark scheme'}\n\n| Marking point | Marks | Examiner's comment |\n|---|---|---|\n${rows}\n` +
       (res.improve?.length ? `\n## To improve\n\n${res.improve.map((x) => '- ' + x).join('\n')}\n` : '') +
       (results.length ? `\n## Tests\n\n| Test | Input | Expected | Your output |\n|---|---|---|---|\n${testRows}\n` : '') +
+      (o.withSolution && task.solution ? `\n## Model answer\n\nOne possible answer. Yours can be different and still get full marks.\n\n\`\`\`pseudo\n${task.solution.trim()}\n\`\`\`\n` : '') +
       `\n---\n*${task.msOfficial ? "Marked by AI, point by point, against the official mark scheme you gave. A teacher's marking may differ slightly." : 'Marked by AI against an AI-written mark scheme, so treat the score as a guide, not an official grade.'}*\n`;
-    update(p.id, { task: { ...task, lastMark: md } });
-    bump('marked');
+    update(p.id, { task: { ...task, exam: false, lastMark: md } });
+    if (!task.exam) bump('marked');
     return { score: res.score, outOf: res.outOf, passed, total: results.length };
   }, [engine, files, settings.strict, update, bump]);
 

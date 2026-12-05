@@ -28,6 +28,8 @@ import { takePendingLine } from '@/nav/pendingLine';
 import { useSettings } from '@/state/SettingsProvider';
 import { MONO } from '@/theme/colors';
 import { shareUrl } from '@/lib/shareLink';
+import { ExamBar } from '@/exam/ExamBar';
+import { useExam } from '@/exam/ExamProvider';
 import { DebugBar } from '@/debug/DebugBar';
 import { DebugPanel } from '@/debug/DebugPanel';
 import { addRows, emptyDebug, type DebugState } from '@/debug/types';
@@ -45,6 +47,7 @@ export default function CodeScreen() {
   const { current, update, files, setFiles, create } = usePrograms();
   const [keyboardBox, keyboardPad] = useKeyboardPad();
   const { run: noteRun, bump } = useProgress();
+  const { exam } = useExam();
   const [menu, setMenu] = useState(false);
   const engine = useEngine();
   const editor = useRef<CodeEditorHandle>(null);
@@ -267,6 +270,7 @@ export default function CodeScreen() {
     { icon: 'share-social-outline', label: 'Share program', hint: 'Send a link that opens it on the website', onPress: shareProgram },
     { icon: 'color-wand-outline', label: 'Format code', hint: 'Indent it the exam way', onPress: format },
     { icon: 'logo-javascript', label: 'View JavaScript', hint: 'See what your pseudocode turns into', onPress: () => router.push('/javascript') },
+    { icon: 'timer-outline', label: exam ? 'Exam: open the question' : 'Exam mode', hint: exam ? exam.title : 'A timed Paper 2 question, marked when you submit', onPress: () => router.push(exam ? '/question' : '/exam') },
     { icon: 'help-circle-outline', label: 'Syntax guide', hint: 'Every keyword, with examples to insert', onPress: () => router.push('/reference') },
   ];
 
@@ -297,6 +301,7 @@ export default function CodeScreen() {
         />
       </View>
 
+      <ExamBar />
       <Segmented
         style={styles.seg}
         value={view}

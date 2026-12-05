@@ -11,6 +11,7 @@ import { CrashScreen } from '@/components/CrashScreen';
 import { BadgeBanner } from '@/components/BadgeBanner';
 import { WelcomeTour } from '@/components/WelcomeTour';
 import { EngineProvider } from '@/engine/EngineProvider';
+import { ExamProvider } from '@/exam/ExamProvider';
 import { initMonitoring, wrapRoot } from '@/lib/monitoring';
 import { AuthProvider } from '@/state/AuthProvider';
 import { ProgramsProvider } from '@/state/ProgramsProvider';
@@ -47,6 +48,7 @@ function ThemedStack() {
         <Stack.Screen name="javascript" options={{ title: 'JavaScript' }} />
         <Stack.Screen name="question" options={{ title: 'Practice question' }} />
         <Stack.Screen name="practice" options={{ title: 'Practice question', presentation: 'modal' }} />
+        <Stack.Screen name="exam" options={{ title: 'Exam mode', presentation: 'modal' }} />
       </Stack>
       <BadgeBanner />
       {loaded && !settings.onboarded && <WelcomeTour onDone={() => update({ onboarded: true })} />}
@@ -61,7 +63,9 @@ function RootLayout() {
         <AuthProvider>
           <ProgressProvider>
             <EngineProvider>
-              <ThemedStack />
+              <ExamProvider>
+                <ThemedStack />
+              </ExamProvider>
             </EngineProvider>
           </ProgressProvider>
         </AuthProvider>

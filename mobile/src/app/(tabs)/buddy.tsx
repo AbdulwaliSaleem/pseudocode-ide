@@ -16,6 +16,7 @@ import { getLastError } from '@/buddy/lastRun';
 import { Markdown } from '@/buddy/Markdown';
 import { isPaperQuery, pastPapers } from '@/buddy/papers';
 import { usePractice } from '@/practice/usePractice';
+import { useExam } from '@/exam/ExamProvider';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { PERSONAS } from '@/engine/generated/personas';
 import { usePrograms } from '@/state/ProgramsProvider';
@@ -51,6 +52,8 @@ export default function BuddyScreen() {
   }, [navigation, face, persona.name, msgs.length, c.text2]);
 
   const { markPractice } = usePractice();
+  const { exam } = useExam();
+  const examBlock = () => say('buddy', "It's exam time, so no help from me until you submit. You've got this!");
 
   const say = (who: ChatMsg['who'], t: string) => setMsgs((m) => [...m, { who, text: t }]);
 
@@ -59,6 +62,7 @@ export default function BuddyScreen() {
   const markMine = async () => {
     if (busy || !current) return;
     say('user', 'Mark my answer');
+    if (exam) { examBlock(); return; }
     if (!current.task) { say('buddy', 'Open the program with your answer first, or tap **Practice question** to get a question.'); return; }
     setBusy(true);
     try {
@@ -80,6 +84,7 @@ export default function BuddyScreen() {
     setMsgs((m) => [...m, { who: 'user', text: question }]);
     setText('');
     if (isPaperQuery(question)) { say('buddy', pastPapers(question)); return; }
+    if (exam) { examBlock(); return; }
     setBusy(true);
     try {
       const answer = await askBuddy({ question, code: current?.code ?? '', error: getLastError(current?.id), history, persona });
@@ -132,10 +137,11 @@ export default function BuddyScreen() {
       </ScrollView>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
         style={{ flexGrow: 0, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }} contentContainerStyle={styles.extras}>
-        {current?.task && <Extra icon="ribbon-outline" label="Mark my answer" onPress={markMine} />}
-        {current?.task && <Extra icon="document-text-outline" label="My question" onPress={() => router.push('/question')} />}
-        <Extra icon="bulb-outline" label="Practice question" onPress={() => router.push('/practice')} />
-        <Extra icon="clipboard-outline" label="Use my question" onPress={() => router.push({ pathname: '/practice', params: { mode: 'mine' } })} />
+        {exam && <Extra icon="timer-outline" label="Exam question" onPress={() => router.push('/question')} />}
+        {current?.task && !exam && <Extra icon="ribbon-outline" label="Mark my answer" onPress={markMine} />}
+        {current?.task && !exam && <Extra icon="document-text-outline" label="My question" onPress={() => router.push('/question')} />}
+        {!exam && <Extra icon="bulb-outline" label="Practice question" onPress={() => router.push('/practice')} />}
+        {!exam && <Extra icon="clipboard-outline" label="Use my question" onPress={() => router.push({ pathname: '/practice', params: { mode: 'mine' } })} />}
         <Extra icon="library-outline" label="Past papers" onPress={papers} />
       </ScrollView>
       <View style={[styles.bar, { borderTopColor: c.line, backgroundColor: c.panel }]}>

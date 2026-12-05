@@ -111,6 +111,7 @@ Overview: [mobile.md](mobile.md).
   website's `#p=` link format, so it opens on the website).
   Buddy extras (`mobile/src/practice/`, `mobile/src/app/practice.tsx`, `question.tsx`, `mobile/src/buddy/papers.ts`): practice
   questions, Use my question (pasted text; photos and PDFs are website-only), Mark my answer, past paper links.
+  Exam mode (`mobile/src/exam/`, `mobile/src/app/exam.tsx`): timed question, countdown bar, hidden tests, marking on submit.
 
 ## Privacy and account deletion
 

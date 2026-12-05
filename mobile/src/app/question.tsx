@@ -12,6 +12,7 @@ import { Markdown } from '@/buddy/Markdown';
 import { Button } from '@/components/ui';
 import { goToCode } from '@/nav/pendingLine';
 import { usePractice } from '@/practice/usePractice';
+import { LENGTHS, useExam } from '@/exam/ExamProvider';
 import { usePrograms } from '@/state/ProgramsProvider';
 import { useSettings } from '@/state/SettingsProvider';
 
@@ -20,12 +21,13 @@ export default function QuestionScreen() {
   const navigation = useNavigation();
   const { current } = usePrograms();
   const { markPractice } = usePractice();
+  const { exam, busy: examBusy, submit } = useExam();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [showModel, setShowModel] = useState(false);
   const task = current?.task;
 
-  useLayoutEffect(() => { navigation.setOptions({ title: task ? 'Practice question' : 'Question' }); }, [navigation, task]);
+  useLayoutEffect(() => { navigation.setOptions({ title: task?.exam ? 'Exam' : task ? 'Practice question' : 'Question' }); }, [navigation, task]);
 
   if (!current || !task) {
     return (
@@ -59,6 +61,19 @@ export default function QuestionScreen() {
         Write your answer in <Text style={{ fontWeight: '700' }}>{current.name}</Text> on the Code tab.
         {testCount ? ` It has ${testCount} test${testCount === 1 ? '' : 's'} you can run from ⋯ → Tests.` : ''}
       </Text>
+      {task.exam && exam?.programId === current.id ? (
+        <View style={{ gap: 10 }}>
+          <Text style={{ color: c.text2, lineHeight: 20 }}>
+            Exam mode: you can run your code, but the tests are hidden until you submit. Time allowed {LENGTHS[exam.size].mins} minutes,
+            ends at {new Date(exam.endsAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.
+          </Text>
+          <View style={styles.row}>
+            <Button label="Write my answer" icon={<Ionicons name="code-slash" size={16} color={c.text} />} onPress={goToCode} style={{ flex: 1 }} />
+            <Button label={examBusy ? 'Marking…' : 'Submit'} kind="accent" busy={examBusy} onPress={() => submit()} style={{ flex: 1 }} />
+          </View>
+          {examBusy && <Text style={{ color: c.text2 }}>Running your answer on the hidden tests, then marking it. This can take up to a minute.</Text>}
+        </View>
+      ) : (<>
       <View style={styles.row}>
         <Button label="Write my answer" icon={<Ionicons name="code-slash" size={16} color={c.text} />} onPress={goToCode} style={{ flex: 1 }} />
         <Button label={busy ? 'Marking…' : 'Mark my answer'} kind="accent" busy={busy} disabled={!task.markScheme?.length}
@@ -66,12 +81,13 @@ export default function QuestionScreen() {
       </View>
       {busy && <Text style={{ color: c.text2 }}>Running your answer on the tests, then marking it against the {task.msOfficial ? 'official ' : ''}mark scheme. This can take up to a minute.</Text>}
       {!!error && <Text style={{ color: c.err, fontWeight: '600' }} accessibilityLiveRegion="polite">{error}</Text>}
+      </>)}
       {!!task.lastMark && (
         <View style={[styles.card, { backgroundColor: c.panel, borderColor: c.accent }]}>
           <Markdown color={c.text} text={task.lastMark} />
         </View>
       )}
-      {!!task.solution && (
+      {!!task.solution && !task.exam && (
         <View style={{ gap: 8 }}>
           <Button label={showModel ? 'Hide the model answer' : 'Show the model answer'} onPress={() => setShowModel((s) => !s)} />
           {showModel && (

@@ -166,6 +166,8 @@ the box stays above the keyboard on edge-to-edge Android.
 
 ## Change log
 
+- 2026-12-05: Flowchart (`src/app/flowchart.tsx`, `src/flowchart/html.ts`, visible `HtmlView`), generated `flowchartSource.ts`; ⋯ menu (`ActionSheet`) on the Code header; `src/nav/pendingLine.ts` to jump to a line from other screens; expo-sharing + expo-file-system for sharing PNGs.
+
 - 2026-12-05: Badges (`src/state/ProgressProvider.tsx`, `src/app/badges.tsx`, `BadgeBanner.tsx`), list generated from js/app.js; same `user_progress` data shape as the website. Rare themes locked until earned.
 
 - 2026-12-05: `PasswordInput` (show/hide eye) for every password field; use it for any new one.

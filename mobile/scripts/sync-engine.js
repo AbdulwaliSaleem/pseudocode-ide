@@ -74,6 +74,10 @@ const files = {
     header("js/classroom.js") +
     "/** Countries for the sign-up form (src/app/signup.tsx). */\n" +
     `export const COUNTRIES: string[] = ${JSON.stringify(cm[1].split("|"))};\n`,
+  "flowchartSource.ts":
+    header("js/flowchart.js") +
+    "/** Full source of the website's flowchart builder (window.Flowchart). It runs inside the flowchart WebView. */\n" +
+    `export const FLOWCHART_SOURCE: string = ${JSON.stringify(fs.readFileSync(path.join(root, "js", "flowchart.js"), "utf8"))};\n`,
   "badges.ts":
     header("js/app.js") +
     "/** The website's badges (js/app.js Badges.LIST). Earned and synced by src/state/ProgressProvider.tsx. */\n" +

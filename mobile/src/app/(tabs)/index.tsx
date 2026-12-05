@@ -23,6 +23,8 @@ import { usePrograms } from '@/state/ProgramsProvider';
 import { setLastError } from '@/buddy/lastRun';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { useProgress } from '@/state/ProgressProvider';
+import { ActionSheet, type SheetAction } from '@/components/ActionSheet';
+import { takePendingLine } from '@/nav/pendingLine';
 import { useSettings } from '@/state/SettingsProvider';
 import { MONO } from '@/theme/colors';
 
@@ -39,6 +41,7 @@ export default function CodeScreen() {
   const { current, update, files, setFiles, create } = usePrograms();
   const [keyboardBox, keyboardPad] = useKeyboardPad();
   const { run: noteRun } = useProgress();
+  const [menu, setMenu] = useState(false);
   const engine = useEngine();
   const editor = useRef<CodeEditorHandle>(null);
 
@@ -88,6 +91,12 @@ export default function CodeScreen() {
     syncHist(h);
     Haptics.selectionAsync().catch(() => {});
   };
+
+  // A line asked for by another screen (flowchart, debugger, tests…): show it when we come back.
+  useFocusEffect(useCallback(() => {
+    const l = takePendingLine();
+    if (l) { setView('code'); setTimeout(() => editor.current?.goToLine(l), 120); }
+  }, []));
 
   // Android Back: from Input or Output, go back to Code instead of leaving the app.
   useFocusEffect(useCallback(() => {
@@ -203,6 +212,13 @@ export default function CodeScreen() {
   // Real warnings first; style tips (info) only when there is nothing else to say.
   const warn = problems?.warnings?.find((w) => !w.info) ?? problems?.warnings?.[0];
 
+  /** The "More" menu (⋯ on the Code header). Same tools as the website's toolbar, phone-sized. */
+  const moreActions: SheetAction[] = [
+    { icon: 'git-network-outline', label: 'Flowchart', hint: 'Draw this program with Cambridge symbols', onPress: () => router.push('/flowchart') },
+    { icon: 'color-wand-outline', label: 'Format code', hint: 'Indent it the exam way', onPress: format },
+    { icon: 'help-circle-outline', label: 'Syntax guide', hint: 'Every keyword, with examples to insert', onPress: () => router.push('/reference') },
+  ];
+
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: c.bg }}>
       {/* Header: name, format, run */}
@@ -218,11 +234,8 @@ export default function CodeScreen() {
         <Pressable onPress={() => create()} hitSlop={8} accessibilityLabel="New program" style={styles.iconBtn}>
           <Ionicons name="add-circle-outline" size={24} color={c.text2} />
         </Pressable>
-        <Pressable onPress={() => router.push('/reference')} hitSlop={8} accessibilityLabel="Syntax guide" style={styles.iconBtn}>
-          <Ionicons name="help-circle-outline" size={23} color={c.text2} />
-        </Pressable>
-        <Pressable onPress={format} hitSlop={8} accessibilityLabel="Format code" style={styles.iconBtn}>
-          <Ionicons name="color-wand-outline" size={21} color={c.text2} />
+        <Pressable onPress={() => setMenu(true)} hitSlop={8} accessibilityLabel="More: flowchart, debugger, tests, files and more" style={styles.iconBtn}>
+          <Ionicons name="ellipsis-horizontal-circle-outline" size={25} color={c.text2} />
         </Pressable>
         <Button
           label={engine.running ? 'Stop' : 'Run'}
@@ -328,6 +341,7 @@ export default function CodeScreen() {
           </View>
         )}
       </View>
+      <ActionSheet visible={menu} onClose={() => setMenu(false)} title={current.name} actions={moreActions} />
     </SafeAreaView>
   );
 }

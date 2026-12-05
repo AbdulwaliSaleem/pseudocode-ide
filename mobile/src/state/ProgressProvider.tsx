@@ -6,8 +6,8 @@
  *   table `user_progress`, with a copy on the phone). Every account starts from zero, like the website, and signing
  *   in on the website and the app shows the same badges.
  * - Data shape must stay identical to the website's: { counts, badges: { id: time }, days: ['Y-M-D'], themes: [id] }.
- * - In the app you can earn: Lift-off, Bug squasher, Night owl, Regular, Explorer. The others (tests, debugger,
- *   flowchart, practice, marking, hand-ins, exams) are earned on the website and show up here after syncing.
+ * - Every badge can be earned in the app too: the features call `run`, `bump` or the exam hooks with the same
+ *   counter names as the website.
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -24,13 +24,15 @@ const storageKey = (uid: string | null) => 'pseudoide.progress.v1' + (uid ? ':' 
 
 export const badgeValue = (p: Progress, b: Badge) =>
   b.count === 'days' ? p.days.length : b.count === 'themes' ? p.themes.length : p.counts[b.count] || 0;
-/** Badges that can only be earned on the website for now. */
-export const WEB_ONLY = new Set(['allpass', 'steps', 'flows', 'practice', 'marked', 'handins', 'exams', 'distinctions', 'perfect']);
+/** Badges that can only be earned on the website for now (none since the app matched the website). */
+export const WEB_ONLY = new Set<string>([]);
 
 type Ctx = {
   progress: Progress;
   /** After every run: ok = no errors. */
   run: (ok: boolean) => void;
+  /** Adds to a counter (same names as the website's Badges.bump: allpass, steps, flows, practice, marked, handins). */
+  bump: (key: string, n?: number) => void;
   unlocked: (themeId: string) => boolean;
   lockHint: (themeId: string) => string;
   /** The last badge earned (for the "Badge earned" banner); cleared with `dismiss`. */
@@ -104,6 +106,10 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
     commit(p);
   }, [commit]);
 
+  const bump = useCallback((key: string, n = 1) => {
+    commit({ ...pRef.current, counts: { ...pRef.current.counts, [key]: (pRef.current.counts[key] || 0) + n } });
+  }, [commit]);
+
   const unlocked = useCallback((id: string) => {
     const t = THEMES.find((x) => x.id === id);
     return !t || !t.rare || !t.unlock || !!state.p.badges[t.unlock];
@@ -123,10 +129,10 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
   }, [state.loaded, themeId, unlocked, update, commit, settings.theme]);
 
   const value = useMemo<Ctx>(() => ({
-    progress: state.p, run, unlocked, lockHint,
+    progress: state.p, run, bump, unlocked, lockHint,
     earned: queue[0] ?? null,
     dismiss: () => setQueue((q) => q.slice(1)),
-  }), [state.p, run, unlocked, lockHint, queue]);
+  }), [state.p, run, bump, unlocked, lockHint, queue]);
 
   return <ProgressContext.Provider value={value}>{children}</ProgressContext.Provider>;
 }

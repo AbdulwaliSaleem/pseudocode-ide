@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["mobile/**", "js/engine.js", "js/examples.js", "js/themes.js", "js/buddy.js", ".github/workflows/android-apk.yml"]
+    paths: ["mobile/**", "js/engine.js", "js/examples.js", "js/themes.js", "js/buddy.js", "js/flowchart.js", "js/app.js", "js/classroom.js", ".github/workflows/android-apk.yml"]
 
 concurrency:
   group: android-apk

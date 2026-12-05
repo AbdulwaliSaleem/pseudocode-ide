@@ -8,19 +8,21 @@ import { router } from 'expo-router';
 import * as Linking from 'expo-linking';
 import React, { useMemo, useState } from 'react';
 import {
-  FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
+  FlatList, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
   type TextInputProps,
 } from 'react-native';
 
 import { Button, Card, Segmented } from '@/components/ui';
 import { COUNTRIES } from '@/engine/generated/countries';
 import { PRIVACY_URL } from '@/lib/config';
+import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { useAuth, type SignUpFields } from '@/state/AuthProvider';
 import { useTheme } from '@/state/SettingsProvider';
 
 export default function SignUpScreen() {
   const c = useTheme();
   const { signUp } = useAuth();
+  const [keyboardBox, keyboardPad] = useKeyboardPad();
   const [f, setF] = useState<SignUpFields>({ role: 'student', first: '', last: '', username: '', email: '', country: '', password: '' });
   const [confirm, setConfirm] = useState('');
   const [agree, setAgree] = useState(false);
@@ -76,7 +78,7 @@ export default function SignUpScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View ref={keyboardBox} style={{ flex: 1, paddingBottom: keyboardPad }}>
       <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
         <Card>
           <Text style={[styles.label, { color: c.text2 }]}>I am a</Text>
@@ -118,7 +120,7 @@ export default function SignUpScreen() {
         </Card>
       </ScrollView>
       <CountryPicker visible={picking} onClose={() => setPicking(false)} onPick={(country) => { setF((o) => ({ ...o, country })); setPicking(false); }} />
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

@@ -153,7 +153,14 @@ export const CodeEditor = forwardRef<CodeEditorHandle, Props>(function CodeEdito
   const text = { fontFamily: MONO, fontSize, lineHeight: lh };
   const onV = (e: NativeSyntheticEvent<NativeScrollEvent>) => { scroll.current.y = e.nativeEvent.contentOffset.y; };
   const onH = (e: NativeSyntheticEvent<NativeScrollEvent>) => { scroll.current.x = e.nativeEvent.contentOffset.x; };
-  const onVLayout = (e: LayoutChangeEvent) => { scroll.current.h = e.nativeEvent.layout.height; setView((v) => ({ ...v, h: e.nativeEvent.layout.height })); };
+  const onVLayout = (e: LayoutChangeEvent) => {
+    const h = e.nativeEvent.layout.height;
+    const shrank = h < scroll.current.h;
+    scroll.current.h = h;
+    setView((v) => ({ ...v, h }));
+    // The keyboard just opened (the editor got shorter): bring the line being typed back into view.
+    if (shrank && input.current?.isFocused()) requestAnimationFrame(() => ensureVisible(sel.current.end));
+  };
   const onHLayout = (e: LayoutChangeEvent) => { scroll.current.w = e.nativeEvent.layout.width; setView((v) => ({ ...v, w: e.nativeEvent.layout.width })); };
 
   return (

@@ -7,13 +7,14 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation } from 'expo-router';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type ScrollViewInstance,
 } from 'react-native';
 
 import { askBuddy, type ChatMsg } from '@/buddy/api';
 import { getLastError } from '@/buddy/lastRun';
 import { Markdown } from '@/buddy/Markdown';
+import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { PERSONAS } from '@/engine/generated/personas';
 import { usePrograms } from '@/state/ProgramsProvider';
 import { useSettings } from '@/state/SettingsProvider';
@@ -37,6 +38,7 @@ export default function BuddyScreen() {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const scroller = useRef<ScrollViewInstance>(null);
+  const [keyboardBox, keyboardPad] = useKeyboardPad();
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: `${face} ${persona.name}`, headerRight: msgs.length ? () => (
@@ -66,11 +68,12 @@ export default function BuddyScreen() {
   const hello = persona.hello[helloIx % persona.hello.length];
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+    <View ref={keyboardBox} style={{ flex: 1, backgroundColor: c.bg, paddingBottom: keyboardPad }}>
       <ScrollView
         ref={scroller}
         contentContainerStyle={styles.list}
         onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: true })}
+        onLayout={() => scroller.current?.scrollToEnd({ animated: false })}
         keyboardShouldPersistTaps="handled">
         <Bubble who="buddy" face={face}>
           <Text style={[styles.p, { color: c.text }]}>{hello}</Text>
@@ -121,7 +124,7 @@ export default function BuddyScreen() {
           <Ionicons name="send" size={18} color={c.onAccent} />
         </Pressable>
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

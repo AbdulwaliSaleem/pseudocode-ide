@@ -3,17 +3,19 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import * as Linking from 'expo-linking';
 import React, { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { ThemePicker } from '@/components/ThemePicker';
 import { Button, Card } from '@/components/ui';
 import { PRIVACY_URL, SITE_URL } from '@/lib/config';
+import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { useAuth } from '@/state/AuthProvider';
 import { useSettings, type Settings } from '@/state/SettingsProvider';
 
 export default function AccountScreen() {
   const { settings, update, colors: c } = useSettings();
   const { available, session, profile, signIn, signOut, deleteAccount, retry, resetPassword } = useAuth();
+  const [keyboardBox, keyboardPad] = useKeyboardPad();
 
   // Two steps on purpose: deleting can't be undone, and a teacher's classes go with it.
   const confirmDelete = () => {
@@ -74,7 +76,7 @@ export default function AccountScreen() {
   );
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+    <View ref={keyboardBox} style={{ flex: 1, paddingBottom: keyboardPad }}>
       <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
         <Text style={[styles.h, { color: c.muted }]}>Account</Text>
         <Card>
@@ -155,7 +157,7 @@ export default function AccountScreen() {
           </View>
         </Card>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

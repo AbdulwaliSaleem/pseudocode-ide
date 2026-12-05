@@ -159,7 +159,15 @@ When you finish a change in `mobile/`:
 4. If you changed release steps, ids or accounts, update `docs/STORE-RELEASE.md`.
 5. Add a line to the "Change log" below (newest first, date + one sentence).
 
+## Keyboard rule
+
+Never use KeyboardAvoidingView. Use `useKeyboardPad()` (src/lib/useKeyboardPad.ts) on any screen with a text box, so
+the box stays above the keyboard on edge-to-edge Android.
+
 ## Change log
+
+- 2026-12-05: Keyboard handling: `src/lib/useKeyboardPad.ts` replaces KeyboardAvoidingView on every typing screen
+  (edge-to-edge Android got it wrong). CodeEditor scrolls to the caret when the keyboard shrinks it.
 
 - 2026-12-05: In-app sign-up (`src/app/signup.tsx`, `signUp` in AuthProvider, countries generated from
   js/classroom.js) and Forgot password (`resetPassword`). Email links still open the website (confirm / new password).

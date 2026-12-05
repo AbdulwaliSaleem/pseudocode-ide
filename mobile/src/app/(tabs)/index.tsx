@@ -7,7 +7,7 @@ import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  AccessibilityInfo, BackHandler, KeyboardAvoidingView, Pressable, StyleSheet, Switch, Text, TextInput, View,
+  AccessibilityInfo, BackHandler, Pressable, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -21,6 +21,7 @@ import { History } from '@/editor/history';
 import { insertBus } from '@/lib/insertBus';
 import { usePrograms } from '@/state/ProgramsProvider';
 import { setLastError } from '@/buddy/lastRun';
+import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { useSettings } from '@/state/SettingsProvider';
 import { MONO } from '@/theme/colors';
 
@@ -35,6 +36,7 @@ const fmtMs = (ms: number) => (ms < 1000 ? `${Math.max(1, Math.round(ms))} ms` :
 export default function CodeScreen() {
   const { settings, update: updateSettings, colors: c } = useSettings();
   const { current, update, files, setFiles, create } = usePrograms();
+  const [keyboardBox, keyboardPad] = useKeyboardPad();
   const engine = useEngine();
   const editor = useRef<CodeEditorHandle>(null);
 
@@ -238,7 +240,8 @@ export default function CodeScreen() {
         ]}
       />
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+      {/* Keeps the code, key row and answer box above the keyboard (see src/lib/useKeyboardPad.ts). */}
+      <View ref={keyboardBox} style={{ flex: 1, paddingBottom: keyboardPad }}>
         {view === 'code' && (
           <View style={[styles.panel, { borderColor: c.line }]}>
             <Pressable
@@ -320,7 +323,7 @@ export default function CodeScreen() {
             )}
           </View>
         )}
-      </KeyboardAvoidingView>
+      </View>
     </SafeAreaView>
   );
 }

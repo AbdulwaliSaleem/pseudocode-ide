@@ -1,7 +1,7 @@
 /**
  * The phone code editor: syntax colours, line numbers, current-line and error-line marks, no line wrapping.
  *
- * How it works (read before changing): a TextInput with TRANSPARENT text sits exactly on top of a coloured <Text>
+ * How it works (read before changing): a TextInput with TRANSPARENT text sits exactly UNDER a coloured <Text> (touches pass through it)
  * (the "overlay") built from src/editor/highlight.ts. The TextInput handles typing, the caret and selection; the
  * overlay shows the colours. For the two to line up they must share font, size, line height and padding, and the
  * TextInput must not scroll or wrap by itself. So:
@@ -202,11 +202,6 @@ export const CodeEditor = forwardRef<CodeEditorHandle, Props>(function CodeEdito
               {errorLine ? (
                 <View pointerEvents="none" style={[styles.lineMark, { top: PAD_TOP + (errorLine - 1) * lh, height: lh, backgroundColor: c.errSoft }]} />
               ) : null}
-              {highlight && (
-                <Text pointerEvents="none" style={[text, styles.overlay, { color: c.syntax.id }]} accessible={false}>
-                  {lines.map((line, i) => <ColouredLine key={i} line={line} last={i === lines.length - 1} colors={c} />)}
-                </Text>
-              )}
               <TextInput
                 ref={input}
                 value={value}
@@ -234,6 +229,15 @@ export const CodeEditor = forwardRef<CodeEditorHandle, Props>(function CodeEdito
                   { width: contentW, minHeight: contentH, color: highlight ? 'transparent' : c.text },
                 ]}
               />
+              {/* Coloured text is drawn ON TOP of the input (touches pass through). Under it, Android hid or dimmed
+                  the colours (tested on a real phone, 2026-12-05), so never move it back below the TextInput. */}
+              {highlight && (
+                <View pointerEvents="none" style={styles.overlayBox} accessible={false} importantForAccessibility="no-hide-descendants">
+                  <Text style={[text, styles.overlay, { color: c.syntax.id }]}>
+                    {lines.map((line, i) => <ColouredLine key={i} line={line} last={i === lines.length - 1} colors={c} />)}
+                  </Text>
+                </View>
+              )}
             </View>
           </ScrollView>
         </View>
@@ -263,7 +267,8 @@ const styles = StyleSheet.create({
   gutter: { borderRightWidth: StyleSheet.hairlineWidth, paddingRight: 8 },
   lineMark: { position: 'absolute', left: 0, right: 0 },
   // Overlay and input MUST share padding, font and line height (see the comment at the top).
-  overlay: { position: 'absolute', left: 0, top: 0, paddingLeft: PAD_X, paddingTop: PAD_TOP, includeFontPadding: false },
+  overlayBox: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 },
+  overlay: { paddingLeft: PAD_X, paddingTop: PAD_TOP, includeFontPadding: false },
   input: {
     paddingLeft: PAD_X, paddingRight: PAD_X, paddingTop: PAD_TOP, paddingBottom: PAD_BOTTOM,
     margin: 0, borderWidth: 0, includeFontPadding: false, backgroundColor: 'transparent',

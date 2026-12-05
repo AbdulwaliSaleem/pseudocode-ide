@@ -161,6 +161,8 @@ When you finish a change in `mobile/`:
 
 ## Change log
 
+- 2026-12-05: Android showed no syntax colours (coloured layer was under the TextInput). It is now on top with pointerEvents none. New program button on the Code header and Programs list.
+
 - 2026-12-05: Launch must-haves: privacy policy + Data safety answers, account deletion (app, web, migration 004),
   undo/redo, syntax colours + line numbers, Sentry crash reporting + crash screen, welcome tour, expo-updates,
   accessibility pass, Android Back, output batching, new adaptive icon, store listing assets, web test build + e2e

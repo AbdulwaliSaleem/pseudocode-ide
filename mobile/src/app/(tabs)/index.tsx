@@ -33,7 +33,7 @@ const fmtMs = (ms: number) => (ms < 1000 ? `${Math.max(1, Math.round(ms))} ms` :
 
 export default function CodeScreen() {
   const { settings, update: updateSettings, colors: c } = useSettings();
-  const { current, update, files, setFiles } = usePrograms();
+  const { current, update, files, setFiles, create } = usePrograms();
   const engine = useEngine();
   const editor = useRef<CodeEditorHandle>(null);
 
@@ -206,6 +206,9 @@ export default function CodeScreen() {
           autoCorrect={false}
           accessibilityLabel="Program name"
         />
+        <Pressable onPress={() => create()} hitSlop={8} accessibilityLabel="New program" style={styles.iconBtn}>
+          <Ionicons name="add-circle-outline" size={24} color={c.text2} />
+        </Pressable>
         <Pressable onPress={() => router.push('/reference')} hitSlop={8} accessibilityLabel="Syntax guide" style={styles.iconBtn}>
           <Ionicons name="help-circle-outline" size={23} color={c.text2} />
         </Pressable>

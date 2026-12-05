@@ -47,6 +47,15 @@ export default function ProgramsScreen() {
       contentContainerStyle={styles.list}
       data={sorted}
       keyExtractor={(p) => p.id}
+      ListHeaderComponent={
+        <Pressable
+          onPress={() => { create(); router.navigate('/'); }}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.card, styles.newCard, { backgroundColor: pressed ? c.panel2 : c.panel, borderColor: c.accent }]}>
+          <Ionicons name="add" size={22} color={c.accent} />
+          <Text style={[styles.newText, { color: c.accent }]}>New program</Text>
+        </Pressable>
+      }
       renderItem={({ item }) => {
         const active = item.id === current?.id;
         return (
@@ -74,4 +83,6 @@ const styles = StyleSheet.create({
   name: { fontFamily: MONO, fontSize: 15, fontWeight: '600' },
   preview: { fontFamily: MONO, fontSize: 12.5, marginTop: 4 },
   meta: { fontSize: 12, marginTop: 4 },
+  newCard: { borderStyle: 'dashed', justifyContent: 'center', minHeight: 52 },
+  newText: { fontSize: 15.5, fontWeight: '700' },
 });

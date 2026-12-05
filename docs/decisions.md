@@ -5,6 +5,10 @@ doesn't ask again or undo it. Put the newest entries at the top of each list, an
 
 ## Owner decisions
 
+- **2026-12-05**: The owner wants phone app changes batched into one test build (each APK takes about 20 minutes).
+  Work on the `mobile-batch` branch and merge to `main` (which starts the build) only when the owner says the list is
+  complete. Sign-up in the app asks "I'm 13 or older" to match the privacy policy.
+
 - **2026-12-05**: The phone app has no split view. A phone screen is too narrow for two editors; Code / Input /
   Output tabs and the Programs list do that job. (The owner asked about it after the first phone test.)
 

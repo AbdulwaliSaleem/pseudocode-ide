@@ -3,6 +3,7 @@
 Newest first. Add a line for every change you push (date, then what changed for the user). Git history has the detail.
 
 ## 2026-12-05
+- Phone app: create an account and reset your password inside the app (before, both buttons opened the website). Sign-up has the same fields as the website, a country search and an "I'm 13 or older" check.
 - Phone app: all 16 website themes (Account → Theme), and the compiler buddy as a new Buddy tab. The character changes with the theme, and it can see your code and your last error.
 - Phone app: fixed syntax colours not showing on Android (the coloured layer is now drawn on top of the typing box), and added a New program button on the Code screen and at the top of Programs.
 - GitHub now builds a test APK of the phone app (Actions → "Android test APK"), so it can be installed on an Android phone without Expo or Play.

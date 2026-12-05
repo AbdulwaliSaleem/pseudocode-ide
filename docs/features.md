@@ -99,7 +99,8 @@ Overview: [mobile.md](mobile.md).
   Also: undo/redo (`mobile/src/editor/history.ts`), syntax colours and line numbers (`mobile/src/editor/highlight.ts`,
   `mobile/src/components/CodeEditor.tsx`), welcome tour (`WelcomeTour.tsx`), crash screen and Sentry
   (`CrashScreen.tsx`, `mobile/src/lib/monitoring.ts`), over-the-air updates (`mobile/docs/UPDATES.md`), and
-  "Delete my account" on the Account tab. All website themes (`mobile/src/theme/colors.ts` THEMES, picker
+  "Delete my account" on the Account tab. Sign-up (`mobile/src/app/signup.tsx`) and Forgot password are in the app;
+  the confirmation and reset emails still open the website. All website themes (`mobile/src/theme/colors.ts` THEMES, picker
   `ThemePicker.tsx`) and a Buddy tab (`mobile/src/app/(tabs)/buddy.tsx`) that asks `/api/buddy`, with the theme's
   character. Theme colours and buddy characters are copied from `js/themes.js` and `js/buddy.js` by
   `mobile/scripts/sync-engine.js`, so run `npm run sync-engine` in `mobile/` after changing either.

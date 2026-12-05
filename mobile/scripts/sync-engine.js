@@ -37,6 +37,11 @@ const pEnd = buddySrc.indexOf("\n  };", pStart);
 if (pStart < 0 || pEnd < 0) throw new Error("Could not find PERSONAS in js/buddy.js");
 const PERSONAS = require("vm").runInNewContext("const P = (o) => o; (" + buddySrc.slice(pStart + "const PERSONAS = ".length, pEnd) + "\n})");
 
+// Country list for registration, from js/classroom.js (same choices as the website's sign-up form).
+const clsSrc = fs.readFileSync(path.join(root, "js", "classroom.js"), "utf8");
+const cm = clsSrc.match(/const COUNTRIES = "([^"]+)"\.split\("\|"\)/);
+if (!cm) throw new Error("Could not find COUNTRIES in js/classroom.js");
+
 const files = {
   "engineSource.ts":
     header("js/engine.js") +
@@ -58,6 +63,10 @@ const files = {
     "/** The compiler buddy characters, one per theme id. Used by src/app/buddy.tsx. */\n" +
     "export type Persona = { name: string; kind: string; role: string; style: string; hello: string[]; compile: string[]; runtime: string[]; fixed: string[]; ok: string[]; allPass: string[]; somePass: string[]; tip: string; open: string; close: string; shout?: boolean };\n\n" +
     `export const PERSONAS: Record<string, Persona> = ${JSON.stringify(PERSONAS, null, 2)};\n`,
+  "countries.ts":
+    header("js/classroom.js") +
+    "/** Countries for the sign-up form (src/app/signup.tsx). */\n" +
+    `export const COUNTRIES: string[] = ${JSON.stringify(cm[1].split("|"))};\n`,
   "themes.ts":
     header("js/themes.js") +
     "/** The website's themes (colours only). Turned into app palettes by src/theme/colors.ts. */\n" +

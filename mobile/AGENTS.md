@@ -161,6 +161,9 @@ When you finish a change in `mobile/`:
 
 ## Change log
 
+- 2026-12-05: In-app sign-up (`src/app/signup.tsx`, `signUp` in AuthProvider, countries generated from
+  js/classroom.js) and Forgot password (`resetPassword`). Email links still open the website (confirm / new password).
+
 - 2026-12-05: All 16 website themes in the app (generated from js/themes.js into `src/engine/generated/themes.ts`,
   turned into palettes with an automatic WCAG AA fix in `src/theme/colors.ts`, tested in `test:editor`), picker in
   `ThemePicker.tsx`. New Buddy tab (`src/app/(tabs)/buddy.tsx`, `src/buddy/`): the theme's character from js/buddy.js

@@ -37,6 +37,7 @@ function ThemedStack() {
         }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="reference" options={{ title: 'Syntax guide', presentation: 'modal' }} />
+        <Stack.Screen name="signup" options={{ title: 'Create an account', presentation: 'modal' }} />
       </Stack>
       {loaded && !settings.onboarded && <WelcomeTour onDone={() => update({ onboarded: true })} />}
     </>

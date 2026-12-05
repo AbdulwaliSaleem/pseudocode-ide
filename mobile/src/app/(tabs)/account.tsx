@@ -1,5 +1,6 @@
 /** Account tab: sign in with the same account as the website, plus app settings and links. */
 import Constants from 'expo-constants';
+import { router } from 'expo-router';
 import * as Linking from 'expo-linking';
 import React, { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
@@ -12,7 +13,7 @@ import { useSettings, type Settings } from '@/state/SettingsProvider';
 
 export default function AccountScreen() {
   const { settings, update, colors: c } = useSettings();
-  const { available, session, profile, signIn, signOut, deleteAccount, retry } = useAuth();
+  const { available, session, profile, signIn, signOut, deleteAccount, retry, resetPassword } = useAuth();
 
   // Two steps on purpose: deleting can't be undone, and a teacher's classes go with it.
   const confirmDelete = () => {
@@ -39,6 +40,16 @@ export default function AccountScreen() {
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
+  const [resetMsg, setResetMsg] = useState('');
+  // Forgot password: uses the email typed in the sign-in box. The emailed link opens the website to pick a new password.
+  const forgot = async () => {
+    setMsg(null);
+    const email = login.trim();
+    if (!email.includes('@')) { setResetMsg('Type your email (not your username) in the box above, then tap Forgot password? again.'); return; }
+    setResetMsg('Sending…');
+    const err = await resetPassword(email);
+    setResetMsg(err ?? `If there's an account for ${email}, we've emailed a link. Open it to choose a new password, then sign in here.`);
+  };
   const [busy, setBusy] = useState(false);
 
   const doSignIn = async () => {
@@ -104,9 +115,14 @@ export default function AccountScreen() {
               {!!msg && <Text style={{ color: c.err }}>{msg}</Text>}
               <Button label="Sign in" kind="accent" onPress={doSignIn} busy={busy} />
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Pressable onPress={() => Linking.openURL(SITE_URL)}><Text style={{ color: c.accent }}>Create an account</Text></Pressable>
-                <Pressable onPress={() => Linking.openURL(SITE_URL)}><Text style={{ color: c.accent }}>Forgot password?</Text></Pressable>
+                <Pressable onPress={() => router.push('/signup')} style={styles.link} accessibilityRole="button">
+                  <Text style={{ color: c.accent, fontWeight: '600' }}>Create an account</Text>
+                </Pressable>
+                <Pressable onPress={forgot} style={styles.link} accessibilityRole="button">
+                  <Text style={{ color: c.accent, fontWeight: '600' }}>Forgot password?</Text>
+                </Pressable>
               </View>
+              {!!resetMsg && <Text style={{ color: c.text2 }} accessibilityLiveRegion="polite">{resetMsg}</Text>}
             </>
           )}
         </Card>

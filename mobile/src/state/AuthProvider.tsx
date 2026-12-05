@@ -6,6 +6,7 @@
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
+import { SITE_URL } from '@/lib/config';
 import { getSupabase } from '@/lib/supabase';
 
 export type Profile = {
@@ -17,12 +18,16 @@ export type Profile = {
   country?: string | null;
 };
 
+export type SignUpFields = { role: 'student' | 'teacher'; first: string; last: string; username: string; email: string; country: string; password: string };
+
 type Ctx = {
   /** null = still loading, false = accounts not available (offline or not configured). */
   available: boolean | null;
   session: Session | null;
   profile: Profile | null;
   signIn: (login: string, password: string) => Promise<string | null>;
+  signUp: (f: SignUpFields) => Promise<{ error: string | null; needsConfirm: boolean }>;
+  resetPassword: (email: string) => Promise<string | null>;
   signOut: () => Promise<void>;
   /** Deletes the account and everything linked to it (migration 004). Returns an error message or null. */
   deleteAccount: () => Promise<string | null>;
@@ -76,6 +81,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return error.message;
   }, [sb]);
 
+  /** Creates an account with the same fields as the website. Returns an error message, or null plus whether
+   *  the user must confirm their email first (Supabase sends the link; it opens the website, then they sign in here). */
+  const signUp = useCallback(async (f: SignUpFields): Promise<{ error: string | null; needsConfirm: boolean }> => {
+    if (!sb) return { error: "Accounts aren't reachable right now. Check your internet connection.", needsConfirm: false };
+    const username = f.username.trim().toLowerCase();
+    const free = await sb.rpc('username_available', { p_username: username });
+    if (!free.error && free.data === false) return { error: 'That username is taken. Try another one.', needsConfirm: false };
+    const first = f.first.trim(), last = f.last.trim();
+    const { data, error } = await sb.auth.signUp({
+      email: f.email.trim(), password: f.password,
+      options: {
+        emailRedirectTo: SITE_URL,
+        data: { first_name: first, last_name: last, full_name: `${first} ${last}`.trim(), username, country: f.country, role: f.role },
+      },
+    });
+    if (error) return { error: /registered|exists/i.test(error.message) ? 'There is already an account with that email. Sign in instead.' : error.message, needsConfirm: false };
+    return { error: null, needsConfirm: !data.session };
+  }, [sb]);
+
+  /** Emails a reset link. The link opens the website, where the new password is chosen. */
+  const resetPassword = useCallback(async (email: string): Promise<string | null> => {
+    if (!sb) return "Accounts aren't reachable right now. Check your internet connection.";
+    const { error } = await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: SITE_URL });
+    return error ? error.message : null;
+  }, [sb]);
+
   const signOut = useCallback(async () => { await sb?.auth.signOut(); }, [sb]);
 
   const deleteAccount = useCallback(async (): Promise<string | null> => {
@@ -87,8 +118,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return null;
   }, [sb]);
 
-  const value = useMemo<Ctx>(() => ({ available, session, profile, signIn, signOut, deleteAccount, retry: () => setAttempt((a) => a + 1) }),
-    [available, session, profile, signIn, signOut, deleteAccount]);
+  const value = useMemo<Ctx>(() => ({ available, session, profile, signIn, signUp, resetPassword, signOut, deleteAccount, retry: () => setAttempt((a) => a + 1) }),
+    [available, session, profile, signIn, signUp, resetPassword, signOut, deleteAccount]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

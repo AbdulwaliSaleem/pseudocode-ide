@@ -17,6 +17,12 @@ Module._extensions[".ts"] = (mod, filename) => {
   });
   mod._compile(code, filename);
 };
+// The app's "@/x" import alias points at src/x.
+const origResolve = Module._resolveFilename;
+Module._resolveFilename = function (req, ...rest) {
+  if (req.startsWith("@/")) req = path.join(__dirname, "..", "src", req.slice(2));
+  return origResolve.call(this, req, ...rest);
+};
 const resolveTs = (p) => require.resolve(path.join(__dirname, "..", "src", p + ".ts"));
 const { tokenizeLine, tokenize } = require(resolveTs("editor/highlight"));
 const { History, GROUP_MS } = require(resolveTs("editor/history"));
@@ -62,4 +68,22 @@ ok("colours keywords, IO, types, builtins, strings, numbers, comments");
   assert.ok(n < 500 && n >= 150);
   ok("history is capped");
 }
+
+// Every theme copied from the website must keep all text readable (WCAG AA, 4.5:1).
+{
+  const { THEMES, contrast } = require(resolveTs("theme/colors"));
+  assert.ok(THEMES.length >= 10, "themes were copied from js/themes.js");
+  for (const { id, palette: c } of THEMES) {
+    const texts = { text: c.text, text2: c.text2, muted: c.muted, gutter: c.gutter, ...Object.fromEntries(Object.entries(c.syntax).map(([k, v]) => ["syntax." + k, v])) };
+    for (const [name, col] of Object.entries(texts)) {
+      // Code colours and line numbers only sit on the code background; UI text sits on panels too.
+      for (const bg of /^(syntax|gutter)/.test(name) ? [c.codeBg] : [c.codeBg, c.panel]) {
+        assert.ok(contrast(col, bg) >= 4.5, `${id}: ${name} ${col} on ${bg} is ${contrast(col, bg).toFixed(2)}:1`);
+      }
+    }
+    assert.ok(contrast(c.onAccent, c.accentBtn) >= 4.5, `${id}: button text ${contrast(c.onAccent, c.accentBtn).toFixed(2)}:1`);
+  }
+  ok(`all ${THEMES.length} themes pass WCAG AA contrast`);
+}
+
 console.log(`Editor tests: ${pass} passed`);

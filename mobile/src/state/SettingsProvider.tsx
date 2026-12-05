@@ -3,10 +3,11 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 import { useColorScheme } from 'react-native';
 
 import { KEYS, loadJSON, saveJSON } from '@/lib/storage';
-import { dark, light, type Palette } from '@/theme/colors';
+import { paletteFor, type Palette } from '@/theme/colors';
 
 export type Settings = {
-  theme: 'system' | 'dark' | 'light';
+  /** 'system' (follow the phone), or a theme id from src/theme/colors.ts THEMES (the website's themes). 'dark' and 'light' are kept from older versions. */
+  theme: string;
   /** Code font size in points. */
   fontSize: number;
   /** Every variable must be DECLAREd (same as the website's strict mode). */
@@ -23,7 +24,11 @@ export type Settings = {
 
 export const DEFAULT_SETTINGS: Settings = { theme: 'system', fontSize: 14, strict: false, interactive: true, autoArrow: true, highlight: true, onboarded: false };
 
-type Ctx = { settings: Settings; update: (patch: Partial<Settings>) => void; colors: Palette; loaded: boolean };
+type Ctx = {
+  settings: Settings; update: (patch: Partial<Settings>) => void; colors: Palette; loaded: boolean;
+  /** The theme in use as a website theme id ('system' resolved), e.g. for picking the buddy character. */
+  themeId: string;
+};
 const SettingsContext = createContext<Ctx | null>(null);
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
@@ -36,11 +41,12 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<Ctx>(() => {
-    const mode = settings.theme === 'system' ? (scheme === 'light' ? 'light' : 'dark') : settings.theme;
     return {
       settings,
       loaded,
-      colors: mode === 'light' ? light : dark,
+      colors: paletteFor(settings.theme, scheme),
+      themeId: settings.theme === 'system' ? (scheme === 'light' ? 'daylight' : 'midnight')
+        : settings.theme === 'dark' ? 'midnight' : settings.theme === 'light' ? 'daylight' : settings.theme,
       update: (patch) => setSettings((s) => { const n = { ...s, ...patch }; saveJSON(KEYS.settings, n); return n; }),
     };
   }, [settings, scheme, loaded]);

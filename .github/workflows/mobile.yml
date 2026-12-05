@@ -4,10 +4,10 @@ name: Mobile app
 
 on:
   pull_request:
-    paths: ["mobile/**", "js/engine.js", "js/examples.js", ".github/workflows/mobile.yml"]
+    paths: ["mobile/**", "js/engine.js", "js/examples.js", "js/themes.js", "js/buddy.js", ".github/workflows/mobile.yml"]
   push:
     branches: [main]
-    paths: ["mobile/**", "js/engine.js", "js/examples.js", ".github/workflows/mobile.yml"]
+    paths: ["mobile/**", "js/engine.js", "js/examples.js", "js/themes.js", "js/buddy.js", ".github/workflows/mobile.yml"]
 
 jobs:
   verify:

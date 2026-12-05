@@ -142,7 +142,7 @@ to a plain text editor and everything else still works.
   **Share → Add to Home Screen** (iPhone). It opens full screen and works offline. Desktop browsers don't offer it.
   How it works: [`docs/PWA.md`](docs/PWA.md).
 - **Android and iPhone app.** A React Native (Expo) app lives in [`mobile/`](mobile/). It runs the same compiler
-  (`js/engine.js`), with undo/redo, syntax colours, line numbers and a welcome tour. Quick start: [`mobile/README.md`](mobile/README.md).
+  (`js/engine.js`), with undo/redo, syntax colours, line numbers, all the website themes, the compiler buddy and a welcome tour. Quick start: [`mobile/README.md`](mobile/README.md).
 - **Privacy and account deletion.** [Privacy policy](https://pseudocodecompiler.vercel.app/privacy.html) and a
   [delete account](https://pseudocodecompiler.vercel.app/delete-account.html) page; the app has a delete button too. Agents: read [`mobile/AGENTS.md`](mobile/AGENTS.md).
   After changing `js/engine.js` or `js/examples.js`, run `cd mobile && npm run sync-engine` (CI checks this).

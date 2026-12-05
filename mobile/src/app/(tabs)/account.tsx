@@ -4,7 +4,8 @@ import * as Linking from 'expo-linking';
 import React, { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
-import { Button, Card, Segmented } from '@/components/ui';
+import { ThemePicker } from '@/components/ThemePicker';
+import { Button, Card } from '@/components/ui';
 import { PRIVACY_URL, SITE_URL } from '@/lib/config';
 import { useAuth } from '@/state/AuthProvider';
 import { useSettings, type Settings } from '@/state/SettingsProvider';
@@ -113,11 +114,7 @@ export default function AccountScreen() {
         <Text style={[styles.h, { color: c.muted }]}>Settings</Text>
         <Card>
           <Text style={{ color: c.text, fontSize: 15 }}>Theme</Text>
-          <Segmented
-            value={settings.theme}
-            onChange={(theme) => update({ theme })}
-            options={[{ value: 'system', label: 'Phone' }, { value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]}
-          />
+          <ThemePicker />
           <View style={styles.row}>
             <Text style={{ color: c.text, fontSize: 15, flex: 1 }}>Code size</Text>
             <Button label="A−" small onPress={() => update({ fontSize: Math.max(11, settings.fontSize - 1) })} accessibilityLabel="Smaller code" />

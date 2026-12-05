@@ -1,4 +1,4 @@
-/** Bottom tabs: Code (editor), Examples, Programs (saved), Account (sign in + settings). */
+/** Bottom tabs: Code (editor), Examples, Programs (saved), Buddy (AI help), Account (sign in + settings). */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
 import React from 'react';
@@ -26,6 +26,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: 'Code', headerShown: false, tabBarIcon: icon('code-slash') }} />
       <Tabs.Screen name="examples" options={{ title: 'Examples', tabBarIcon: icon('book-outline') }} />
       <Tabs.Screen name="programs" options={{ title: 'My programs', tabBarLabel: 'Programs', tabBarIcon: icon('folder-open-outline') }} />
+      <Tabs.Screen name="buddy" options={{ title: 'Buddy', tabBarLabel: 'Buddy', tabBarIcon: icon('chatbubbles-outline') }} />
       <Tabs.Screen name="account" options={{ title: 'Account', tabBarIcon: icon('person-circle-outline') }} />
     </Tabs>
   );

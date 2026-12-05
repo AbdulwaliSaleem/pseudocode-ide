@@ -20,6 +20,7 @@ import type { CheckResult } from '@/engine/types';
 import { History } from '@/editor/history';
 import { insertBus } from '@/lib/insertBus';
 import { usePrograms } from '@/state/ProgramsProvider';
+import { setLastError } from '@/buddy/lastRun';
 import { useSettings } from '@/state/SettingsProvider';
 import { MONO } from '@/theme/colors';
 
@@ -159,6 +160,7 @@ export default function CodeScreen() {
     setAsking(false);
     setAnswer('');
     if (r.ok) {
+      setLastError(null);
       append({ kind: 'sys', text: `✓ Finished in ${fmtMs(r.ms)}`, tone: 'ok' });
       AccessibilityInfo.announceForAccessibility('Program finished');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -168,6 +170,7 @@ export default function CodeScreen() {
       const e = r.error ?? { message: 'Unknown error', line: 0 };
       append({ kind: 'error', error: e, phase: r.phase });
       setRunErrorLine(e.line || undefined);
+      setLastError({ message: e.message, line: e.line || undefined, programId: current.id });
       AccessibilityInfo.announceForAccessibility(`Error${e.line ? ` on line ${e.line}` : ''}: ${e.message}`);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
     }
@@ -220,7 +223,7 @@ export default function CodeScreen() {
           kind={engine.running ? 'danger' : 'accent'}
           icon={<Ionicons name={engine.running ? 'stop' : 'play'} size={16} color={engine.running ? c.err : c.onAccent} />}
           onPress={run}
-          style={{ minWidth: 92 }}
+          style={{ minWidth: 84, marginLeft: 4 }}
         />
       </View>
 
@@ -323,8 +326,8 @@ export default function CodeScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
-  name: { flex: 1, fontFamily: MONO, fontSize: 15, fontWeight: '600', paddingVertical: 6 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  name: { flex: 1, minWidth: 0, fontFamily: MONO, fontSize: 15, fontWeight: '600', paddingVertical: 6 },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   seg: { marginHorizontal: 10, marginTop: 8, marginBottom: 6 },
   panel: { flex: 1, marginHorizontal: 8, marginBottom: 8, borderWidth: 1, borderRadius: 14, overflow: 'hidden' },

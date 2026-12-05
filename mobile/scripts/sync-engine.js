@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Copies the shared compiler and examples from the website (../js) into the app.
+ * Copies the shared compiler, examples and theme colours from the website (../js) into the app.
  *
  *   node scripts/sync-engine.js          write src/engine/generated/*
  *   node scripts/sync-engine.js --check  exit 1 if the generated files are out of date (used by CI / tests)
@@ -24,6 +24,19 @@ const engineSrc = fs.readFileSync(path.join(root, "js", "engine.js"), "utf8").re
 const { EXAMPLES, REFERENCE } = require(path.join(root, "js", "examples.js"));
 const E = require(path.join(root, "js", "engine.js"))();
 
+// Website themes (js/themes.js sets window.PSEUDO_THEMES); only the colours are copied, not the textures.
+const themeWin = {};
+require("vm").runInNewContext(fs.readFileSync(path.join(root, "js", "themes.js"), "utf8"), { window: themeWin });
+const THEMES = themeWin.PSEUDO_THEMES.map(({ id, name, mode, tag, ui, syntax }) => ({ id, name, mode, tag, ui, syntax }));
+
+// Buddy characters (one per theme) from js/buddy.js: the PERSONAS object literal is cut out and evaluated alone,
+// because buddy.js itself needs a browser. Keep that object plain data.
+const buddySrc = fs.readFileSync(path.join(root, "js", "buddy.js"), "utf8");
+const pStart = buddySrc.indexOf("const PERSONAS = {");
+const pEnd = buddySrc.indexOf("\n  };", pStart);
+if (pStart < 0 || pEnd < 0) throw new Error("Could not find PERSONAS in js/buddy.js");
+const PERSONAS = require("vm").runInNewContext("const P = (o) => o; (" + buddySrc.slice(pStart + "const PERSONAS = ".length, pEnd) + "\n})");
+
 const files = {
   "engineSource.ts":
     header("js/engine.js") +
@@ -40,6 +53,16 @@ const files = {
     `export const KEYWORDS: string[] = ${JSON.stringify(E.KEYWORDS)};\n` +
     `export const TYPES: string[] = ${JSON.stringify(E.TYPES)};\n` +
     `export const BUILTINS: string[] = ${JSON.stringify(Object.keys(E.BUILTINS))};\n`,
+  "personas.ts":
+    header("js/buddy.js") +
+    "/** The compiler buddy characters, one per theme id. Used by src/app/buddy.tsx. */\n" +
+    "export type Persona = { name: string; kind: string; role: string; style: string; hello: string[]; compile: string[]; runtime: string[]; fixed: string[]; ok: string[]; allPass: string[]; somePass: string[]; tip: string; open: string; close: string; shout?: boolean };\n\n" +
+    `export const PERSONAS: Record<string, Persona> = ${JSON.stringify(PERSONAS, null, 2)};\n`,
+  "themes.ts":
+    header("js/themes.js") +
+    "/** The website's themes (colours only). Turned into app palettes by src/theme/colors.ts. */\n" +
+    "export type WebTheme = { id: string; name: string; mode: 'dark' | 'light'; tag: string; ui: Record<string, string>; syntax: Record<string, string> };\n\n" +
+    `export const WEB_THEMES: WebTheme[] = ${JSON.stringify(THEMES, null, 2)};\n`,
 };
 
 let stale = [];

@@ -3,6 +3,7 @@
 Newest first. Add a line for every change you push (date, then what changed for the user). Git history has the detail.
 
 ## 2026-12-05
+- Phone app: all 16 website themes (Account → Theme), and the compiler buddy as a new Buddy tab. The character changes with the theme, and it can see your code and your last error.
 - Phone app: fixed syntax colours not showing on Android (the coloured layer is now drawn on top of the typing box), and added a New program button on the Code screen and at the top of Programs.
 - GitHub now builds a test APK of the phone app (Actions → "Android test APK"), so it can be installed on an Android phone without Expo or Play.
 - Welcome tour on phones for the website too (4 short pages, shown once after the login page, Skip any time). Before this only the store app had it.

@@ -34,8 +34,8 @@ Keep this current: move items to Done when they ship, and add limitations you di
 3. Sign-up and password reset inside the app.
 4. **Classes:** join a class, see tasks, hand in (same Supabase tables/RPCs as `js/classroom.js`).
 5. Programs backed up to the account (sync across devices).
-6. **Compiler buddy / AI answers** through the website's `/api/buddy` (never put the Gemini key in the app). This is
-   also the base for Pro (`MONETIZATION.md`).
+6. Buddy extras from the website: practice questions, marking, past paper links, drawn characters (the app has the
+   chat only). Done 2026-12-05: Buddy tab with AI answers and all website themes.
 7. Files screen, share/open programs, "Report a problem" and "Rate the app".
 8. Debugger and trace table, flowcharts (could reuse `js/flowchart.js` in a WebView), exam mode.
 9. Tablet two-pane layout, notifications, Urdu translation.

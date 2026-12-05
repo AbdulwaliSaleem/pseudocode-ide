@@ -161,6 +161,11 @@ When you finish a change in `mobile/`:
 
 ## Change log
 
+- 2026-12-05: All 16 website themes in the app (generated from js/themes.js into `src/engine/generated/themes.ts`,
+  turned into palettes with an automatic WCAG AA fix in `src/theme/colors.ts`, tested in `test:editor`), picker in
+  `ThemePicker.tsx`. New Buddy tab (`src/app/(tabs)/buddy.tsx`, `src/buddy/`): the theme's character from js/buddy.js
+  (`generated/personas.ts`) answers through the website's `/api/buddy` with the open code and last run error.
+
 - 2026-12-05: Android showed no syntax colours (coloured layer was under the TextInput). It is now on top with pointerEvents none. New program button on the Code header and Programs list.
 
 - 2026-12-05: Launch must-haves: privacy policy + Data safety answers, account deletion (app, web, migration 004),

@@ -5,6 +5,9 @@ doesn't ask again or undo it. Put the newest entries at the top of each list, an
 
 ## Owner decisions
 
+- **2026-12-05**: The phone app has no split view. A phone screen is too narrow for two editors; Code / Input /
+  Output tabs and the Programs list do that job. (The owner asked about it after the first phone test.)
+
 - **2026-12-05**: The phone app goes on Google Play first, under a company (organization) Play account, so the 12-tester
   closed test doesn't apply (it needs a D-U-N-S number instead).
 - **2026-12-05**: No ads, ever. Money later comes from a Pro subscription built around the AI quota, school licences,

@@ -84,7 +84,7 @@ Supabase client is loaded with a dynamic `import()` from jsDelivr only when it i
 
 Read next: [docs/architecture.md](docs/architecture.md), then [docs/features.md](docs/features.md).
 
-**Changed `js/engine.js` or `js/examples.js`?** Also run `cd mobile && npm run sync-engine` and commit the result, so the
+**Changed `js/engine.js`, `js/examples.js`, `js/themes.js` or the PERSONAS in `js/buddy.js`?** Also run `cd mobile && npm run sync-engine` and commit the result, so the
 phone app gets the same compiler ([docs/mobile.md](docs/mobile.md)).
 
 ## How to work in this repo

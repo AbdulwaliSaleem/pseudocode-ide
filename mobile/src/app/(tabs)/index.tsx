@@ -332,7 +332,7 @@ export default function CodeScreen() {
                 style={[styles.problems, { backgroundColor: c.accentSoft, borderBottomColor: c.line }]}>
                 <Ionicons name="document-text-outline" size={16} color={c.accent} />
                 <Text numberOfLines={1} style={{ flex: 1, color: c.text, fontSize: 13, fontWeight: '600' }}>{current.task.title}{current.task.marks ? ` (${current.task.marks} marks)` : ''}</Text>
-                <Text style={{ color: c.accent, fontSize: 12.5, fontWeight: '700' }}>{current.task.lastMark ? 'Marked · view' : 'Question'}</Text>
+                <Text style={{ color: c.accent, fontSize: 12.5, fontWeight: '700' }}>{current.task.assignmentId ? 'Class task · hand in' : current.task.lastMark ? 'Marked · view' : 'Question'}</Text>
               </Pressable>
             )}
             <Pressable

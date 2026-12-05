@@ -12,6 +12,7 @@ import { Markdown } from '@/buddy/Markdown';
 import { Button } from '@/components/ui';
 import { goToCode } from '@/nav/pendingLine';
 import { usePractice } from '@/practice/usePractice';
+import { useHandIn } from '@/classes/useHandIn';
 import { LENGTHS, useExam } from '@/exam/ExamProvider';
 import { usePrograms } from '@/state/ProgramsProvider';
 import { useSettings } from '@/state/SettingsProvider';
@@ -21,13 +22,15 @@ export default function QuestionScreen() {
   const navigation = useNavigation();
   const { current } = usePrograms();
   const { markPractice } = usePractice();
+  const handIn = useHandIn();
+  const [handMsg, setHandMsg] = useState('');
   const { exam, busy: examBusy, submit } = useExam();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [showModel, setShowModel] = useState(false);
   const task = current?.task;
 
-  useLayoutEffect(() => { navigation.setOptions({ title: task?.exam ? 'Exam' : task ? 'Practice question' : 'Question' }); }, [navigation, task]);
+  useLayoutEffect(() => { navigation.setOptions({ title: task?.exam ? 'Exam' : task?.assignmentId ? 'Class task' : task ? 'Practice question' : 'Question' }); }, [navigation, task]);
 
   if (!current || !task) {
     return (
@@ -45,6 +48,21 @@ export default function QuestionScreen() {
       const r = await markPractice(current);
       AccessibilityInfo.announceForAccessibility(`You got ${r.score} out of ${r.outOf}`);
     } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doHandIn = async () => {
+    setBusy(true);
+    setError('');
+    setHandMsg('');
+    try {
+      const r = await handIn(current, setHandMsg);
+      setHandMsg(`Handed in · ${r.passed}/${r.total} tests passed${r.outOf ? ` · ${r.score}/${r.outOf} marks` : ''}. You can hand in again to update it.`);
+    } catch (e) {
+      setHandMsg('');
       setError((e as Error).message);
     } finally {
       setBusy(false);
@@ -76,10 +94,16 @@ export default function QuestionScreen() {
       ) : (<>
       <View style={styles.row}>
         <Button label="Write my answer" icon={<Ionicons name="code-slash" size={16} color={c.text} />} onPress={goToCode} style={{ flex: 1 }} />
+        {task.assignmentId ? (
+          <Button label={busy ? 'Handing in…' : 'Hand in'} kind="accent" busy={busy} accessibilityLabel="Hand in to your teacher"
+            icon={<Ionicons name="paper-plane-outline" size={16} color={c.onAccent} />} onPress={doHandIn} style={{ flex: 1 }} />
+        ) : (
         <Button label={busy ? 'Marking…' : 'Mark my answer'} kind="accent" busy={busy} disabled={!task.markScheme?.length}
           icon={<Ionicons name="ribbon-outline" size={16} color={c.onAccent} />} onPress={mark} style={{ flex: 1 }} />
+        )}
       </View>
-      {busy && <Text style={{ color: c.text2 }}>Running your answer on the tests, then marking it against the {task.msOfficial ? 'official ' : ''}mark scheme. This can take up to a minute.</Text>}
+      {!!handMsg && <Text style={{ color: busy ? c.text2 : c.ok, fontWeight: '600' }} accessibilityLiveRegion="polite">{handMsg}</Text>}
+      {busy && !task.assignmentId && <Text style={{ color: c.text2 }}>Running your answer on the tests, then marking it against the {task.msOfficial ? 'official ' : ''}mark scheme. This can take up to a minute.</Text>}
       {!!error && <Text style={{ color: c.err, fontWeight: '600' }} accessibilityLiveRegion="polite">{error}</Text>}
       </>)}
       {!!task.lastMark && (

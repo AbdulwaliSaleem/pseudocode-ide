@@ -135,6 +135,20 @@ export default function AccountScreen() {
           )}
         </Card>
 
+        <Text style={[styles.h, { color: c.muted }]}>Classes</Text>
+        <Pressable onPress={() => router.push('/classes')} accessibilityRole="button">
+          <Card>
+            <View style={styles.row}>
+              <Text style={{ fontSize: 26 }}>🏫</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: c.text, fontSize: 16, fontWeight: '700' }}>My classes</Text>
+                <Text style={{ color: c.text2, fontSize: 13.5 }}>{profile?.role === 'teacher' ? 'Create classes, set tasks and see results' : 'Join a class and hand in tasks from your teacher'}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={c.text2} />
+            </View>
+          </Card>
+        </Pressable>
+
         <Text style={[styles.h, { color: c.muted }]}>Badges</Text>
         <Pressable onPress={() => router.push('/badges')} accessibilityRole="button" accessibilityLabel={`Badges, ${earnedCount} of ${BADGES.length} earned`}>
           <Card>

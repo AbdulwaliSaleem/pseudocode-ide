@@ -32,7 +32,7 @@ Keep this current: move items to Done when they ship, and add limitations you di
    Sentry keys, support email in `privacy.html`, package name decision, test on a cheap Android phone.
 2. **Tests tab:** test cases and verdicts like the website (`planTests`/`makeProvider` are in the engine already).
 3. Sign-up and password reset inside the app.
-4. **Classes:** join a class, see tasks, hand in (same Supabase tables/RPCs as `js/classroom.js`).
+4. Done 2026-12-05: **Classes** for students and teachers (same Supabase tables/RPCs as `js/classroom.js`).
 5. Programs backed up to the account (sync across devices).
 6. Buddy extras from the website: practice questions, marking, past paper links, drawn characters (the app has the
    chat only). Done 2026-12-05: Buddy tab with AI answers and all website themes; practice questions, marking and past papers. Still to do: question photos and PDFs.

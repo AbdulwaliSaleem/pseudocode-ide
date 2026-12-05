@@ -43,7 +43,7 @@ export function usePractice() {
   }, [engine, files, settings.strict, create, bump]);
 
   /** Marks the program's answer. Returns the score, or throws with a message for the student. */
-  const markPractice = useCallback(async (p: Program, o: { heading?: string; meta?: string; withSolution?: boolean } = {}) => {
+  const markPractice = useCallback(async (p: Program, o: { heading?: string; meta?: string; withSolution?: boolean; footer?: string } = {}) => {
     const task = p.task;
     if (!task) throw new Error('This program has no practice question. Make one in the Buddy tab first.');
     if (!task.markScheme?.length) throw new Error('This question has no mark scheme, so I can\'t mark it.');
@@ -66,9 +66,9 @@ export function usePractice() {
       (res.improve?.length ? `\n## To improve\n\n${res.improve.map((x) => '- ' + x).join('\n')}\n` : '') +
       (results.length ? `\n## Tests\n\n| Test | Input | Expected | Your output |\n|---|---|---|---|\n${testRows}\n` : '') +
       (o.withSolution && task.solution ? `\n## Model answer\n\nOne possible answer. Yours can be different and still get full marks.\n\n\`\`\`pseudo\n${task.solution.trim()}\n\`\`\`\n` : '') +
-      `\n---\n*${task.msOfficial ? "Marked by AI, point by point, against the official mark scheme you gave. A teacher's marking may differ slightly." : 'Marked by AI against an AI-written mark scheme, so treat the score as a guide, not an official grade.'}*\n`;
+      `\n---\n*${o.footer ? o.footer : task.msOfficial ? "Marked by AI, point by point, against the official mark scheme you gave. A teacher's marking may differ slightly." : 'Marked by AI against an AI-written mark scheme, so treat the score as a guide, not an official grade.'}*\n`;
     update(p.id, { task: { ...task, exam: false, lastMark: md } });
-    if (!task.exam) bump('marked');
+    if (!task.exam && !task.assignmentId) bump('marked');
     return { score: res.score, outOf: res.outOf, passed, total: results.length };
   }, [engine, files, settings.strict, update, bump]);
 

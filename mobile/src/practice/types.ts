@@ -13,6 +13,8 @@ export type Task = {
   markScheme?: MarkPoint[];
   /** The mark scheme came from the student (the official one), not the AI. */
   msOfficial?: boolean;
+  /** Set when this is a classroom task: the assignment's id (handed in with Hand in, see src/classes/). */
+  assignmentId?: string;
   /** Exam mode is running on this question: tests hidden, no marking or model answer until it is submitted. */
   exam?: boolean;
   /** The last marking, as Markdown (shown on the Question screen). */

@@ -165,9 +165,11 @@ Phones were slow, so these are deliberate. Don't undo them without measuring on 
 - **Supabase loads only when needed.** Guests never download supabase-js (about 250 KB). It loads at start-up only
   when a saved session exists; otherwise it loads on the first focus inside the login page, or when Classroom is
   opened (`client()` in `js/classroom.js`).
-- **Monaco is preloaded.** `<link rel="preload">` tags in `index.html` start the editor download (3.7 MB once
-  unpacked, the biggest file) alongside the page's own scripts. If you change the Monaco version, change it in
-  **both** the preload tags and the loader script.
+- **Monaco is preloaded.** `<link rel="preload" as="script">` tags in `index.html` start the editor download (3.7 MB
+  once unpacked, the biggest file) alongside the page's own scripts. If you change the Monaco version, change it in
+  **both** the preload tags and the loader script. **Never preload `editor.main.css`.** Monaco's loader skips loading
+  its stylesheet when any `<link>` with that address exists, so a preload left the editor with no CSS: a visible
+  input box, a cursor in the wrong place, and hidden line numbers (the 2026-12-05 phone bug).
 - **No looping animations on phones.** The buddy's idle animations and the modal backdrop blur are off at 860px wide
   and below (CSS at the end of `style.css`).
 - **A lighter editor on phones.** `applySettings()` turns off smooth scrolling, caret animation, and occurrence and

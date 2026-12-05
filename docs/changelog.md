@@ -3,6 +3,7 @@
 Newest first. Add a line for every change you push (date, then what changed for the user). Git history has the detail.
 
 ## 2026-12-05
+- Faster on phones: theme textures are drawn once as bitmaps instead of SVG noise filters, Supabase is only loaded for signed-in users or when someone starts to sign in, the Monaco editor download starts earlier, and the looping buddy animations, modal blur and editor animations are off on phones.
 - Phone layout cleanup: compact icon top bar with Run always visible (down to 320px wide), wrapped code with a readable font, bigger tap targets, the buddy moved into the bottom nav, and full-width messages. After the keyboard is closed, the code locks again, so only a double-tap opens it.
 - The site can be installed on phones (PWA: File → Install app, or Add to Home Screen on iPhone) and opens offline. Desktop is unchanged.
 - New Android and iPhone app in `mobile/` (Expo / React Native) using the same compiler, ready to test with Expo Go. Docs in `mobile/AGENTS.md` and `docs/mobile.md`.

@@ -604,7 +604,11 @@
     config().then((c) => {
       if (!c) return;
       if (!hasSession && !skipped) showGate("login");
-      client().then(() => { renderButton(); if (user && !$("#loginGate").hidden && gateMode === "login") hideGate(); }).catch(() => {});
+      // The Supabase library is about 250 KB, so guests never download it. Signed-in users
+      // load it now; on the login page it starts loading as soon as someone touches the form.
+      const go = () => client().then(() => { renderButton(); if (user && !$("#loginGate").hidden && gateMode === "login") hideGate(); }).catch(() => {});
+      if (hasSession) go();
+      else $("#loginGate").addEventListener("focusin", go, { once: true });
     });
   }
 

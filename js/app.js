@@ -2472,6 +2472,31 @@
   }
   // Builds a CSS background-image list from a theme's texture layers.
   const texCache = new Map();
+  // SVG noise filters are slow to paint, and the panel texture sits behind the editor, so every
+  // scroll repainted it. Each tile is drawn once into a bitmap and the bitmap is used instead.
+  const rasterCache = new Map();
+  let texTimer = 0;
+  function rasterTile(svg, w, h) {
+    if (rasterCache.has(svg)) return rasterCache.get(svg);
+    rasterCache.set(svg, null);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        c.getContext("2d").drawImage(img, 0, 0, w, h);
+        c.toBlob((b) => {
+          if (!b) return;
+          rasterCache.set(svg, URL.createObjectURL(b));
+          texCache.clear();
+          clearTimeout(texTimer);
+          texTimer = setTimeout(applyTextures, 30);
+        });
+      } catch { /* the browser refused: keep the SVG */ }
+    };
+    img.src = "data:image/svg+xml," + encodeURIComponent(svg);
+    return null;
+  }
   function textureCss(layers) {
     if (!layers || !layers.length) return "none";
     const key = JSON.stringify(layers);
@@ -2498,10 +2523,18 @@
         body = `<path d='M0 0.5 H${w} M0.5 0 V${h}' stroke='${L.c}' stroke-opacity='${L.op}' stroke-width='1'/><path d='M0 ${L.gap + 0.5} H${w}' stroke='${L.c}' stroke-opacity='${L.op / 2}' stroke-width='1'/>`;
       }
       const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'>${body}</svg>`;
-      return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+      const bmp = rasterTile(svg, w, h);
+      return bmp ? `url("${bmp}")` : `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
     }).join(", ");
     texCache.set(key, css);
     return css;
+  }
+  function applyTextures() {
+    const t = currentTheme();
+    if (!t) return;
+    const root = document.documentElement.style;
+    root.setProperty("--tex-page", textureCss(t.texture && t.texture.page));
+    root.setProperty("--tex-panel", textureCss(t.texture && t.texture.panel));
   }
   const hasPanelTexture = (t) => !!(t.texture && t.texture.panel && t.texture.panel.length);
 
@@ -2524,8 +2557,7 @@
     set("--console-in", u.consoleIn);
     set("--bg-grad", `radial-gradient(1200px 600px at 10% -10%, ${mix(u.accent, 11)}, transparent 60%), radial-gradient(900px 500px at 110% 120%, ${mix(u.accent2, 8)}, transparent 60%)`);
     for (const k of ["kw", "io", "op", "ty", "fn", "num", "str", "com", "as"]) set("--tk-" + k, s[k]);
-    set("--tex-page", textureCss(t.texture && t.texture.page));
-    set("--tex-panel", textureCss(t.texture && t.texture.panel));
+    applyTextures();
     root.classList.toggle("textured", hasPanelTexture(t));
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = u.bg;
@@ -2758,7 +2790,9 @@
         fontSize: fs, lineHeight: Math.round(fs * 1.6),
         wordWrap: wrapOn() ? "on" : "off", wrappingIndent: "indent", minimap: { enabled: settings.minimap && !phone() },
         // A slimmer gutter on phones leaves more room for the code.
-        lineNumbersMinChars: phone() ? 2 : 3, folding: !phone(), 
+        lineNumbersMinChars: phone() ? 2 : 3, folding: !phone(),
+        smoothScrolling: !phone(), cursorSmoothCaretAnimation: phone() ? "off" : "on", cursorBlinking: phone() ? "blink" : "smooth",
+        occurrencesHighlight: phone() ? "off" : "singleFile", selectionHighlight: !phone(), 
       });
       applySuggest();
       inputEditor.raw.updateOptions({ fontSize: fs - 1, lineHeight: Math.round((fs - 1) * 1.65), wordWrap: phone() ? "on" : "off" });

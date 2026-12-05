@@ -1312,3 +1312,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .run-status .rs-dot { width: 9px; height: 9px; }
   .panel-head .tab { padding: 0 8px; gap: 5px; }
 }
+@media (max-width: 860px) {
+  /* Phones: stop the buddy's looping animations (they kept the page repainting) and the modal blur. */
+  .bd-svg *, .bd-avatar { animation: none !important; }
+  .modal { backdrop-filter: none; }
+}

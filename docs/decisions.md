@@ -5,6 +5,8 @@ doesn't ask again or undo it. Put the newest entries at the top of each list, an
 
 ## Owner decisions
 
+- **2026-12-05**: Speed on phones matters ("the speed is really terrible"). See "Performance rules" in
+  [architecture.md](architecture.md) before adding animations, filters or large libraries.
 - **2026-12-05**: Phones must be properly usable ("people actually start using it"). Phones get their own font size and
   word wrap (on by default). On touch screens only a double-tap opens the keyboard, every time.
 - **2026-12-05**: The PWA is for phones only: desktop browsers never get the manifest or the install offer.

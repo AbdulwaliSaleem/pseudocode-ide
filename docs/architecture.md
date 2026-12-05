@@ -153,3 +153,24 @@ Both are Vercel Node functions (CommonJS `module.exports = handler`). `tools/ser
   `icon-maskable-192/512.png` (solid background for Android masks) and `apple-touch-icon.png`.
 - Fonts and Monaco come from CDNs.
 - Theme textures are drawn with inline SVG noise in CSS, so the themes need no image files.
+
+## Performance rules (phones especially)
+
+Phones were slow, so these are deliberate. Don't undo them without measuring on a real phone.
+
+- **Textures are bitmaps.** `textureCss()` builds each theme texture as an SVG tile. The feTurbulence noise in those
+  tiles is very slow to repaint, and the panel texture sits behind the editor. So `rasterTile()` draws each tile once
+  into a canvas and uses a `blob:` URL instead. `applyTextures()` sets `--tex-page` and `--tex-panel` again when the
+  bitmaps are ready.
+- **Supabase loads only when needed.** Guests never download supabase-js (about 250 KB). It loads at start-up only
+  when a saved session exists; otherwise it loads on the first focus inside the login page, or when Classroom is
+  opened (`client()` in `js/classroom.js`).
+- **Monaco is preloaded.** `<link rel="preload">` tags in `index.html` start the editor download (3.7 MB once
+  unpacked, the biggest file) alongside the page's own scripts. If you change the Monaco version, change it in
+  **both** the preload tags and the loader script.
+- **No looping animations on phones.** The buddy's idle animations and the modal backdrop blur are off at 860px wide
+  and below (CSS at the end of `style.css`).
+- **A lighter editor on phones.** `applySettings()` turns off smooth scrolling, caret animation, and occurrence and
+  selection highlights when `phone()` is true.
+- The service worker (`sw.js`, phones only) caches the versioned CDN files (Monaco, fonts) cache-first, so a repeat
+  visit doesn't download Monaco again. See [PWA.md](PWA.md).

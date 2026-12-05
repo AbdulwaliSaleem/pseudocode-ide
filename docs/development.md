@@ -61,6 +61,8 @@ The UI has no automated tests. Check UI changes in a browser:
   At desktop size there must be no manifest link. More in [PWA.md](PWA.md).
 - **Store app**: `cd mobile && npm install && npm start`, then scan the QR code with Expo Go. `npm run verify` runs
   everything CI runs. More in [mobile/AGENTS.md](../mobile/AGENTS.md).
+- **Store app on a real Android phone without Expo**: GitHub Actions → "Android test APK" builds an installable APK
+  (download it from the run's Artifacts). Steps in [mobile/docs/TESTING.md](../mobile/docs/TESTING.md).
 
 ## Gotchas
 

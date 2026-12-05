@@ -79,6 +79,7 @@ Supabase client is loaded with a dynamic `import()` from jsDelivr only when it i
 | `manifest.webmanifest`, `sw.js`, `js/pwa.js`, `css/pwa.css` | Installable phone app (PWA, phones only): [docs/PWA.md](docs/PWA.md) |
 | `mobile/` | Android and iPhone app (Expo / React Native). Has its own [mobile/AGENTS.md](mobile/AGENTS.md) |
 | `.github/workflows/mobile.yml` | CI for `mobile/`, including a check that its engine copy matches `js/engine.js` |
+| `.github/workflows/android-apk.yml` | Builds a sideloadable test APK of `mobile/` on GitHub (no Expo account needed) |
 | `docs/` | Everything else you need to know |
 
 Read next: [docs/architecture.md](docs/architecture.md), then [docs/features.md](docs/features.md).

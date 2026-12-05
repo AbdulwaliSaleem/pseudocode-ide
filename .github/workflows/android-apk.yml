@@ -1,0 +1,59 @@
+# Builds a test APK of the phone app (mobile/) that anyone can install by hand ("sideload").
+# No Expo account or secrets needed: it runs `expo prebuild` and Gradle right here on GitHub.
+# The APK is signed with the default debug key, so it is for testing only, NOT for Google Play
+# (Play builds come from EAS, see mobile/docs/STORE-RELEASE.md).
+#
+# Run it: GitHub → Actions → "Android test APK" → Run workflow. It also runs when a
+# commit on main changes the app. Download: open the run → Artifacts → pseudoide-test-apk (a .zip
+# with the .apk inside). Details: mobile/docs/TESTING.md.
+name: Android test APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["mobile/**", "js/engine.js", "js/examples.js", ".github/workflows/android-apk.yml"]
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      SENTRY_DISABLE_AUTO_UPLOAD: "true"
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - name: Make the native Android project
+        run: npx expo prebuild --platform android --no-install
+      - name: Build the APK
+        working-directory: mobile/android
+        # arm64 covers almost all phones from the last years; armeabi-v7a covers older cheap ones.
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - name: Name the file
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk "out/PseudoIDE-test-${GITHUB_SHA::7}.apk"
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pseudoide-test-apk
+          path: mobile/out/*.apk
+          retention-days: 30

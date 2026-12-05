@@ -23,6 +23,13 @@ endless loop, checks runtime and live errors. It can't check native-only things 
 
 ## On a cheap Android phone (owner, before each store release)
 
+**Getting the app onto the phone without Expo or Play:** GitHub builds a test APK
+(`.github/workflows/android-apk.yml`) on every push to `main` that touches the app, and on demand from
+Actions → "Android test APK" → Run workflow. Open the latest green run, download **pseudoide-test-apk** under
+Artifacts (a .zip), unzip it on the phone, tap the .apk and allow "Install unknown apps" for your browser or Files app.
+It is signed with a debug key: fine for testing, never upload it to Play. Over-the-air updates are off in it until
+`eas update:configure` has been run.
+
 Use the slowest Android phone you can borrow (2–3 GB RAM). Install a **preview** build
 (`npx eas-cli@latest build -p android --profile preview`), not Expo Go, so it behaves like the store app.
 

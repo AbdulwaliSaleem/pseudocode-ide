@@ -26,7 +26,7 @@ const why = (status: number, error: string | undefined, fallback: string) =>
         : error || fallback;
 
 /** A new practice question on a topic, or the student's own question (pasted text, optional mark scheme). */
-export async function requestTask(payload: { mode: 'practice'; topic: string; size: 'short' | 'long'; exam?: boolean } | { mode: 'convert'; text: string; msText?: string }): Promise<Task> {
+export async function requestTask(payload: { mode: 'practice'; topic: string; size: 'short' | 'long'; exam?: boolean } | { mode: 'convert'; text: string; msText?: string; file?: { mime: string; data: string } | null; msFile?: { mime: string; data: string } | null }): Promise<Task> {
   const { status, j } = await post<{ task?: Task; error?: string }>(payload, 65000);
   if (status === 200 && j?.task) return j.task;
   throw new Error(why(status, j?.error, "I couldn't do that this time. Please try again."));

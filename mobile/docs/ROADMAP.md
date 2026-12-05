@@ -35,7 +35,7 @@ Keep this current: move items to Done when they ship, and add limitations you di
 4. Done 2026-12-05: **Classes** for students and teachers (same Supabase tables/RPCs as `js/classroom.js`).
 5. Programs backed up to the account (sync across devices).
 6. Buddy extras from the website: practice questions, marking, past paper links, drawn characters (the app has the
-   chat only). Done 2026-12-05: Buddy tab with AI answers and all website themes; practice questions, marking and past papers. Still to do: question photos and PDFs.
+   chat only). Done 2026-12-05: Buddy tab with AI answers and all website themes; practice questions, marking and past papers.
 7. Files screen, share/open programs, "Report a problem" and "Rate the app".
 8. Done 2026-12-05: exam mode, flowcharts (reusing `js/flowchart.js`), debugger and trace table.
 9. Tablet two-pane layout, notifications, Urdu translation.

@@ -110,7 +110,7 @@ Overview: [mobile.md](mobile.md).
   Files (`mobile/src/app/files.tsx`), View JavaScript (`javascript.tsx`) and Share program (`mobile/src/lib/shareLink.ts`, the
   website's `#p=` link format, so it opens on the website).
   Buddy extras (`mobile/src/practice/`, `mobile/src/app/practice.tsx`, `question.tsx`, `mobile/src/buddy/papers.ts`): practice
-  questions, Use my question (pasted text; photos and PDFs are website-only), Mark my answer, past paper links.
+  questions, Use my question (pasted text, a photo or a PDF), Mark my answer, past paper links.
   Exam mode (`mobile/src/exam/`, `mobile/src/app/exam.tsx`): timed question, countdown bar, hidden tests, marking on submit.
   Classes (`mobile/src/classes/`, `mobile/src/app/classes.tsx`): join, tasks and hand-in for students; classes, tasks and results for teachers.
   Markdown notes: programs named `.md` get Write/Preview on the Code tab. Not in the app (on purpose): split view and keyboard shortcuts.

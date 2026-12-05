@@ -30,6 +30,8 @@ new kind of data, update this file, the privacy policy and the Play form togethe
 | Personal info → Other info (country, student/teacher) | Yes | No | Optional | App functionality |
 | App activity → Other user-generated content (hand-ins, badge progress) | Yes | No | Optional | App functionality |
 | App activity → Other user-generated content (questions and code sent to the Buddy, practice questions pasted in, answers sent for marking) | Yes, processed ephemerally | No | Optional (only when you ask the Buddy) | App functionality |
+| Photos and videos → Photos (a photo of an exam question or mark scheme the student chooses to add) | Yes, processed ephemerally | No | Optional (only when you add one) | App functionality |
+| Files and docs (a PDF of an exam question or mark scheme the student chooses to add) | Yes, processed ephemerally | No | Optional (only when you add one) | App functionality |
 | App info and performance → Crash logs, Diagnostics | Yes (once Sentry is switched on) | No | Not optional | Analytics (crash fixing) |
 
 Notes for the form:
@@ -40,4 +42,7 @@ Notes for the form:
   the answer. Nothing is stored, so tick "processed ephemerally" for that row.
 - Accounts can be created in the app (Account → Create an account), so answer "Yes" to "Can users create an account
   in your app?" and give the delete-account web link.
-- No location, contacts, photos, files, audio, device IDs or advertising ID are collected.
+- Photos and PDFs are only sent when the student adds one in Buddy → Use my question, to read the question with
+  Google Gemini. They are not stored. The camera is used only when the student taps Take photo (Android CAMERA
+  permission, asked at that moment). Storage, media and microphone permissions are blocked in `app.json`.
+- No location, contacts, audio, device IDs or advertising ID are collected.

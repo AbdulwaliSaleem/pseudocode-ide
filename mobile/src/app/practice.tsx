@@ -2,7 +2,7 @@
  * Make a practice question: an original one on a topic (short or 15 marks), or the student's own question pasted
  * in, with its mark scheme if they have it. Phone version of js/buddy.js `practiceForm` / `convertForm`.
  * The question opens as a new program with starter code and tests (src/practice/usePractice.ts).
- * Photos and PDFs of a question (website only for now) are not here yet.
+ * The question and mark scheme can also be a photo (camera or gallery) or a PDF (src/practice/pickFile.ts).
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
@@ -11,6 +11,8 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { Button, Segmented } from '@/components/ui';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { requestTask } from '@/practice/api';
+import { MAX_B64, pickDocument, pickPhoto, type Picked } from '@/practice/pickFile';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { PRACTICE_TOPICS } from '@/practice/types';
 import { usePractice } from '@/practice/usePractice';
 import { useSettings } from '@/state/SettingsProvider';
@@ -23,6 +25,8 @@ export default function PracticeScreen() {
   const [size, setSize] = useState<'short' | 'long'>('short');
   const [text, setText] = useState('');
   const [ms, setMs] = useState('');
+  const [file, setFile] = useState<Picked | null>(null);
+  const [msFile, setMsFile] = useState<Picked | null>(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [keyboardBox, keyboardPad] = useKeyboardPad();
@@ -30,12 +34,13 @@ export default function PracticeScreen() {
 
   const go = async () => {
     if (busy) return;
-    if (mode === 'mine' && !text.trim()) { setError('Paste the question first.'); return; }
+    if (mode === 'mine' && !text.trim() && !file) { setError('Paste the question, or add a photo or PDF of it.'); return; }
+    if (mode === 'mine' && (file?.data.length ?? 0) + (msFile?.data.length ?? 0) > MAX_B64) { setError('The files are over 3 MB together. Try a photo instead of a PDF, or a single page.'); return; }
     setError('');
-    setBusy(mode === 'mine' ? (ms.trim() ? 'Reading your question and mark scheme…' : 'Reading your question…')
+    setBusy(mode === 'mine' ? (ms.trim() || msFile ? 'Reading your question and mark scheme…' : 'Reading your question…')
       : size === 'long' ? 'Writing a 15-mark question… this can take up to a minute.' : 'Writing your question…');
     try {
-      const task = await requestTask(mode === 'new' ? { mode: 'practice', topic, size } : { mode: 'convert', text: text.trim(), msText: ms.trim() });
+      const task = await requestTask(mode === 'new' ? { mode: 'practice', topic, size } : { mode: 'convert', text: text.trim(), msText: ms.trim(), file: file && { mime: file.mime, data: file.data }, msFile: msFile && { mime: msFile.mime, data: msFile.data } });
       if (!task.starter && !task.solution) { setError(task.question || "I couldn't find a programming question in that."); return; }
       setBusy('Checking the tests with the model answer…');
       await openPractice(task);
@@ -74,11 +79,13 @@ export default function PracticeScreen() {
         ) : (
           <>
             <Text style={[styles.h, { color: c.text }]}>The question</Text>
-            <TextInput value={text} onChangeText={setText} multiline maxLength={10000} textAlignVertical="top" placeholder="Paste the question text here…"
+            <TextInput value={text} onChangeText={setText} multiline maxLength={10000} textAlignVertical="top" placeholder="Paste the question text here, or add a photo or PDF below…"
               placeholderTextColor={c.muted} accessibilityLabel="The question" style={[styles.box, { color: c.text, borderColor: c.line2, backgroundColor: c.panel }]} />
+            <Attach c={c} what="question" value={file} onChange={setFile} onError={setError} />
             <Text style={[styles.h, { color: c.text }]}>Mark scheme (optional)</Text>
             <TextInput value={ms} onChangeText={setMs} multiline maxLength={10000} textAlignVertical="top" placeholder="Paste the mark scheme for this question…"
               placeholderTextColor={c.muted} accessibilityLabel="Mark scheme" style={[styles.box, { minHeight: 100, color: c.text, borderColor: c.line2, backgroundColor: c.panel }]} />
+            <Attach c={c} what="mark scheme" value={msFile} onChange={setMsFile} onError={setError} />
             <Text style={{ color: c.text2, lineHeight: 20 }}>With the official mark scheme, your answer is marked point by point against it.</Text>
           </>
         )}
@@ -96,7 +103,46 @@ export default function PracticeScreen() {
   );
 }
 
+/** Take a photo, pick one, or pick a PDF; shows what is attached with a button to remove it. */
+function Attach({ c, what, value, onChange, onError }: {
+  c: ReturnType<typeof useSettings>['colors']; what: string; value: Picked | null; onChange: (p: Picked | null) => void; onError: (m: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const pick = async (fn: () => Promise<Picked | null>) => {
+    setBusy(true);
+    onError('');
+    try { const p = await fn(); if (p) onChange(p); } catch (e) { onError((e as Error).message); } finally { setBusy(false); }
+  };
+  if (value) {
+    return (
+      <View style={[styles.attached, { borderColor: c.accent, backgroundColor: c.accentSoft }]}>
+        <Ionicons name={value.mime === 'application/pdf' ? 'document-outline' : 'image-outline'} size={18} color={c.accent} />
+        <Text style={{ flex: 1, color: c.text }} numberOfLines={1}>{value.name} · {Math.max(1, Math.round((value.data.length * 3) / 4 / 1024))} KB</Text>
+        <Pressable onPress={() => onChange(null)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Remove the ${what} file`} style={{ minWidth: 44, minHeight: 40, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="close" size={20} color={c.text2} />
+        </Pressable>
+      </View>
+    );
+  }
+  const btn = (icon: React.ComponentProps<typeof Ionicons>['name'], label: string, a11y: string, fn: () => Promise<Picked | null>) => (
+    <Pressable onPress={() => pick(fn)} disabled={busy} accessibilityRole="button" accessibilityLabel={a11y}
+      style={[styles.attachBtn, { borderColor: c.line2, backgroundColor: c.panel, opacity: busy ? 0.5 : 1 }]}>
+      <Ionicons name={icon} size={18} color={c.accent} />
+      <Text style={{ color: c.text, fontSize: 12.5, fontWeight: '600' }}>{label}</Text>
+    </Pressable>
+  );
+  return (
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      {btn('camera-outline', 'Take photo', `Take a photo of the ${what}`, () => pickPhoto('camera'))}
+      {btn('image-outline', 'Photo', `Choose a photo of the ${what}`, () => pickPhoto('library'))}
+      {btn('document-outline', 'PDF', `Choose a PDF of the ${what}`, pickDocument)}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  attached: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 10, paddingLeft: 10, minHeight: 44 },
+  attachBtn: { flex: 1, minHeight: 52, borderWidth: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center', gap: 2 },
   h: { fontSize: 15, fontWeight: '700' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderWidth: 1, borderRadius: 18, paddingHorizontal: 12, minHeight: 40, justifyContent: 'center' },

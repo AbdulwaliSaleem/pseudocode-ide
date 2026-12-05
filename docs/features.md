@@ -107,6 +107,8 @@ Overview: [mobile.md](mobile.md).
   Debugger and trace table (⋯ → Debug and trace table; `mobile/src/debug/`, Debug view on the Code tab, breakpoints by
   tapping a line number), driven by the same debug protocol as the website's worker (`mobile/src/engine/runnerScript.ts`).
   Tests (⋯ → Tests; `mobile/src/app/tests.tsx`, tests saved on each program) with the same verdicts and generated tests as the website.
+  Files (`mobile/src/app/files.tsx`), View JavaScript (`javascript.tsx`) and Share program (`mobile/src/lib/shareLink.ts`, the
+  website's `#p=` link format, so it opens on the website).
 
 ## Privacy and account deletion
 

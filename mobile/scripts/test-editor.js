@@ -86,4 +86,18 @@ ok("colours keywords, IO, types, builtins, strings, numbers, comments");
   ok(`all ${THEMES.length} themes pass WCAG AA contrast`);
 }
 
+// Share links must open on the website (js/app.js unpack: "u" + base64url of UTF-8 JSON).
+{
+  const { shareUrl } = require(resolveTs("lib/shareLink"));
+  const p = { code: 'OUTPUT "café ← ✓"\nOUTPUT 1', input: "5\n6", name: "x.pseudo" };
+  for (const code of [p.code, p.code + "a", p.code + "ab"]) {
+    const url = shareUrl({ ...p, code });
+    const m = /#p=u([\w-]+)$/.exec(url);
+    assert.ok(m, url);
+    const json = Buffer.from(m[1].replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
+    assert.deepStrictEqual(JSON.parse(json), { c: code, i: p.input, n: p.name });
+  }
+  ok("share links decode the way the website reads them");
+}
+
 console.log(`Editor tests: ${pass} passed`);

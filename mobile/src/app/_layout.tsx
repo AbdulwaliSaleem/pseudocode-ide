@@ -43,6 +43,8 @@ function ThemedStack() {
         <Stack.Screen name="badges" options={{ title: 'Badges', presentation: 'modal' }} />
         <Stack.Screen name="flowchart" options={{ title: 'Flowchart' }} />
         <Stack.Screen name="tests" options={{ title: 'Tests' }} />
+        <Stack.Screen name="files" options={{ title: 'Files' }} />
+        <Stack.Screen name="javascript" options={{ title: 'JavaScript' }} />
       </Stack>
       <BadgeBanner />
       {loaded && !settings.onboarded && <WelcomeTour onDone={() => update({ onboarded: true })} />}

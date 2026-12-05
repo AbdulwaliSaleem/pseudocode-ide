@@ -167,6 +167,7 @@ the box stays above the keyboard on edge-to-edge Android.
 ## Change log
 
 - 2026-12-05: Flowchart (`src/app/flowchart.tsx`, `src/flowchart/html.ts`, visible `HtmlView`), generated `flowchartSource.ts`; ⋯ menu (`ActionSheet`) on the Code header; `src/nav/pendingLine.ts` to jump to a line from other screens; expo-sharing + expo-file-system for sharing PNGs.
+- 2026-12-05: `src/app/files.tsx` (the shared virtual disk), `src/app/javascript.tsx` (engine `compile`), Share program via `src/lib/shareLink.ts` (website `#p=u…` link format, tested in test-editor.js).
 - 2026-12-05: Tests screen `src/app/tests.tsx` (Run all, Generate, Add; verdicts and diff), tests stored on each program (`Program.tests`, `src/tests/types.ts`), examples bring their tests. Generated tests use the bridge's `spec`/`gin` and `analyze` (with the probe run's `counts`). A run is stopped after 6 s and counts as Time limit. All passing (3+ tests) earns the badge.
 - 2026-12-05: Debugger and trace table: `src/debug/` (`DebugPanel` Variables/Trace/Disk, `DebugBar`, `types.ts` state), a 4th `debug` view on the Code tab, breakpoints per program (tap the gutter; `CodeEditor` props `breakpoints`, `onToggleBreakpoint`, `debugLine`, handle `revealLine`). `runnerScript.ts` ports the website's debug worker (`dbg`/`dbg-cmd` messages), plus `compile` and `analyze` requests and generated-test inputs (`spec`, `gin`) for the Tests tab. Steps count for the Tracer badge.
 

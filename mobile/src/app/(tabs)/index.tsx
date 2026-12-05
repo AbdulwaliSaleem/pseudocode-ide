@@ -7,7 +7,7 @@ import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AccessibilityInfo, BackHandler, Pressable, StyleSheet, Switch, Text, TextInput, View,
+  AccessibilityInfo, BackHandler, Pressable, Share, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -27,6 +27,7 @@ import { ActionSheet, type SheetAction } from '@/components/ActionSheet';
 import { takePendingLine } from '@/nav/pendingLine';
 import { useSettings } from '@/state/SettingsProvider';
 import { MONO } from '@/theme/colors';
+import { shareUrl } from '@/lib/shareLink';
 import { DebugBar } from '@/debug/DebugBar';
 import { DebugPanel } from '@/debug/DebugPanel';
 import { addRows, emptyDebug, type DebugState } from '@/debug/types';
@@ -243,6 +244,12 @@ export default function CodeScreen() {
     if (f != null && f !== code) changeCode(f, 'insert');
   };
 
+  const shareProgram = () => {
+    if (!current) return;
+    const url = shareUrl({ code, input, name: current.name });
+    Share.share({ message: `${current.name} on PseudoIDE: ${url}` }).catch(() => {});
+  };
+
   const showLine = (line: number) => { setView('code'); setTimeout(() => editor.current?.goToLine(line), 80); };
 
   if (!current) return <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} />;
@@ -256,7 +263,10 @@ export default function CodeScreen() {
     { icon: 'bug-outline', label: 'Debug and trace table', hint: 'Step through line by line and watch the variables', onPress: startDebug },
     { icon: 'checkmark-done-outline', label: `Tests${current.tests?.length ? ` (${current.tests.length})` : ''}`, hint: 'Check the output for set inputs, or make tests from your code', onPress: () => router.push('/tests') },
     { icon: 'git-network-outline', label: 'Flowchart', hint: 'Draw this program with Cambridge symbols', onPress: () => router.push('/flowchart') },
+    { icon: 'folder-open-outline', label: `Files${Object.keys(files).length ? ` (${Object.keys(files).length})` : ''}`, hint: 'Text files for OPENFILE, READFILE and WRITEFILE', onPress: () => router.push('/files') },
+    { icon: 'share-social-outline', label: 'Share program', hint: 'Send a link that opens it on the website', onPress: shareProgram },
     { icon: 'color-wand-outline', label: 'Format code', hint: 'Indent it the exam way', onPress: format },
+    { icon: 'logo-javascript', label: 'View JavaScript', hint: 'See what your pseudocode turns into', onPress: () => router.push('/javascript') },
     { icon: 'help-circle-outline', label: 'Syntax guide', hint: 'Every keyword, with examples to insert', onPress: () => router.push('/reference') },
   ];
 

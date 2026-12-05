@@ -6,7 +6,7 @@
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
-import { router, useNavigation } from 'expo-router';
+import { useNavigation } from 'expo-router';
 import React, { useLayoutEffect, useState } from 'react';
 import { AccessibilityInfo, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -248,7 +248,7 @@ export default function TestsScreen() {
             onRun={() => runSingle(t)}
             onUse={() => copyInput(t, i)}
             onDelete={() => remove(t)}
-            onLine={(l) => { goToCodeLine(l); router.back(); }}
+            onLine={goToCodeLine}
           />
         ))}
       </ScrollView>

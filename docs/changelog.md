@@ -3,6 +3,7 @@
 Newest first. Add a line for every change you push (date, then what changed for the user). Git history has the detail.
 
 ## 2026-12-05
+- Phone app: Files (see, edit, rename, share and delete the text files programs use), View JavaScript, and Share program (a link that opens the program on the website). All in the ⋯ menu.
 - Phone app: Tests (⋯ menu → Tests). Run all tests with contest-style verdicts (Accepted, Wrong answer, Runtime error, Time limit), see the first different line, add your own tests, or generate tests from your code that wait for your review. Examples that come with tests, like Rainfall statistics, bring them along.
 - Phone app: debugger and trace table (⋯ menu → Debug and trace table). Step, step over, step out, continue; tap a line number for a red breakpoint dot; a Debug view shows the variables and arrays (changes in yellow), a Paper 2 style trace table (tap a line to see it in the code) and the files on the disk.
 - Phone app: flowchart of your program (⋯ menu → Flowchart), drawn by the website's flowchart code. Pinch or tap to zoom, tap a shape to jump to its line, and share it as a picture.

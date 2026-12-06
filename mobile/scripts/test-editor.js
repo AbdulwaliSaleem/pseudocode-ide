@@ -100,4 +100,20 @@ ok("colours keywords, IO, types, builtins, strings, numbers, comments");
   ok("share links decode the way the website reads them");
 }
 
+// Program backup merge (src/lib/programMerge.ts): newest wins, deletions stick, edits after a delete win.
+{
+  const { mergeBackups, sameBackup } = require(resolveTs("lib/programMerge"));
+  const P = (id, t, code = id) => ({ id, updatedAt: t, code });
+  const local = { v: 1, programs: [P("a", 5, "new"), P("b", 1), P("d", 9)], deleted: { c: 4 }, files: { "x.txt": "phone" } };
+  const remote = { v: 1, programs: [P("a", 3, "old"), P("c", 2), P("e", 7), P("d", 2)], deleted: { d: 5, b: 3 }, files: { "x.txt": "cloud", "y.txt": "1" } };
+  const m = mergeBackups(local, remote);
+  assert.deepStrictEqual(m.programs.map((p) => p.id + ":" + p.code), ["a:new", "d:d", "e:e"]);
+  assert.deepStrictEqual(m.deleted, { c: 4, b: 3 });
+  assert.deepStrictEqual(m.files, { "x.txt": "phone", "y.txt": "1" });
+  assert.ok(sameBackup(m, mergeBackups(m, m)));
+  assert.deepStrictEqual(mergeBackups(local, null).programs.length, 3);
+  assert.deepStrictEqual(Object.keys(mergeBackups({ ...local, deleted: { old: 1 } }, null, 1 + 91 * 864e5).deleted), []);
+  ok("program backups merge (newest wins, deletions stick)");
+}
+
 console.log(`Editor tests: ${pass} passed`);

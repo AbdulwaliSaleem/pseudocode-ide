@@ -30,13 +30,13 @@ Keep this current: move items to Done when they ship, and add limitations you di
 
 1. Owner tasks before the first release (see `STORE-RELEASE.md`): Expo login (`eas init`, `update:configure`),
    Sentry keys, support email in `privacy.html`, package name decision, test on a cheap Android phone.
-2. **Tests tab:** test cases and verdicts like the website (`planTests`/`makeProvider` are in the engine already).
-3. Sign-up and password reset inside the app.
+2. Done 2026-12-05: **Tests tab:** test cases and verdicts like the website (`planTests`/`makeProvider` are in the engine already).
+3. Done: sign-up and password reset inside the app.
 4. Done 2026-12-05: **Classes** for students and teachers (same Supabase tables/RPCs as `js/classroom.js`).
-5. Programs backed up to the account (sync across devices).
-6. Buddy extras from the website: practice questions, marking, past paper links, drawn characters (the app has the
+5. Done 2026-12-06: programs backed up to the account (sync across devices, `src/state/ProgramBackup.tsx`).
+6. Done 2026-12-06 (drawn characters too): buddy extras from the website: practice questions, marking, past paper links, drawn characters (the app has the
    chat only). Done 2026-12-05: Buddy tab with AI answers and all website themes; practice questions, marking and past papers.
-7. Files screen, share/open programs, "Report a problem" and "Rate the app".
+7. Done 2026-12-06: Files screen, share programs, "Report a problem" and "Rate the app".
 8. Done 2026-12-05: exam mode, flowcharts (reusing `js/flowchart.js`), debugger and trace table.
 9. Tablet two-pane layout, notifications, Urdu translation.
 

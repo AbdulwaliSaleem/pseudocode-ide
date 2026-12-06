@@ -28,6 +28,7 @@
     <tr><th>Data</th><th>When</th><th>Why</th><th>Where it is kept</th></tr>
     <tr><td>Email address, name, username, country, and whether you are a student or a teacher</td><td>When you create an account</td><td>To sign you in and show your name to your teacher or students</td><td>Supabase (our database and sign-in provider)</td></tr>
     <tr><td>Classes you create or join, tasks, and the code, test results and marks you hand in</td><td>When you use classrooms</td><td>So teachers can set work and see hand-ins</td><td>Supabase</td></tr>
+    <tr><td>Your programs and the files they use</td><td>Phone app, when you are signed in and <b>Back up programs</b> is on (it is on unless you switch it off in Settings)</td><td>So your programs appear on any phone you sign in on</td><td>Supabase. Deleted with your account.</td></tr>
     <tr><td>Badge progress</td><td>When you are signed in</td><td>So your badges follow your account</td><td>Supabase</td></tr>
     <tr><td>Your question, your code and your last error message, and any photo or PDF of a question or mark scheme you add</td><td>Only when you use an AI feature (AI answers, hints, practice questions, marking)</td><td>To write the answer</td><td>Sent to Google Gemini through our server to produce the answer. We don't store it.</td></tr>
     <tr><td>A problem report: your message, an email address if you choose to add one, the app version, the phone system and (if you are signed in) your account</td><td>App only, when you tap <b>Report a problem</b> and send it</td><td>To fix the problem and, if you left an email, reply to you</td><td>Supabase. Deleted with your account.</td></tr>
@@ -53,7 +54,7 @@
   <h2>Deleting your account</h2>
   <p>In the app, go to <strong>Account → Delete my account</strong>. On the web, use
   <a href="/delete-account.html">pseudocodecompiler.vercel.app/delete-account.html</a>. This deletes your account and
-  everything linked to it straight away: your profile, class memberships, hand-ins and badge progress. If you are a
+  everything linked to it straight away: your profile, class memberships, hand-ins, badge progress, backed-up programs and problem reports. If you are a
   teacher, the classes you created (and their tasks and hand-ins) are deleted too. This can't be undone.</p>
 
   <h2>Children</h2>

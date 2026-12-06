@@ -3,6 +3,7 @@
 Newest first. Add a line for every change you push (date, then what changed for the user). Git history has the detail.
 
 ## 2026-12-06
+- Phone app: programs are backed up to your account when you are signed in, so they appear on any phone you sign in on (Account shows when they were last backed up; Settings → Back up programs turns it off). Deleting a program on one phone deletes it everywhere.
 - Phone app: Report a problem and Rate the app (Account → About). A report sends your message, an optional email, the app version and the last error to the owner. The buddy is now drawn as each theme's character (the owl and friends), like on the website, and looks thoughtful while it works.
 - Database: migration 005 adds `feedback`, `app_events` and `user_programs` (applied to the live project).
 - Phone app: Use my question can now take a photo, pick a photo, or pick a PDF of the question and of its mark scheme, like the website. Privacy policy and Data safety notes updated for photos, PDFs and the camera.

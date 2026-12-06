@@ -114,6 +114,8 @@ Overview: [mobile.md](mobile.md).
   Exam mode (`mobile/src/exam/`, `mobile/src/app/exam.tsx`): timed question, countdown bar, hidden tests, marking on submit.
   Classes (`mobile/src/classes/`, `mobile/src/app/classes.tsx`): join, tasks and hand-in for students; classes, tasks and results for teachers.
   Markdown notes: programs named `.md` get Write/Preview on the Code tab.
+  Programs backed up to the account when signed in (`mobile/src/state/ProgramBackup.tsx`, `mobile/src/lib/programMerge.ts`,
+  Supabase `user_programs`).
   Report a problem (`mobile/src/app/report.tsx`, `mobile/src/lib/feedback.ts`, saved to the `feedback` table) and Rate the app
   (in-app review sheet) on the Account tab. The buddy is drawn per theme (`mobile/src/buddy/BuddyAvatar.tsx`, SVGs generated from
   `js/buddy.js` AVATARS into `mobile/src/engine/generated/avatars.ts`). Not in the app (on purpose): split view and keyboard shortcuts.

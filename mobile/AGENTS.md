@@ -136,12 +136,16 @@ mobile/
 - Account deletion: Account → Delete my account calls `delete_my_account()` (migration 004); the web page is
   `../delete-account.html`. Both are required by Google Play and Apple.
 - Programs, settings and virtual files are stored on the phone with AsyncStorage. Keys are in `src/lib/storage.ts`
-  (`pseudoide.*.v1`). If you change a stored shape, bump the key's version and migrate the old data.
+  (`pseudoide.*.v1`), plus `pseudoide.programs.deleted.v1` (tombstones for backup) and `pseudoide.progress.v1[:uid]`.
+  If you change a stored shape, bump the key's version and migrate the old data.
+- When signed in (and Settings → Back up programs is on), `src/state/ProgramBackup.tsx` keeps a copy of the programs
+  and files in Supabase `user_programs` (migration 005): merge on sign-in with `src/lib/programMerge.ts` (newest wins,
+  deletions stick), then upload 2.5 s after the last change. Programs on the phone are added to whichever account signs in.
 - Accounts use the **same Supabase project and tables as the website** (`../supabase/schema.sql`, row level
   security). The app gets the public URL + anon key from the website's `/api/config` (or `EXPO_PUBLIC_SUPABASE_*`).
-  Database changes belong to the website/Supabase work: never change the schema from here.
+  Database changes go in a new numbered migration in `../supabase/migrations/` (the owner runs it in the SQL Editor).
 - Sign-in mirrors `../js/classroom.js` (email or username via the `email_for_login` RPC). Sign-up, password reset
-  and classes are on the website for now (see `docs/ROADMAP.md`).
+  and classes are in the app too.
 - No secrets in the app. The Gemini key stays on Vercel; AI features must call the website's `/api/buddy`.
 
 ## Releasing
@@ -166,6 +170,7 @@ the box stays above the keyboard on edge-to-edge Android.
 
 ## Change log
 
+- 2026-12-06: Programs backed up to the account: `src/state/ProgramBackup.tsx` (provider inside AuthProvider), `src/lib/programMerge.ts` (tested in `test:editor`), `ProgramsProvider` gained `deleted` tombstones and `replaceAll`; Settings → Back up programs (`settings.backup`); Account shows the backup status and Back up now.
 - 2026-12-06: Report a problem (`src/app/report.tsx`, `src/lib/feedback.ts` → Supabase `feedback`) and Rate the app (expo-store-review, falls back to the Play page). Drawn buddy characters: `sync-engine.js` now evaluates the AVATARS block of `js/buddy.js` per theme into `generated/avatars.ts`; `src/buddy/BuddyAvatar.tsx` draws them with react-native-svg (moods: happy, sad, think).
 - 2026-12-05: Flowchart (`src/app/flowchart.tsx`, `src/flowchart/html.ts`, visible `HtmlView`), generated `flowchartSource.ts`; ⋯ menu (`ActionSheet`) on the Code header; `src/nav/pendingLine.ts` to jump to a line from other screens; expo-sharing + expo-file-system for sharing PNGs.
 - 2026-12-06: Question photos and PDFs: `src/practice/pickFile.ts` (expo-image-picker for camera/gallery, expo-document-picker for PDFs, expo-image-manipulator shrinks photos to 1600 px JPEG). `app.json`: expo-image-picker plugin with microphone off, and `android.blockedPermissions` for storage/media/microphone, so only CAMERA is added. New native modules: needs a new store build.

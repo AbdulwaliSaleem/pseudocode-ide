@@ -20,9 +20,11 @@ export type Settings = {
   highlight: boolean;
   /** The first-run welcome tour has been seen. */
   onboarded: boolean;
+  /** When signed in, back programs up to the account (ProgramBackup.tsx). */
+  backup: boolean;
 };
 
-export const DEFAULT_SETTINGS: Settings = { theme: 'system', fontSize: 14, strict: false, interactive: true, autoArrow: true, highlight: true, onboarded: false };
+export const DEFAULT_SETTINGS: Settings = { theme: 'system', fontSize: 14, strict: false, interactive: true, autoArrow: true, highlight: true, onboarded: false, backup: true };
 
 type Ctx = {
   settings: Settings; update: (patch: Partial<Settings>) => void; colors: Palette; loaded: boolean;

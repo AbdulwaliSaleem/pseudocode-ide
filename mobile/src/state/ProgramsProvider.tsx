@@ -1,6 +1,7 @@
 /**
  * Saved programs (like the website's tabs) and the virtual files programs can read/write.
- * Everything is stored on the phone with AsyncStorage; nothing is uploaded.
+ * Everything is stored on the phone with AsyncStorage. When signed in, ProgramBackup.tsx also backs the list up to
+ * the account (Supabase `user_programs`), using `deleted` (tombstones) and `replaceAll` from here.
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -23,21 +24,30 @@ type Ctx = {
   update: (id: string, patch: Partial<Pick<Program, 'name' | 'code' | 'input' | 'tests' | 'task'>>) => void;
   remove: (id: string) => void;
   setFiles: (files: Record<string, string>) => void;
+  /** id → time, for programs deleted on this phone (so a backup doesn't bring them back). */
+  deleted: Record<string, number>;
+  /** Swaps in a merged list (from the account backup). Keeps the open program if it still exists. */
+  replaceAll: (programs: Program[], deleted: Record<string, number>, files: Record<string, string>) => void;
 };
 
 const ProgramsContext = createContext<Ctx | null>(null);
+const DELETED_KEY = 'pseudoide.programs.deleted.v1';
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
+const welcome = () => EXAMPLES.find((e) => e.id === 'welcome') ?? EXAMPLES[0];
 function welcomeProgram(): Program {
-  const w = EXAMPLES.find((e) => e.id === 'welcome') ?? EXAMPLES[0];
+  const w = welcome();
   return { id: newId(), name: 'main.pseudo', code: w.code, input: w.input ?? '', updatedAt: Date.now() };
 }
+/** The untouched starter program a new install makes (dropped when an account backup brings real programs). */
+export const isUntouchedWelcome = (p: Program) => p.name === 'main.pseudo' && p.code === welcome().code && !p.task && !p.tests?.length;
 
 export function ProgramsProvider({ children }: { children: React.ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [programs, setPrograms] = useState<Program[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [files, setFilesState] = useState<Record<string, string>>({});
+  const [deleted, setDeleted] = useState<Record<string, number>>({});
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -48,6 +58,7 @@ export function ProgramsProvider({ children }: { children: React.ReactNode }) {
       setPrograms(list);
       setCurrentId(list.some((p) => p.id === cur) ? cur : list[0].id);
       setFilesState(await loadJSON<Record<string, string>>(KEYS.files, {}));
+      setDeleted(await loadJSON<Record<string, number>>(DELETED_KEY, {}));
       setLoaded(true);
     })();
   }, []);
@@ -74,6 +85,7 @@ export function ProgramsProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const remove = useCallback((id: string) => {
+    setDeleted((d) => { const n = { ...d, [id]: Date.now() }; saveJSON(DELETED_KEY, n); return n; });
     setPrograms((list) => {
       let next = list.filter((p) => p.id !== id);
       if (!next.length) next = [welcomeProgram()];
@@ -84,10 +96,18 @@ export function ProgramsProvider({ children }: { children: React.ReactNode }) {
 
   const setFiles = useCallback((f: Record<string, string>) => { setFilesState(f); saveJSON(KEYS.files, f); }, []);
 
+  const replaceAll = useCallback((list: Program[], del: Record<string, number>, f: Record<string, string>) => {
+    const next = list.length ? list : [welcomeProgram()];
+    setPrograms(next);
+    setCurrentId((cur) => (next.some((p) => p.id === cur) ? cur : next[0].id));
+    setDeleted(del); saveJSON(DELETED_KEY, del);
+    setFilesState(f); saveJSON(KEYS.files, f);
+  }, []);
+
   const value = useMemo<Ctx>(() => ({
-    loaded, programs, files, open, create, update, remove, setFiles,
+    loaded, programs, files, open, create, update, remove, setFiles, deleted, replaceAll,
     current: programs.find((p) => p.id === currentId) ?? null,
-  }), [loaded, programs, currentId, files, open, create, update, remove, setFiles]);
+  }), [loaded, programs, currentId, files, open, create, update, remove, setFiles, deleted, replaceAll]);
 
   return <ProgramsContext.Provider value={value}>{children}</ProgramsContext.Provider>;
 }

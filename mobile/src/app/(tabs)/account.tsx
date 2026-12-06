@@ -15,11 +15,22 @@ import { PRIVACY_URL, SITE_URL } from '@/lib/config';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { useAuth } from '@/state/AuthProvider';
 import { rateApp } from '@/lib/feedback';
+import { useProgramBackup, type BackupState } from '@/state/ProgramBackup';
 import { useSettings, type Settings } from '@/state/SettingsProvider';
+
+function backupLine(state: BackupState, at: number | null): string {
+  if (state === 'off') return 'Programs are only on this phone (backup is off in Settings below).';
+  if (state === 'syncing') return 'Backing up your programs…';
+  if (state === 'tooBig') return 'Your programs are too big to back up (over 3.5 MB). Delete some big ones or files.';
+  if (state === 'error') return "Couldn't back up your programs. They are safe on this phone. Check your internet and tap Back up now.";
+  const t = at ? new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+  return `Your programs are backed up to your account${t ? ` (last at ${t})` : ''}, so they appear on any phone you sign in on.`;
+}
 
 export default function AccountScreen() {
   const { settings, update, colors: c } = useSettings();
   const { available, session, profile, signIn, signOut, deleteAccount, retry, resetPassword } = useAuth();
+  const backup = useProgramBackup();
   const [keyboardBox, keyboardPad] = useKeyboardPad();
   const { progress } = useProgress();
   const earnedCount = BADGES.filter((b) => progress.badges[b.id]).length;
@@ -29,7 +40,7 @@ export default function AccountScreen() {
     const teacher = profile?.role === 'teacher';
     Alert.alert(
       'Delete your account?',
-      'This deletes your account, class memberships, hand-ins and badge progress straight away.' +
+      'This deletes your account, class memberships, hand-ins, badge progress and the backup of your programs straight away.' +
         (teacher ? ' The classes you created, with their tasks and hand-ins, are deleted too.' : '') +
         " It can't be undone. Programs saved on this phone stay.",
       [
@@ -100,11 +111,12 @@ export default function AccountScreen() {
               <Text style={{ color: c.text2 }}>
                 {profile?.username ? `@${profile.username} · ` : ''}{profile?.role === 'teacher' ? 'Teacher' : 'Student'}
               </Text>
-              <Text style={{ color: c.muted, fontSize: 13 }}>
-                Classes, tasks and handing in are on the website for now. They are coming to the app next.
+              <Text style={{ color: backup.state === 'error' || backup.state === 'tooBig' ? c.err : c.muted, fontSize: 13 }} accessibilityLiveRegion="polite">
+                {backupLine(backup.state, backup.at)}
               </Text>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Button label="Open classes" onPress={() => Linking.openURL(SITE_URL)} small />
+              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                {settings.backup && <Button label="Back up now" onPress={backup.syncNow} small busy={backup.state === 'syncing'}
+                  icon={<Ionicons name="cloud-upload-outline" size={15} color={c.text} />} />}
                 <Button label="Sign out" onPress={signOut} small />
               </View>
               <Pressable onPress={confirmDelete} accessibilityRole="button" style={styles.link}>
@@ -178,12 +190,13 @@ export default function AccountScreen() {
           {toggle('autoArrow', 'Turn <- into ←', 'As you type, like the website')}
           {toggle('interactive', 'Ask for input while running', 'When the Input box runs out')}
           {toggle('strict', 'Strict mode', 'Every variable must be DECLAREd')}
+          {toggle('backup', 'Back up programs', 'When signed in, keep a copy of your programs in your account')}
         </Card>
 
         <Text style={[styles.h, { color: c.muted }]}>About</Text>
         <Card>
           <Text style={{ color: c.text2 }}>
-            PseudoIDE {Constants.expoConfig?.version ?? ''} · Cambridge O Level 2210 and IGCSE 0478 pseudocode. Programs are saved on this phone.
+            PseudoIDE {Constants.expoConfig?.version ?? ''} · Cambridge O Level 2210 and IGCSE 0478 pseudocode. Programs are saved on this phone{session && settings.backup ? ' and backed up to your account' : ''}.
           </Text>
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
             <Button label="Open the website" small onPress={() => Linking.openURL(SITE_URL)} />

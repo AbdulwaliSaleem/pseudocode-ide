@@ -28,7 +28,7 @@ new kind of data, update this file, the privacy policy and the Play form togethe
 | Personal info → Name | Yes | No | Optional | App functionality, Account management |
 | Personal info → User IDs (username) | Yes | No | Optional | App functionality, Account management |
 | Personal info → Other info (country, student/teacher) | Yes | No | Optional | App functionality |
-| App activity → Other user-generated content (hand-ins, badge progress) | Yes | No | Optional | App functionality |
+| App activity → Other user-generated content (hand-ins, badge progress, programs backed up to the account) | Yes | No | Optional | App functionality |
 | App activity → Other user-generated content (questions and code sent to the Buddy, practice questions pasted in, answers sent for marking) | Yes, processed ephemerally | No | Optional (only when you ask the Buddy) | App functionality |
 | Photos and videos → Photos (a photo of an exam question or mark scheme the student chooses to add) | Yes, processed ephemerally | No | Optional (only when you add one) | App functionality |
 | App info and performance → Other app performance data / Personal info → Email address (a "Report a problem" message, the app version and system, and an email only if the user types one) | Yes | No | Optional (only when the user sends a report) | App functionality (support) |

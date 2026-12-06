@@ -14,6 +14,7 @@ import { EngineProvider } from '@/engine/EngineProvider';
 import { ExamProvider } from '@/exam/ExamProvider';
 import { initMonitoring, wrapRoot } from '@/lib/monitoring';
 import { AuthProvider } from '@/state/AuthProvider';
+import { ProgramBackupProvider } from '@/state/ProgramBackup';
 import { ProgramsProvider } from '@/state/ProgramsProvider';
 import { ProgressProvider } from '@/state/ProgressProvider';
 import { SettingsProvider, useSettings } from '@/state/SettingsProvider';
@@ -63,13 +64,15 @@ function RootLayout() {
     <SettingsProvider>
       <ProgramsProvider>
         <AuthProvider>
-          <ProgressProvider>
-            <EngineProvider>
-              <ExamProvider>
-                <ThemedStack />
-              </ExamProvider>
-            </EngineProvider>
-          </ProgressProvider>
+          <ProgramBackupProvider>
+            <ProgressProvider>
+              <EngineProvider>
+                <ExamProvider>
+                  <ThemedStack />
+                </ExamProvider>
+              </EngineProvider>
+            </ProgressProvider>
+          </ProgramBackupProvider>
         </AuthProvider>
       </ProgramsProvider>
     </SettingsProvider>

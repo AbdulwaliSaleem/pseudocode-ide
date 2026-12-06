@@ -2,6 +2,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useColorScheme } from 'react-native';
 
+import { setAnalyticsEnabled, track } from '@/lib/analytics';
 import { KEYS, loadJSON, saveJSON } from '@/lib/storage';
 import { paletteFor, type Palette } from '@/theme/colors';
 
@@ -22,9 +23,11 @@ export type Settings = {
   onboarded: boolean;
   /** When signed in, back programs up to the account (ProgramBackup.tsx). */
   backup: boolean;
+  /** Send anonymous feature counts (src/lib/analytics.ts). */
+  analytics: boolean;
 };
 
-export const DEFAULT_SETTINGS: Settings = { theme: 'system', fontSize: 14, strict: false, interactive: true, autoArrow: true, highlight: true, onboarded: false, backup: true };
+export const DEFAULT_SETTINGS: Settings = { theme: 'system', fontSize: 14, strict: false, interactive: true, autoArrow: true, highlight: true, onboarded: false, backup: true, analytics: true };
 
 type Ctx = {
   settings: Settings; update: (patch: Partial<Settings>) => void; colors: Palette; loaded: boolean;
@@ -41,6 +44,11 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     loadJSON<Partial<Settings>>(KEYS.settings, {}).then((s) => { setSettings({ ...DEFAULT_SETTINGS, ...s }); setLoaded(true); });
   }, []);
+  useEffect(() => {
+    if (!loaded) return;
+    setAnalyticsEnabled(settings.analytics);
+    track('app_open');
+  }, [loaded, settings.analytics]);
 
   const value = useMemo<Ctx>(() => {
     return {

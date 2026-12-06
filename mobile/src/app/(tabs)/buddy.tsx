@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 
 import { askBuddy, type ChatMsg } from '@/buddy/api';
+import { track } from '@/lib/analytics';
 import { getLastError } from '@/buddy/lastRun';
 import { Markdown } from '@/buddy/Markdown';
 import { BuddyAvatar, type Mood } from '@/buddy/BuddyAvatar';
@@ -77,6 +78,7 @@ export default function BuddyScreen() {
   };
 
   const send = async (q: string) => {
+    track('buddy_ask');
     const question = q.trim();
     if (!question || busy) return;
     const history = msgs;

@@ -12,6 +12,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { BADGES, type Badge } from '@/engine/generated/badges';
+import { track } from '@/lib/analytics';
 import { getSupabase } from '@/lib/supabase';
 import { loadJSON, saveJSON } from '@/lib/storage';
 import { useAuth } from '@/state/AuthProvider';
@@ -103,10 +104,12 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
     if (d.getHours() < 5) p.counts.night = (p.counts.night || 0) + 1;
     if (ok) { p.counts.runs = (p.counts.runs || 0) + 1; if (lastFailed.current) p.counts.fixes = (p.counts.fixes || 0) + 1; }
     lastFailed.current = !ok;
+    track('run');
     commit(p);
   }, [commit]);
 
   const bump = useCallback((key: string, n = 1) => {
+    track(key);
     commit({ ...pRef.current, counts: { ...pRef.current.counts, [key]: (pRef.current.counts[key] || 0) + n } });
   }, [commit]);
 

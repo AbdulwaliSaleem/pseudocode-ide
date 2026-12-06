@@ -191,6 +191,7 @@ export default function AccountScreen() {
           {toggle('interactive', 'Ask for input while running', 'When the Input box runs out')}
           {toggle('strict', 'Strict mode', 'Every variable must be DECLAREd')}
           {toggle('backup', 'Back up programs', 'When signed in, keep a copy of your programs in your account')}
+          {toggle('analytics', 'Share anonymous usage counts', 'Which features get used (like Run or Flowchart). No code, no name, no account')}
         </Card>
 
         <Text style={[styles.h, { color: c.muted }]}>About</Text>

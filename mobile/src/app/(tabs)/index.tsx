@@ -27,6 +27,7 @@ import { ActionSheet, type SheetAction } from '@/components/ActionSheet';
 import { takePendingLine } from '@/nav/pendingLine';
 import { useSettings } from '@/state/SettingsProvider';
 import { MONO } from '@/theme/colors';
+import { track } from '@/lib/analytics';
 import { shareUrl } from '@/lib/shareLink';
 import { ExamBar } from '@/exam/ExamBar';
 import { useExam } from '@/exam/ExamProvider';
@@ -255,6 +256,7 @@ export default function CodeScreen() {
   const shareProgram = () => {
     if (!current) return;
     const url = shareUrl({ code, input, name: current.name });
+    track('share');
     Share.share({ message: `${current.name} on PseudoIDE: ${url}` }).catch(() => {});
   };
 

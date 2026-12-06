@@ -170,6 +170,7 @@ the box stays above the keyboard on edge-to-edge Android.
 
 ## Change log
 
+- 2026-12-06: Anonymous usage counts: `src/lib/analytics.ts` (`track(name)`, once per name per launch, to Supabase `app_events`), switched by `settings.analytics` in SettingsProvider. New feature? Call `track('name')` (lower case and _ only) or `bump()`, which tracks too. Update DATA-SAFETY.md if what is sent changes.
 - 2026-12-06: Programs backed up to the account: `src/state/ProgramBackup.tsx` (provider inside AuthProvider), `src/lib/programMerge.ts` (tested in `test:editor`), `ProgramsProvider` gained `deleted` tombstones and `replaceAll`; Settings → Back up programs (`settings.backup`); Account shows the backup status and Back up now.
 - 2026-12-06: Report a problem (`src/app/report.tsx`, `src/lib/feedback.ts` → Supabase `feedback`) and Rate the app (expo-store-review, falls back to the Play page). Drawn buddy characters: `sync-engine.js` now evaluates the AVATARS block of `js/buddy.js` per theme into `generated/avatars.ts`; `src/buddy/BuddyAvatar.tsx` draws them with react-native-svg (moods: happy, sad, think).
 - 2026-12-05: Flowchart (`src/app/flowchart.tsx`, `src/flowchart/html.ts`, visible `HtmlView`), generated `flowchartSource.ts`; ⋯ menu (`ActionSheet`) on the Code header; `src/nav/pendingLine.ts` to jump to a line from other screens; expo-sharing + expo-file-system for sharing PNGs.

@@ -17,7 +17,9 @@ const server = http.createServer((q, r) => {
   r.end(fs.readFileSync(f));
 }).listen(5811);
 
-const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+// Sandboxed iframes (the engine) get their own process only with this flag in headless Chromium, so an endless loop
+// can't freeze the page, like on a phone where the engine runs in a separate WebView.
+const browser = await chromium.launch({ ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}), args: ['--enable-features=IsolateSandboxedIframes'] });
 const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, colorScheme: 'dark' });
 const p = await ctx.newPage();
 const pageErrors = [];

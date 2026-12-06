@@ -3,6 +3,7 @@
 Newest first. Add a line for every change you push (date, then what changed for the user). Git history has the detail.
 
 ## 2026-12-06
+- Phone app: more automated tests. The web checks now cover flowcharts, the debugger, Files, tests, notes, Urdu and the tablet layout, and a new check runs sign-in, program backup, classes, hand-in and Report a problem against a fake database. Both run on GitHub for every app change.
 - Phone app: screen reader pass on every screen added since launch (roles and labels on all buttons, inputs and switches, section headings, spoken status messages), and a ⋯ menu item to set a breakpoint on the current line without tapping the line numbers. A test now fails if a new button or input has no label.
 - Phone app: Urdu (اردو). Settings → Language (Same as phone, English, اردو), also on the first page of the welcome tour. Every screen, message, reminder and error is translated; pseudocode, the compiler's messages and the syntax guide stay in English, like the exam. In Urdu the buddy is asked to answer in simple Urdu.
 - Phone app: tablet layout. On a tablet or any screen 760 points wide or more, the code stays on the left with Input, Output and Debug on the right, and forms and lists keep a readable width.

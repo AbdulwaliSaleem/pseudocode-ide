@@ -33,3 +33,32 @@ jobs:
         run: npm run typecheck
       - name: Lint
         run: npx expo lint
+
+  # Runs the app's web build in Chromium: the main flows (scripts/e2e-web.mjs) and the account features against a
+  # fake Supabase (scripts/e2e-accounts.mjs). See mobile/docs/TESTING.md.
+  web-e2e:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - name: Web support and Playwright (test only, not saved)
+        run: |
+          npm i --no-save --legacy-peer-deps react-native-web@~0.21 playwright@1
+          npx playwright install --with-deps chromium
+      - name: Build the web app
+        run: npx expo export -p web --output-dir /tmp/pseudoide-web
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: http://fake-sb.local
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: anon
+      - name: Main flows
+        run: node scripts/e2e-web.mjs /tmp/pseudoide-web
+      - name: Accounts, classes and backup
+        run: node scripts/e2e-accounts.mjs /tmp/pseudoide-web

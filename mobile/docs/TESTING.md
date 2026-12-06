@@ -15,11 +15,18 @@ The app runs on web for testing: `HiddenWebView.web.tsx` swaps the WebView for a
 interactive INPUT and live errors all work. Store screenshots are made this way.
 ```bash
 npx expo install react-native-web        # once (don't commit if you only need it for a check)
-npx expo export --platform web --output-dir /tmp/pseudoide-web
+EXPO_PUBLIC_SUPABASE_URL=http://fake-sb.local EXPO_PUBLIC_SUPABASE_ANON_KEY=anon \
+  npx expo export --platform web --output-dir /tmp/pseudoide-web
 PLAYWRIGHT=<path to playwright/index.mjs> node scripts/e2e-web.mjs /tmp/pseudoide-web
+PLAYWRIGHT=<path to playwright/index.mjs> node scripts/e2e-accounts.mjs /tmp/pseudoide-web
 ```
 `scripts/e2e-web.mjs` goes through the welcome tour, runs a program with the Input tab and interactively, stops an
-endless loop, checks runtime and live errors. It can't check native-only things (keyboard, Back button, real fonts).
+endless loop, checks runtime and live errors, then the website's tools: flowchart, debugger, Files, an example's
+tests (all 10 pass), a Markdown note, switching to Urdu and back, and the tablet layout.
+`scripts/e2e-accounts.mjs` uses a fake Supabase (`scripts/dev/fake-supabase.mjs`, so the build must point at
+`http://fake-sb.local`): sign-in, programs backed up to the account, a student joining a class and handing in, a
+teacher's results, and Report a problem. Both run in CI (`web-e2e` in `.github/workflows/mobile.yml`).
+Neither can check native-only things (keyboard, Back button, real fonts, notifications, camera).
 
 ## On a cheap Android phone (owner, before each store release)
 

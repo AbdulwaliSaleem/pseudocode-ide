@@ -81,6 +81,59 @@ await p.getByLabel('Undo').click();
 await p.waitForTimeout(300);
 check('undo restores the previous code', (await editor.inputValue()) !== 'X ← 5');
 
+// ----- the website's tools in the app (added 2026-12-06)
+const more = async (label) => {
+  await p.getByLabel(/^More:/).click(); await p.waitForTimeout(400);
+  await p.getByText(label, { exact: true }).click(); await p.waitForTimeout(1200);
+};
+const back = async () => { await p.goBack(); await p.waitForTimeout(800); };
+const nav = (name) => p.getByRole('tab', { name }).last();
+
+await editor.fill('DECLARE N : INTEGER\nINPUT N\nIF N > 5\n  THEN\n    OUTPUT "big"\n  ELSE\n    OUTPUT "small"\nENDIF');
+await p.waitForTimeout(600);
+await more('Flowchart');
+check('flowchart screen opens', /Pinch to zoom/.test(await body()));
+await back();
+
+await editor.fill('DECLARE T : INTEGER\nT ← 0\nFOR I ← 1 TO 3\n    T ← T + I\nNEXT I\nOUTPUT T');
+await p.waitForTimeout(600);
+await more('Debug and trace table');
+await p.waitForTimeout(800);
+await p.getByLabel(/^Step: run one line/).click(); await p.waitForTimeout(600);
+check('debugger pauses and steps', /Paused on line/.test(await body()));
+await p.getByLabel('Stop debugging').click(); await p.waitForTimeout(600);
+await tab('Code').click();
+
+await editor.fill('OPENFILE "Notes.txt" FOR WRITE\nWRITEFILE "Notes.txt", "hello"\nCLOSEFILE "Notes.txt"');
+await run();
+await more('Files (1)');
+check('a file a program writes shows in Files', /Notes\.txt/.test(await body()));
+await back();
+
+await nav('Examples').click(); await p.waitForTimeout(800);
+await p.getByText('Rainfall statistics', { exact: true }).click(); await p.waitForTimeout(1200);
+await more('Tests (10)');
+await p.getByRole('button', { name: 'Run all' }).click(); await p.waitForTimeout(9000);
+check('an example brings its tests and they all pass', /10 \/ 10|10\/10|All 10/.test(await body()) || ((await body()).match(/Accepted/g) || []).length >= 10);
+await back();
+
+await more('New note');
+await p.getByText('Preview', { exact: true }).click(); await p.waitForTimeout(500);
+check('a Markdown note previews', /My notes/.test(await body()));
+
+await nav('Account').click(); await p.waitForTimeout(800);
+await p.getByRole('button', { name: 'اردو' }).click(); await p.waitForTimeout(600);
+check('the app switches to Urdu', /ترتیبات/.test(await body()));
+await p.getByRole('button', { name: 'English' }).click(); await p.waitForTimeout(600);
+check('and back to English', /settings/i.test(await body()) && !/ترتیبات/.test(await body()));
+
+await p.setViewportSize({ width: 1024, height: 768 }); await p.waitForTimeout(800);
+await nav('Code').click(); await p.waitForTimeout(800);
+await p.getByText('Write', { exact: true }).click(); await p.waitForTimeout(400);
+// Wide screens drop the Code button from Code / Input / Output / Debug: the code is always on screen.
+check('tablet layout shows the code and the output together', (await editor.isVisible()) && (await tab('Output').isVisible()) && (await tab('Code').count()) === 0);
+await p.setViewportSize({ width: 360, height: 640 }); await p.waitForTimeout(600);
+
 check('no page errors', pageErrors.length === 0);
 if (pageErrors.length) console.log(pageErrors.join('\n'));
 await browser.close();

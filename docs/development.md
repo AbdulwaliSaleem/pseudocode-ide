@@ -60,7 +60,8 @@ The UI has no automated tests. Check UI changes in a browser:
   DevTools → Application (manifest loaded, service worker activated). Tick Offline and reload: the IDE should still open.
   At desktop size there must be no manifest link. More in [PWA.md](PWA.md).
 - **Store app**: `cd mobile && npm install && npm start`, then scan the QR code with Expo Go. `npm run verify` runs
-  everything CI runs. More in [mobile/AGENTS.md](../mobile/AGENTS.md).
+  the quick checks CI runs (the web end-to-end checks need a web build: see [mobile/docs/TESTING.md](../mobile/docs/TESTING.md)).
+  More in [mobile/AGENTS.md](../mobile/AGENTS.md).
 - **Store app on a real Android phone without Expo**: GitHub Actions → "Android test APK" builds an installable APK
   (download it from the run's Artifacts). Steps in [mobile/docs/TESTING.md](../mobile/docs/TESTING.md).
 

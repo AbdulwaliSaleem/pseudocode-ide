@@ -99,6 +99,8 @@ in the same layout as the USACO IDE.
 - **Login page.** When accounts are switched on, visitors who aren't signed in first see a login page (email or
   username and password, forgot password, registration with name, username, email, country and Student or Teacher).
   **Skip** goes straight to the IDE for that visit.
+- **Delete several programs at once.** On the website, File → Close several tabs…; in the phone app, tap the tick
+  button on the Programs tab (or long-press a program) and tick the ones to delete.
 - **Edit profile.** Change your profile picture, name, username and bio on the website or in the phone app; both use
   the same account.
 - **Mark an exam (teachers).** Add a school exam's questions and a student's answers (typed, photos or PDFs), plus the

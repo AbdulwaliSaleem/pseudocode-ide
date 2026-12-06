@@ -136,6 +136,8 @@ code { font-family: var(--font-mono); font-size: .92em; }
 .btn.icon { width: 32px; padding: 0; justify-content: center; border-color: transparent; background: transparent; }
 .btn.icon:hover { background: var(--hover); }
 .btn.sm { height: 26px; padding: 0 9px; font-size: 12px; }
+.btn.danger { color: var(--err); border-color: color-mix(in srgb, var(--err) 45%, transparent); background: color-mix(in srgb, var(--err) 10%, transparent); }
+.btn.danger:disabled { opacity: .5; cursor: default; }
 .btn.icon.sm { width: 26px; padding: 0; }
 .btn .chev { width: 13px; height: 13px; opacity: .6; }
 
@@ -1108,6 +1110,17 @@ table.trace tr.err td { background: var(--err-soft); }
 .split-body .md-body { padding: 20px 22px 40px; font-size: 14px; }
 .split-toggle.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 @media (max-width: 860px) { #btnSplit, [data-action="split"] { display: none !important; } }
+
+/* ------------------------------------------------- close several tabs */
+.many-card { width: min(520px, 100%); max-height: min(640px, 100%); }
+.many-bar { display: flex; justify-content: space-between; align-items: center; padding: 6px 20px; font-size: 13px; color: var(--text-2); }
+.many-all { display: flex; gap: 8px; align-items: center; cursor: pointer; font-weight: 600; }
+.many-list { flex: 1; min-height: 0; overflow: auto; padding: 4px 20px; display: flex; flex-direction: column; gap: 6px; }
+.many-row { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); cursor: pointer; }
+.many-row:has(input:checked) { border-color: var(--accent); }
+.many-row small { grid-column: 2; color: var(--muted); font-family: var(--font-mono); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.many-name { font-family: var(--font-mono); font-size: 13px; color: var(--text); }
+.many-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px 16px; }
 
 /* -------------------------------------------------------------- classroom */
 .acc-btn { padding: 0; }

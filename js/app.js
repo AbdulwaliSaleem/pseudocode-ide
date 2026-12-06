@@ -410,9 +410,62 @@
     saveState();
     toast(`Closed ${t.name}`, null, { label: "Undo", fn: reopenTab });
   }
+  /** Close (delete) several tabs at once: File → Close several tabs…, a checklist with Select all and a confirm. */
+  function openCloseMany() {
+    syncActiveTab();
+    const modal = $("#manyModal"), list = $("#manyList");
+    list.innerHTML = fileTabs.map((t) => `<label class="many-row"><input type="checkbox" value="${t.id}"><span class="many-name">${esc(t.name)}</span>`
+      + `<small>${esc((t.code.split("\n").map((l) => l.trim()).find((l) => l && !l.startsWith("//")) || "Empty").slice(0, 60))}</small></label>`).join("");
+    const boxes = () => $$("#manyList input");
+    const sync = () => {
+      const n = boxes().filter((b) => b.checked).length;
+      $("#manyCount").textContent = `${n} selected`;
+      $("#manyAll").checked = n === fileTabs.length; $("#manyAll").indeterminate = n > 0 && n < fileTabs.length;
+      $("#manyGo").disabled = !n;
+      $("#manyGo").textContent = n ? `Close ${n} tab${n === 1 ? "" : "s"}` : "Close selected";
+    };
+    list.onchange = sync;
+    $("#manyAll").onchange = () => { boxes().forEach((b) => { b.checked = $("#manyAll").checked; }); sync(); };
+    $("#manyGo").onclick = () => {
+      const ids = new Set(boxes().filter((b) => b.checked).map((b) => b.value));
+      const n = ids.size;
+      if (!n || !confirm(`Close and delete ${n} tab${n === 1 ? "" : "s"}? You can bring them back with Undo straight after.`)) return;
+      modal.hidden = true;
+      closeTabs(fileTabs.filter((t) => ids.has(t.id)));
+    };
+    modal.onclick = (e) => { if (e.target === modal || e.target.closest("[data-close]")) modal.hidden = true; };
+    sync();
+    modal.hidden = false;
+  }
+  function closeTabs(list) {
+    if (!list.length) return;
+    const batch = [];
+    list.forEach((t) => {
+      const i = fileTabs.indexOf(t);
+      if (i < 0) return;
+      batch.push({ name: t.name, code: t.code, index: i });
+      fileTabs.splice(i, 1);
+      if (t.model) t.model.dispose();
+    });
+    closedTabs.push({ batch: batch.reverse() });
+    if (closedTabs.length > 20) closedTabs.shift();
+    if (!fileTabs.length) fileTabs.push(makeTab("untitled.pseudo", "// New program\n\n"));
+    const keep = fileTabs.includes(activeTab);
+    if (!keep) activeTab = null;
+    activateTab(keep ? activeTab : fileTabs[0], false);
+    renderTabs();
+    saveState();
+    toast(`Closed ${batch.length} tab${batch.length === 1 ? "" : "s"}`, null, { label: "Undo", fn: reopenTab });
+  }
   function reopenTab() {
     const c = closedTabs.pop();
     if (!c) return;
+    if (c.batch) {
+      let t;
+      c.batch.slice().reverse().forEach((b) => { t = makeTab(uniqueName(b.name), b.code); fileTabs.splice(Math.min(b.index, fileTabs.length), 0, t); });
+      activateTab(t); renderTabs(); saveState();
+      return;
+    }
     const t = makeTab(uniqueName(c.name), c.code);
     fileTabs.splice(Math.min(c.index, fileTabs.length), 0, t);
     activateTab(t);
@@ -3136,6 +3189,7 @@
       if (a === "new") newProgram();
       else if (a === "open") $("#openFile").click();
       else if (a === "close") closeTab(activeTab);
+      else if (a === "closemany") openCloseMany();
       else if (a === "mdpreview") toggleMdPreview();
       else if (a === "download") download(isMdTab() ? activeTab.name : activeTab.name.replace(/\.pseudo$/, "") + ".txt", editor.getValue());
       else if (a === "share") share();

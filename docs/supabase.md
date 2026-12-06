@@ -51,7 +51,7 @@ A trigger, `on_auth_user_created`, runs `handle_new_user()`. It makes a `profile
 | `migrations/002_profile_fields.sql` | Registration fields, username sign-in, `username_available` |
 | `migrations/003_user_progress.sql` | `user_progress` table for per-account badges |
 | `migrations/004_delete_account.sql` | `delete_my_account()` for in-app and web account deletion (Google Play rule). Applied to the live project on 2026-12-05 |
-| `migrations/006_profile_edit.sql` | Edit profile: `profiles.bio` and `avatar_url` (users may update them), `set_my_username()` (checks the format and that the name is free), and the public `avatars` storage bucket (512 KB, JPEG/PNG/WebP) where each user can write only `<their id>/…`. Files are not removed by `delete_my_account()`, so the app and delete-account.html remove the picture first. **Not yet applied** (sent to the owner on 2026-12-06) |
+| `migrations/006_profile_edit.sql` | Edit profile: `profiles.bio` and `avatar_url` (users may update them), `set_my_username()` (checks the format and that the name is free), and the public `avatars` storage bucket (512 KB, JPEG/PNG/WebP) where each user can write only `<their id>/…`. Files are not removed by `delete_my_account()`, so the app and delete-account.html remove the picture first. Applied to the live project on 2026-12-06 by the owner in the SQL Editor (checked: columns, grants, function, bucket and 4 policies) |
 | `migrations/005_app_feedback_events_programs.sql` | `feedback` (Report a problem), `app_events` (anonymous usage counts) and `user_programs` (phone app programs backed up to the account). Applied to the live project on 2026-12-06 by the owner in the SQL Editor |
 
 ## Auth settings (Supabase dashboard)

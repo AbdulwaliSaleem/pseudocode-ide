@@ -129,6 +129,20 @@ check('the app switches to Urdu', /ترتیبات/.test(await body()));
 await p.getByRole('button', { name: 'English' }).click(); await p.waitForTimeout(600);
 check('and back to English', /settings/i.test(await body()) && !/ترتیبات/.test(await body()));
 
+// Select several programs and delete them together (confirm() is the web build's stand-in for the native alert).
+p.once('dialog', (d) => d.accept());
+await nav('Programs').click(); await p.waitForTimeout(800);
+await p.getByRole('button', { name: 'Select programs' }).click(); await p.waitForTimeout(400);
+const boxes = p.getByRole('checkbox');
+const nBefore = await boxes.count();
+// The oldest two, so the open note stays open for the tablet check below.
+await boxes.nth(nBefore - 1).click(); await boxes.nth(nBefore - 2).click(); await p.waitForTimeout(300);
+check('select mode ticks programs', /2 selected/.test(await body()));
+await p.getByRole('button', { name: 'Delete 2 selected programs' }).click(); await p.waitForTimeout(800);
+check('several programs are deleted together', nBefore >= 3 && !/selected/.test(await body()) &&
+  (await p.getByRole('button', { name: 'Select programs' }).click().then(() => p.waitForTimeout(300)).then(() => boxes.count())) === nBefore - 2);
+await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(300);
+
 await p.setViewportSize({ width: 1024, height: 768 }); await p.waitForTimeout(800);
 await nav('Code').click(); await p.waitForTimeout(800);
 await p.getByText('Write', { exact: true }).click(); await p.waitForTimeout(400);

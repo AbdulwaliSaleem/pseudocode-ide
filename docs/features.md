@@ -26,6 +26,12 @@ Each feature has a short description of what the user sees, then the code that d
 | Phone editing | Code is read-only until a double-tap (or the **Edit** pill), which opens the keyboard. It locks again when the editor loses focus **or when the keyboard is closed** (found by watching `visualViewport` height), so a single tap never opens the keyboard | `app.js` `initTouchEditing` |
 | Phone font size and wrap | Kept apart from the laptop settings (`fontSizePhone` default 14, `wrapPhone` default on). The Settings font stepper and Word wrap switch change the phone values when used on a phone | `app.js` `applySettings`, `initSettingsUI` |
 
+- **Close several tabs at once** (File → Close several tabs…, `openCloseMany` / `closeTabs` in js/app.js): a checklist
+  of the open tabs with Select all; closing asks first, and Undo in the toast brings the whole batch back.
+- **Phone app: delete several programs** (`mobile/src/app/(tabs)/programs.tsx`, `removeMany` in ProgramsProvider):
+  the tick button in the header or a long press turns on select mode; tick programs or Select all, then Delete
+  (with a confirmation). Deleted programs are also removed from the account backup.
+
 ## Tests
 
 | Feature | Code |

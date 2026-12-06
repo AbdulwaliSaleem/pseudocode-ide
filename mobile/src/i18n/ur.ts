@@ -538,4 +538,13 @@ export const UR: Record<string, string> = {
   "Without one, the buddy writes its own Cambridge-style mark scheme, like it does for practice questions.": "اس کے بغیر، بڈی پریکٹس سوالات کی طرح کیمبرج طرز کی اپنی مارک اسکیم لکھتا ہے۔",
   "You can sign in with your new username straight away.": "آپ نئے یوزرنیم سے فوراً سائن ان کر سکتے ہیں۔",
   "Your picture is shown on your profile and to your classes. Anyone with its link can see it.": "آپ کی تصویر آپ کی پروفائل اور آپ کی کلاسز میں دکھائی دیتی ہے۔ جس کے پاس اس کا لنک ہو وہ اسے دیکھ سکتا ہے۔",
+  "Delete {n} programs?": "{n} پروگرام حذف کریں؟",
+  "Delete {n} selected programs": "منتخب کردہ {n} پروگرام حذف کریں",
+  "Done": "مکمل",
+  "Long press to select several": "کئی منتخب کرنے کے لیے دیر تک دبائیں",
+  "Select all": "سب منتخب کریں",
+  "Select none": "کوئی منتخب نہ کریں",
+  "Select programs": "پروگرام منتخب کریں",
+  "They will be removed from this phone (and from your account's backup). This can't be undone.": "یہ اس فون سے (اور آپ کے اکاؤنٹ کے بیک اپ سے) ہٹا دیے جائیں گے۔ یہ واپس نہیں ہو سکتا۔",
+  "{n} selected": "{n} منتخب",
 };

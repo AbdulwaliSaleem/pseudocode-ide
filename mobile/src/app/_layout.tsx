@@ -50,6 +50,7 @@ function ThemedStack() {
         <Stack.Screen name="practice" options={{ title: 'Practice question', presentation: 'modal' }} />
         <Stack.Screen name="exam" options={{ title: 'Exam mode', presentation: 'modal' }} />
         <Stack.Screen name="classes" options={{ title: 'My classes' }} />
+        <Stack.Screen name="report" options={{ title: 'Report a problem', presentation: 'modal' }} />
       </Stack>
       <BadgeBanner />
       {loaded && !settings.onboarded && <WelcomeTour onDone={() => update({ onboarded: true })} />}

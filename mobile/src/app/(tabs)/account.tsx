@@ -14,6 +14,7 @@ import { Button, Card } from '@/components/ui';
 import { PRIVACY_URL, SITE_URL } from '@/lib/config';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { useAuth } from '@/state/AuthProvider';
+import { rateApp } from '@/lib/feedback';
 import { useSettings, type Settings } from '@/state/SettingsProvider';
 
 export default function AccountScreen() {
@@ -188,6 +189,10 @@ export default function AccountScreen() {
             <Button label="Open the website" small onPress={() => Linking.openURL(SITE_URL)} />
             <Button label="Privacy policy" small onPress={() => Linking.openURL(PRIVACY_URL)} />
             <Button label="Welcome tour" small onPress={() => update({ onboarded: false })} />
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            <Button label="Report a problem" small icon={<Ionicons name="bug-outline" size={15} color={c.text} />} onPress={() => router.push('/report')} />
+            <Button label="Rate the app" small icon={<Ionicons name="star-outline" size={15} color={c.text} />} onPress={rateApp} />
           </View>
         </Card>
       </ScrollView>

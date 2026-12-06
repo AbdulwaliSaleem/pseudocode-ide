@@ -27,6 +27,9 @@
 | `assignments` | `id`, `class_id`, `title`, `question`, `starter`, `tests` (jsonb), `mark_scheme` (jsonb), `due_at` | The teacher manages; class members read |
 | `submissions` | `assignment_id`, `student_id`, `code`, `passed`, `total`, `results`, `score`, `out_of`, `updated_at`; unique per (assignment, student) | Students write their own (only for classes they are in); teachers read their classes' submissions |
 | `user_progress` | `user_id` (primary key → auth.users), `data` jsonb (under 1 MB), `updated_at` | Each user reads and writes only their own row |
+| `feedback` | `id`, `user_id` (null when signed out), `message`, `contact`, `app_version`, `platform`, `created_at` | Anyone can insert (as themselves or anonymous). Nobody can read through the API: the owner reads them in the Supabase dashboard |
+| `app_events` | `id`, `name` (a feature name like `run`), `platform`, `app_version`, `day` | Anyone can insert; no user or device id is stored. Read only in the dashboard |
+| `user_programs` | `user_id` (primary key → auth.users), `data` jsonb list of the phone app's programs (under 4 MB), `updated_at` | Each user reads and writes only their own row |
 
 A trigger, `on_auth_user_created`, runs `handle_new_user()`. It makes a `profiles` row from the sign-up metadata:
 `first_name`, `last_name`, `full_name`, `username`, `country` and `role`.
@@ -48,6 +51,7 @@ A trigger, `on_auth_user_created`, runs `handle_new_user()`. It makes a `profile
 | `migrations/002_profile_fields.sql` | Registration fields, username sign-in, `username_available` |
 | `migrations/003_user_progress.sql` | `user_progress` table for per-account badges |
 | `migrations/004_delete_account.sql` | `delete_my_account()` for in-app and web account deletion (Google Play rule). Applied to the live project on 2026-12-05 |
+| `migrations/005_app_feedback_events_programs.sql` | `feedback` (Report a problem), `app_events` (anonymous usage counts) and `user_programs` (phone app programs backed up to the account). Applied to the live project on 2026-12-06 by the owner in the SQL Editor |
 
 ## Auth settings (Supabase dashboard)
 

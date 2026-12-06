@@ -166,6 +166,7 @@ the box stays above the keyboard on edge-to-edge Android.
 
 ## Change log
 
+- 2026-12-06: Report a problem (`src/app/report.tsx`, `src/lib/feedback.ts` → Supabase `feedback`) and Rate the app (expo-store-review, falls back to the Play page). Drawn buddy characters: `sync-engine.js` now evaluates the AVATARS block of `js/buddy.js` per theme into `generated/avatars.ts`; `src/buddy/BuddyAvatar.tsx` draws them with react-native-svg (moods: happy, sad, think).
 - 2026-12-05: Flowchart (`src/app/flowchart.tsx`, `src/flowchart/html.ts`, visible `HtmlView`), generated `flowchartSource.ts`; ⋯ menu (`ActionSheet`) on the Code header; `src/nav/pendingLine.ts` to jump to a line from other screens; expo-sharing + expo-file-system for sharing PNGs.
 - 2026-12-06: Question photos and PDFs: `src/practice/pickFile.ts` (expo-image-picker for camera/gallery, expo-document-picker for PDFs, expo-image-manipulator shrinks photos to 1600 px JPEG). `app.json`: expo-image-picker plugin with microphone off, and `android.blockedPermissions` for storage/media/microphone, so only CAMERA is added. New native modules: needs a new store build.
 - 2026-12-05: Markdown notes: a program named `*.md` shows Write/Preview on the Code tab (`Markdown.tsx` renders it), skips live checks and Run, and hides the pseudocode-only tools in ⋯. `CodeEditor` has a `plain` prop (no colours, no auto ←).

@@ -37,6 +37,22 @@ const pEnd = buddySrc.indexOf("\n  };", pStart);
 if (pStart < 0 || pEnd < 0) throw new Error("Could not find PERSONAS in js/buddy.js");
 const PERSONAS = require("vm").runInNewContext("const P = (o) => o; (" + buddySrc.slice(pStart + "const PERSONAS = ".length, pEnd) + "\n})");
 
+// Buddy pictures: the AVATARS drawings from js/buddy.js are evaluated here with each theme's colours, once per mood
+// (happy, sad, think). The website shows one mouth with CSS; the app gets three finished SVGs instead.
+const aStart = buddySrc.indexOf("const mouths = ");
+const aAssign = buddySrc.indexOf("Object.assign(AVATARS, {", aStart);
+const aEnd = buddySrc.indexOf("\n  });", aAssign);
+if (aStart < 0 || aAssign < 0 || aEnd < 0) throw new Error("Could not find AVATARS in js/buddy.js");
+const AV = require("vm").runInNewContext(buddySrc.slice(aStart, aEnd) + "\n  });\n AVATARS;");
+const AVATAR_SVGS = {};
+for (const t of THEMES) {
+  const p = PERSONAS[t.id] || PERSONAS.midnight;
+  const draw = AV[p.kind] || AV.owl;
+  const raw = draw(t.ui).replace(/\s+/g, " ").trim();
+  const only = (keep) => `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">${raw.replace(/<path class="m m-(happy|sad|think)"[^>]*\/>/g, (m, k) => (k === keep ? m : "")).replace(/ class="[^"]*"/g, "")}</svg>`;
+  AVATAR_SVGS[t.id] = { happy: only("happy"), sad: only("sad"), think: only("think") };
+}
+
 // Country list for registration, from js/classroom.js (same choices as the website's sign-up form).
 const clsSrc = fs.readFileSync(path.join(root, "js", "classroom.js"), "utf8");
 const cm = clsSrc.match(/const COUNTRIES = "([^"]+)"\.split\("\|"\)/);
@@ -70,6 +86,10 @@ const files = {
     "/** The compiler buddy characters, one per theme id. Used by src/app/buddy.tsx. */\n" +
     "export type Persona = { name: string; kind: string; role: string; style: string; hello: string[]; compile: string[]; runtime: string[]; fixed: string[]; ok: string[]; allPass: string[]; somePass: string[]; tip: string; open: string; close: string; shout?: boolean };\n\n" +
     `export const PERSONAS: Record<string, Persona> = ${JSON.stringify(PERSONAS, null, 2)};\n`,
+  "avatars.ts":
+    header("js/buddy.js") +
+    "/** The buddy's picture for each theme (SVG, one per mood), drawn by js/buddy.js AVATARS. Used by src/buddy/BuddyAvatar.tsx. */\n" +
+    `export const AVATARS: Record<string, { happy: string; sad: string; think: string }> = ${JSON.stringify(AVATAR_SVGS, null, 2)};\n`,
   "countries.ts":
     header("js/classroom.js") +
     "/** Countries for the sign-up form (src/app/signup.tsx). */\n" +

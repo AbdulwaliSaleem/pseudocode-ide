@@ -14,6 +14,7 @@ import {
 import { askBuddy, type ChatMsg } from '@/buddy/api';
 import { getLastError } from '@/buddy/lastRun';
 import { Markdown } from '@/buddy/Markdown';
+import { BuddyAvatar, type Mood } from '@/buddy/BuddyAvatar';
 import { isPaperQuery, pastPapers } from '@/buddy/papers';
 import { usePractice } from '@/practice/usePractice';
 import { useExam } from '@/exam/ExamProvider';
@@ -22,12 +23,6 @@ import { PERSONAS } from '@/engine/generated/personas';
 import { usePrograms } from '@/state/ProgramsProvider';
 import { useSettings } from '@/state/SettingsProvider';
 
-/** One emoji per buddy kind (the website draws SVG characters; these stand in for them). */
-const FACE: Record<string, string> = {
-  owl: '🦉', sun: '🌞', rook: '♜', knight: '🛡️', fox: '🦊', octopus: '🐙', robot: '🤖', penguin: '🐧', flame: '🔥',
-  cat: '🐱', ink: '🖋️', sprout: '🌱', jelly: '🪼', floppy: '💾', dragon: '🐉', bolt: '⚡',
-};
-
 const QUICK = ["Why doesn't my code work?", 'Explain my code', 'Give me a hint', 'How do I use a FOR loop?'];
 
 export default function BuddyScreen() {
@@ -35,7 +30,6 @@ export default function BuddyScreen() {
   const { current } = usePrograms();
   const navigation = useNavigation();
   const persona = PERSONAS[themeId] ?? PERSONAS.midnight;
-  const face = FACE[persona.kind] ?? '🦉';
   const [helloIx] = useState(() => Math.floor(Math.random() * 2));
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
   const [text, setText] = useState('');
@@ -44,12 +38,17 @@ export default function BuddyScreen() {
   const [keyboardBox, keyboardPad] = useKeyboardPad();
 
   useLayoutEffect(() => {
-    navigation.setOptions({ title: `${face} ${persona.name}`, headerRight: msgs.length ? () => (
+    navigation.setOptions({ title: persona.name, headerTitle: () => (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <BuddyAvatar size={30} />
+        <Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }} accessibilityRole="header">{persona.name}</Text>
+      </View>
+    ), headerRight: msgs.length ? () => (
       <Pressable onPress={() => setMsgs([])} hitSlop={10} style={{ marginRight: 14, minHeight: 44, justifyContent: 'center' }} accessibilityLabel="Clear the chat">
         <Ionicons name="refresh" size={22} color={c.text2} />
       </Pressable>
     ) : undefined });
-  }, [navigation, face, persona.name, msgs.length, c.text2]);
+  }, [navigation, persona.name, msgs.length, c.text2, c.text]);
 
   const { markPractice } = usePractice();
   const { exam } = useExam();
@@ -97,6 +96,9 @@ export default function BuddyScreen() {
   };
 
   const hello = persona.hello[helloIx % persona.hello.length];
+  // Thinking while it waits; a little sad after an error message; happy otherwise (like the website's moods).
+  const lastBuddy = [...msgs].reverse().find((m) => m.who === 'buddy');
+  const mood: Mood = busy ? 'think' : lastBuddy && /can't|couldn't|wrong|error|failed/i.test(lastBuddy.text.slice(0, 80)) ? 'sad' : 'happy';
 
   return (
     <View ref={keyboardBox} style={{ flex: 1, backgroundColor: c.bg, paddingBottom: keyboardPad }}>
@@ -106,19 +108,19 @@ export default function BuddyScreen() {
         onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: true })}
         onLayout={() => scroller.current?.scrollToEnd({ animated: false })}
         keyboardShouldPersistTaps="handled">
-        <Bubble who="buddy" face={face}>
+        <Bubble who="buddy">
           <Text style={[styles.p, { color: c.text }]}>{hello}</Text>
           <Text style={[styles.small, { color: c.text2 }]}>
             {`I'm your compiler buddy. Ask me about your code or any pseudocode for O Level (2210) and IGCSE (0478). I can see the program that's open now${current ? ` (${current.name})` : ''}. Change the theme to meet my friends.`}
           </Text>
         </Bubble>
         {msgs.map((m, i) => (
-          <Bubble key={i} who={m.who} face={face}>
+          <Bubble key={i} who={m.who} mood={i === msgs.length - 1 ? mood : 'happy'}>
             {m.who === 'buddy' ? <Markdown text={m.text} color={c.text} /> : <Text selectable style={[styles.p, { color: c.onAccent }]}>{m.text}</Text>}
           </Bubble>
         ))}
         {busy && (
-          <Bubble who="buddy" face={face}>
+          <Bubble who="buddy" mood="think">
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
               <ActivityIndicator color={c.accent} />
               <Text style={{ color: c.text2 }}>{persona.name} is thinking…</Text>
@@ -178,12 +180,12 @@ function Extra({ icon, label, onPress }: { icon: React.ComponentProps<typeof Ion
   );
 }
 
-function Bubble({ who, face, children }: { who: 'user' | 'buddy'; face: string; children: React.ReactNode }) {
+function Bubble({ who, mood = 'happy', children }: { who: 'user' | 'buddy'; mood?: Mood; children: React.ReactNode }) {
   const { colors: c } = useSettings();
   const mine = who === 'user';
   return (
     <View style={[styles.row, mine && { justifyContent: 'flex-end' }]}>
-      {!mine && <Text style={styles.face} accessible={false}>{face}</Text>}
+      {!mine && <BuddyAvatar size={34} mood={mood} />}
       <View style={[styles.bubble, mine ? { backgroundColor: c.accentBtn } : { backgroundColor: c.panel, borderColor: c.line, borderWidth: 1 }]}>
         {children}
       </View>
@@ -194,7 +196,6 @@ function Bubble({ who, face, children }: { who: 'user' | 'buddy'; face: string; 
 const styles = StyleSheet.create({
   list: { padding: 12, gap: 10, paddingBottom: 20 },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  face: { fontSize: 26, lineHeight: 34 },
   bubble: { maxWidth: '86%', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, gap: 6, flexShrink: 1 },
   p: { fontSize: 15.5, lineHeight: 23 },
   small: { fontSize: 14, lineHeight: 20 },

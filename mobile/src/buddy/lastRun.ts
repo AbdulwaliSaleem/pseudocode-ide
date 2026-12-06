@@ -6,3 +6,5 @@ export type LastError = { message: string; line?: number; programId: string } | 
 let last: LastError = null;
 export const setLastError = (e: LastError) => { last = e; };
 export const getLastError = (programId?: string) => (last && last.programId === programId ? last : null);
+/** The last error from any program (Report a problem attaches it). */
+export const peekLastError = () => last;

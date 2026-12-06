@@ -144,7 +144,7 @@ to a plain text editor and everything else still works.
 - **Android and iPhone app.** A React Native (Expo) app lives in [`mobile/`](mobile/). It runs the same compiler
   (`js/engine.js`), with undo/redo, syntax colours, line numbers, all the website themes, the compiler buddy and a welcome tour,
   plus the website's tools: flowcharts, the debugger and trace table, tests, files, practice questions and marking,
-  exam mode, classes, badges and Markdown notes. Quick start: [`mobile/README.md`](mobile/README.md).
+  exam mode, classes, badges and Markdown notes, plus Report a problem and Rate the app. Quick start: [`mobile/README.md`](mobile/README.md).
 - **Privacy and account deletion.** [Privacy policy](https://pseudocodecompiler.vercel.app/privacy.html) and a
   [delete account](https://pseudocodecompiler.vercel.app/delete-account.html) page; the app has a delete button too. Agents: read [`mobile/AGENTS.md`](mobile/AGENTS.md).
   After changing `js/engine.js` or `js/examples.js`, run `cd mobile && npm run sync-engine` (CI checks this).

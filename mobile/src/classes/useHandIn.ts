@@ -17,6 +17,7 @@ import { normOut } from '@/tests/types';
 import { cancelDueReminder } from '@/lib/reminders';
 
 import { handInRow } from './api';
+import { tr } from '@/i18n';
 
 export function useHandIn() {
   const engine = useEngine();
@@ -28,9 +29,9 @@ export function useHandIn() {
 
   return useCallback(async (p: Program, onStep?: (s: string) => void) => {
     const t = p.task;
-    if (!t?.assignmentId) throw new Error('This program is not a class task.');
-    if (!session) throw new Error('Sign in on the Account tab first.');
-    if (!p.code.trim() || /^\s*(\/\/[^\n]*\s*)*$/.test(p.code)) throw new Error('Write your answer first.');
+    if (!t?.assignmentId) throw new Error(tr('This program is not a class task.'));
+    if (!session) throw new Error(tr('Sign in on the Account tab first.'));
+    if (!p.code.trim() || /^\s*(\/\/[^\n]*\s*)*$/.test(p.code)) throw new Error(tr('Write your answer first.'));
     onStep?.('Checking…');
     const results: { name: string; pass: boolean; got: string }[] = [];
     for (const x of t.tests ?? []) {

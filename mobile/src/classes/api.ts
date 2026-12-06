@@ -7,6 +7,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { getSupabase } from '@/lib/supabase';
 import type { MarkPoint } from '@/practice/types';
+import { tr } from '@/i18n';
 
 export type ClassTest = { name: string; input: string; expected: string };
 export type ClassRow = { id: string; name: string; join_code?: string; teacher?: string; students?: number; tasks?: number };
@@ -19,7 +20,7 @@ export type Submission = { assignment_id?: string; student_id?: string; code?: s
 
 async function sb(): Promise<SupabaseClient> {
   const c = await getSupabase();
-  if (!c) throw new Error("Classes need the internet. Check your connection and try again.");
+  if (!c) throw new Error(tr("Classes need the internet. Check your connection and try again."));
   return c;
 }
 function check<T>(r: { data: T | null; error: { message: string } | null }): T {

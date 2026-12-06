@@ -19,6 +19,7 @@ import { ProgramBackupProvider } from '@/state/ProgramBackup';
 import { ProgramsProvider } from '@/state/ProgramsProvider';
 import { ProgressProvider } from '@/state/ProgressProvider';
 import { SettingsProvider, useSettings } from '@/state/SettingsProvider';
+import { useT } from '@/i18n';
 
 initMonitoring();
 
@@ -30,6 +31,7 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Pro
 function ThemedStack() {
   const { colors: c, settings, loaded, update } = useSettings();
   useNotificationTaps(loaded);
+  const t = useT();
   useEffect(() => { SystemUI.setBackgroundColorAsync(c.bg).catch(() => {}); }, [c.bg]);
   return (
     <>
@@ -42,18 +44,18 @@ function ThemedStack() {
           contentStyle: { backgroundColor: c.bg },
         }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="reference" options={{ title: 'Syntax guide', presentation: 'modal' }} />
-        <Stack.Screen name="signup" options={{ title: 'Create an account', presentation: 'modal' }} />
-        <Stack.Screen name="badges" options={{ title: 'Badges', presentation: 'modal' }} />
-        <Stack.Screen name="flowchart" options={{ title: 'Flowchart' }} />
-        <Stack.Screen name="tests" options={{ title: 'Tests' }} />
-        <Stack.Screen name="files" options={{ title: 'Files' }} />
-        <Stack.Screen name="javascript" options={{ title: 'JavaScript' }} />
-        <Stack.Screen name="question" options={{ title: 'Practice question' }} />
-        <Stack.Screen name="practice" options={{ title: 'Practice question', presentation: 'modal' }} />
-        <Stack.Screen name="exam" options={{ title: 'Exam mode', presentation: 'modal' }} />
-        <Stack.Screen name="classes" options={{ title: 'My classes' }} />
-        <Stack.Screen name="report" options={{ title: 'Report a problem', presentation: 'modal' }} />
+        <Stack.Screen name="reference" options={{ title: t('Syntax guide'), presentation: 'modal' }} />
+        <Stack.Screen name="signup" options={{ title: t('Create an account'), presentation: 'modal' }} />
+        <Stack.Screen name="badges" options={{ title: t('Badges'), presentation: 'modal' }} />
+        <Stack.Screen name="flowchart" options={{ title: t('Flowchart') }} />
+        <Stack.Screen name="tests" options={{ title: t('Tests') }} />
+        <Stack.Screen name="files" options={{ title: t('Files') }} />
+        <Stack.Screen name="javascript" options={{ title: t('JavaScript') }} />
+        <Stack.Screen name="question" options={{ title: t('Practice question') }} />
+        <Stack.Screen name="practice" options={{ title: t('Practice question'), presentation: 'modal' }} />
+        <Stack.Screen name="exam" options={{ title: t('Exam mode'), presentation: 'modal' }} />
+        <Stack.Screen name="classes" options={{ title: t('My classes') }} />
+        <Stack.Screen name="report" options={{ title: t('Report a problem'), presentation: 'modal' }} />
       </Stack>
       <BadgeBanner />
       {loaded && !settings.onboarded && <WelcomeTour onDone={() => update({ onboarded: true })} />}

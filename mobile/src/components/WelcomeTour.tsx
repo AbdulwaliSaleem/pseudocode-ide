@@ -14,8 +14,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CodeText } from '@/components/CodeText';
 import { useSettings } from '@/state/SettingsProvider';
 import { MONO, type Palette } from '@/theme/colors';
+import { useT } from '@/i18n';
 
-type Page = { title: string; body: string; art: (c: Palette) => React.ReactNode };
+type Page = { title: string; body: string; art: (c: Palette, t: (s: string) => string) => React.ReactNode };
 
 const Chip = ({ label, c, kw }: { label: string; c: Palette; kw?: boolean }) => (
   <View style={[styles.chip, { backgroundColor: c.panel2, borderColor: c.line2 }]}>
@@ -45,11 +46,11 @@ const PAGES: Page[] = [
   {
     title: 'Run it',
     body: 'Press Run to see the output. Put INPUT values in the Input tab, one per line, or type them while the program runs. Stuck in a loop? Press Stop.',
-    art: (c) => (
+    art: (c, t) => (
       <View style={{ gap: 12, alignItems: 'center' }}>
         <View style={[styles.run, { backgroundColor: c.accentBtn }]}>
           <Ionicons name="play" size={18} color={c.onAccent} />
-          <Text style={{ color: c.onAccent, fontWeight: '700', fontSize: 16 }}>Run</Text>
+          <Text style={{ color: c.onAccent, fontWeight: '700', fontSize: 16 }}>{t('Run')}</Text>
         </View>
         <Text style={[styles.out, { color: c.text, backgroundColor: c.codeBg, borderColor: c.line }]}>{'1\n4\n9\n16\n25'}<Text style={{ color: c.ok }}>{'\n✓ Finished in 2 ms'}</Text></Text>
       </View>
@@ -69,9 +70,10 @@ const PAGES: Page[] = [
 ];
 
 export function WelcomeTour({ onDone }: { onDone: () => void }) {
-  const { colors: c } = useSettings();
+  const { colors: c, update, lang } = useSettings();
   const { width } = useWindowDimensions();
   const [page, setPage] = useState(0);
+  const t = useT();
   const scroll = useRef<ScrollViewInstance>(null);
   const last = page === PAGES.length - 1;
 
@@ -81,30 +83,39 @@ export function WelcomeTour({ onDone }: { onDone: () => void }) {
   return (
     <SafeAreaView style={[StyleSheet.absoluteFill, { backgroundColor: c.bg }]} accessibilityViewIsModal>
       <View style={styles.top}>
+        <View style={styles.langs} accessibilityRole="radiogroup" accessibilityLabel="Language / زبان">
+          {(['en', 'ur'] as const).map((l) => (
+            <Pressable key={l} onPress={() => update({ language: l })} accessibilityRole="radio" accessibilityState={{ checked: lang === l }}
+              style={[styles.lang, { borderColor: lang === l ? c.accent : c.line2, backgroundColor: lang === l ? c.accentSoft : 'transparent' }]}>
+              <Text style={{ color: lang === l ? c.accent : c.text2, fontWeight: '700', fontSize: 14 }}>{l === 'en' ? 'English' : 'اردو'}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <View style={{ flex: 1 }} />
         {!last && (
           <Pressable onPress={onDone} hitSlop={12} accessibilityRole="button" style={styles.skip}>
-            <Text style={{ color: c.text2, fontSize: 16, fontWeight: '600' }}>Skip</Text>
+            <Text style={{ color: c.text2, fontSize: 16, fontWeight: '600' }}>{t('Skip')}</Text>
           </Pressable>
         )}
       </View>
       <ScrollView ref={scroll} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={onScroll} style={{ flex: 1 }}>
         {PAGES.map((p, i) => (
           <View key={i} style={[styles.page, { width }]} accessibilityElementsHidden={i !== page} importantForAccessibility={i === page ? 'auto' : 'no-hide-descendants'}>
-            <View style={styles.art}>{p.art(c)}</View>
-            <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">{p.title}</Text>
-            <Text style={[styles.body, { color: c.text2 }]}>{p.body}</Text>
+            <View style={styles.art}>{p.art(c, t)}</View>
+            <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">{t(p.title)}</Text>
+            <Text style={[styles.body, { color: c.text2 }]}>{t(p.body)}</Text>
           </View>
         ))}
       </ScrollView>
       <View style={styles.bottom}>
-        <View style={styles.dots} accessibilityLabel={`Page ${page + 1} of ${PAGES.length}`}>
+        <View style={styles.dots} accessibilityLabel={t('Page {n} of {total}', { n: page + 1, total: PAGES.length })}>
           {PAGES.map((_, i) => <View key={i} style={[styles.dot, { backgroundColor: i === page ? c.accent : c.line2, width: i === page ? 22 : 8 }]} />)}
         </View>
         <Pressable
           onPress={() => (last ? onDone() : go(page + 1))}
           accessibilityRole="button"
           style={({ pressed }) => [styles.next, { backgroundColor: c.accentBtn, opacity: pressed ? 0.85 : 1 }]}>
-          <Text style={{ color: c.onAccent, fontSize: 17, fontWeight: '700' }}>{last ? 'Start coding' : 'Next'}</Text>
+          <Text style={{ color: c.onAccent, fontSize: 17, fontWeight: '700' }}>{last ? t('Start coding') : t('Next')}</Text>
         </Pressable>
       </View>
     </SafeAreaView>
@@ -112,7 +123,9 @@ export function WelcomeTour({ onDone }: { onDone: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  top: { height: 52, alignItems: 'flex-end', justifyContent: 'center', paddingHorizontal: 12 },
+  top: { height: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12 },
+  langs: { flexDirection: 'row', gap: 6 },
+  lang: { minHeight: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   skip: { minHeight: 44, minWidth: 64, alignItems: 'center', justifyContent: 'center' },
   page: { paddingHorizontal: 28, justifyContent: 'center', gap: 14 },
   art: { minHeight: 220, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },

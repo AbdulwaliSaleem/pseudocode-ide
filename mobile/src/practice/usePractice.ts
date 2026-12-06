@@ -14,6 +14,7 @@ import { normOut, tid, type TestCase } from '@/tests/types';
 
 import { requestMark } from './api';
 import { slugName, type Task } from './types';
+import { tr } from '@/i18n';
 
 const cell = (x: unknown) => String(x).trim().replace(/\n/g, ' / ').replace(/\|/g, '/');
 
@@ -45,10 +46,10 @@ export function usePractice() {
   /** Marks the program's answer. Returns the score, or throws with a message for the student. */
   const markPractice = useCallback(async (p: Program, o: { heading?: string; meta?: string; withSolution?: boolean; footer?: string } = {}) => {
     const task = p.task;
-    if (!task) throw new Error('This program has no practice question. Make one in the Buddy tab first.');
-    if (!task.markScheme?.length) throw new Error('This question has no mark scheme, so I can\'t mark it.');
-    if (task.exam && !o.heading) throw new Error('This is an exam: submit it with the Submit button.');
-    if (!o.heading && (!p.code.trim() || /^\s*(\/\/[^\n]*\s*|DECLARE[^\n]*\s*)*$/i.test(p.code))) throw new Error(`Write your answer in ${p.name} first.`);
+    if (!task) throw new Error(tr('This program has no practice question. Make one in the Buddy tab first.'));
+    if (!task.markScheme?.length) throw new Error(tr('This question has no mark scheme, so I can\'t mark it.'));
+    if (task.exam && !o.heading) throw new Error(tr('This is an exam: submit it with the Submit button.'));
+    if (!o.heading && (!p.code.trim() || /^\s*(\/\/[^\n]*\s*|DECLARE[^\n]*\s*)*$/i.test(p.code))) throw new Error(tr('Write your answer in {name} first.', { name: p.name }));
     const results: { name: string; input: string; expected: string; got: string; pass: boolean }[] = [];
     for (const t of task.tests ?? []) {
       const m = await runCase(engine, { code: p.code, stdin: splitInput(t.input), files, strict: settings.strict, ms: 5000 });

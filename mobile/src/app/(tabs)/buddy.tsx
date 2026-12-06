@@ -23,11 +23,13 @@ import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { PERSONAS } from '@/engine/generated/personas';
 import { usePrograms } from '@/state/ProgramsProvider';
 import { useSettings } from '@/state/SettingsProvider';
+import { useT } from '@/i18n';
 
 const QUICK = ["Why doesn't my code work?", 'Explain my code', 'Give me a hint', 'How do I use a FOR loop?'];
 
 export default function BuddyScreen() {
-  const { colors: c, themeId } = useSettings();
+  const { colors: c, themeId, lang } = useSettings();
+  const t = useT();
   const { current } = usePrograms();
   const navigation = useNavigation();
   const persona = PERSONAS[themeId] ?? PERSONAS.midnight;
@@ -45,33 +47,33 @@ export default function BuddyScreen() {
         <Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }} accessibilityRole="header">{persona.name}</Text>
       </View>
     ), headerRight: msgs.length ? () => (
-      <Pressable onPress={() => setMsgs([])} hitSlop={10} style={{ marginRight: 14, minHeight: 44, justifyContent: 'center' }} accessibilityLabel="Clear the chat">
+      <Pressable onPress={() => setMsgs([])} hitSlop={10} style={{ marginRight: 14, minHeight: 44, justifyContent: 'center' }} accessibilityLabel={t('Clear the chat')}>
         <Ionicons name="refresh" size={22} color={c.text2} />
       </Pressable>
     ) : undefined });
-  }, [navigation, persona.name, msgs.length, c.text2, c.text]);
+  }, [navigation, persona.name, msgs.length, c.text2, c.text, t]);
 
   const { markPractice } = usePractice();
   const { exam } = useExam();
-  const examBlock = () => say('buddy', "It's exam time, so no help from me until you submit. You've got this!");
+  const examBlock = () => say('buddy', t("It's exam time, so no help from me until you submit. You've got this!"));
 
-  const say = (who: ChatMsg['who'], t: string) => setMsgs((m) => [...m, { who, text: t }]);
+  const say = (who: ChatMsg['who'], text: string) => setMsgs((m) => [...m, { who, text }]);
 
   // Extras from the website's buddy: past papers, practice questions, and marking the answer to one.
-  const papers = () => { say('user', 'Past papers'); say('buddy', pastPapers('past papers')); };
+  const papers = () => { say('user', t('Past papers')); say('buddy', pastPapers('past papers')); };
   const markMine = async () => {
     if (busy || !current) return;
-    say('user', 'Mark my answer');
+    say('user', t('Mark my answer'));
     if (exam) { examBlock(); return; }
-    if (!current.task) { say('buddy', 'Open the program with your answer first, or tap **Practice question** to get a question.'); return; }
+    if (!current.task) { say('buddy', t('Open the program with your answer first, or tap **Practice question** to get a question.')); return; }
     setBusy(true);
     try {
       const r = await markPractice(current);
       const pct = r.outOf ? r.score / r.outOf : 0;
-      say('buddy', `${pct >= 0.85 ? 'Excellent work!' : pct >= 0.5 ? "Good effort, that's a solid answer." : "Let's improve it together."} You got **${r.score} out of ${r.outOf}**${r.total ? ` and passed ${r.passed} of ${r.total} tests` : ''}. Each marking point, with what to improve, is on the question screen.`);
+      say('buddy', `${pct >= 0.85 ? t('Excellent work!') : pct >= 0.5 ? t("Good effort, that's a solid answer.") : t("Let's improve it together.")} ${t('You got **{score} out of {outOf}**', { score: r.score, outOf: r.outOf })}${r.total ? ` ${t('and passed {passed} of {total} tests', { passed: r.passed, total: r.total })}` : ''}. ${t('Each marking point, with what to improve, is on the question screen.')}`);
       router.push('/question');
     } catch (e) {
-      say('buddy', (e as Error).message);
+      say('buddy', t((e as Error).message));
     } finally {
       setBusy(false);
     }
@@ -88,10 +90,10 @@ export default function BuddyScreen() {
     if (exam) { examBlock(); return; }
     setBusy(true);
     try {
-      const answer = await askBuddy({ question, code: current?.code ?? '', error: getLastError(current?.id), history, persona });
+      const answer = await askBuddy({ question: lang === 'ur' ? `${question}\n\n(Please answer in simple Urdu. Keep pseudocode, keywords and code in English.)` : question, code: current?.code ?? '', error: getLastError(current?.id), history, persona });
       setMsgs((m) => [...m, { who: 'buddy', text: answer }]);
     } catch (e) {
-      setMsgs((m) => [...m, { who: 'buddy', text: (e as Error).message }]);
+      setMsgs((m) => [...m, { who: 'buddy', text: t((e as Error).message) }]);
     } finally {
       setBusy(false);
     }
@@ -113,7 +115,7 @@ export default function BuddyScreen() {
         <Bubble who="buddy">
           <Text style={[styles.p, { color: c.text }]}>{hello}</Text>
           <Text style={[styles.small, { color: c.text2 }]}>
-            {`I'm your compiler buddy. Ask me about your code or any pseudocode for O Level (2210) and IGCSE (0478). I can see the program that's open now${current ? ` (${current.name})` : ''}. Change the theme to meet my friends.`}
+            {current ? t("I'm your compiler buddy. Ask me about your code or any pseudocode for O Level (2210) and IGCSE (0478). I can see the program that's open now ({name}). Change the theme to meet my friends.", { name: current.name }) : t("I'm your compiler buddy. Ask me about your code or any pseudocode for O Level (2210) and IGCSE (0478). Change the theme to meet my friends.")}
           </Text>
         </Bubble>
         {msgs.map((m, i) => (
@@ -125,15 +127,15 @@ export default function BuddyScreen() {
           <Bubble who="buddy" mood="think">
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
               <ActivityIndicator color={c.accent} />
-              <Text style={{ color: c.text2 }}>{persona.name} is thinking…</Text>
+              <Text style={{ color: c.text2 }}>{t('{name} is thinking…', { name: persona.name })}</Text>
             </View>
           </Bubble>
         )}
         {!msgs.length && (
           <View style={styles.quick}>
             {QUICK.map((q) => (
-              <Pressable key={q} onPress={() => send(q)} style={[styles.chip, { borderColor: c.accent, backgroundColor: c.panel }]} accessibilityRole="button">
-                <Text style={{ color: c.accent, fontSize: 14.5, fontWeight: '600' }}>{q}</Text>
+              <Pressable key={q} onPress={() => send(t(q))} style={[styles.chip, { borderColor: c.accent, backgroundColor: c.panel }]} accessibilityRole="button">
+                <Text style={{ color: c.accent, fontSize: 14.5, fontWeight: '600' }}>{t(q)}</Text>
               </Pressable>
             ))}
           </View>
@@ -141,30 +143,30 @@ export default function BuddyScreen() {
       </ScrollView>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
         style={{ flexGrow: 0, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }} contentContainerStyle={styles.extras}>
-        {exam && <Extra icon="timer-outline" label="Exam question" onPress={() => router.push('/question')} />}
-        {current?.task && !exam && <Extra icon="ribbon-outline" label="Mark my answer" onPress={markMine} />}
-        {current?.task && !exam && <Extra icon="document-text-outline" label="My question" onPress={() => router.push('/question')} />}
-        {!exam && <Extra icon="bulb-outline" label="Practice question" onPress={() => router.push('/practice')} />}
-        {!exam && <Extra icon="clipboard-outline" label="Use my question" onPress={() => router.push({ pathname: '/practice', params: { mode: 'mine' } })} />}
-        <Extra icon="library-outline" label="Past papers" onPress={papers} />
+        {exam && <Extra icon="timer-outline" label={t('Exam question')} onPress={() => router.push('/question')} />}
+        {current?.task && !exam && <Extra icon="ribbon-outline" label={t('Mark my answer')} onPress={markMine} />}
+        {current?.task && !exam && <Extra icon="document-text-outline" label={t('My question')} onPress={() => router.push('/question')} />}
+        {!exam && <Extra icon="bulb-outline" label={t('Practice question')} onPress={() => router.push('/practice')} />}
+        {!exam && <Extra icon="clipboard-outline" label={t('Use my question')} onPress={() => router.push({ pathname: '/practice', params: { mode: 'mine' } })} />}
+        <Extra icon="library-outline" label={t('Past papers')} onPress={papers} />
       </ScrollView>
       <View style={[styles.bar, { borderTopColor: c.line, backgroundColor: c.panel }]}>
         <TextInput
           value={text}
           onChangeText={setText}
-          placeholder={`Ask ${persona.name} anything about pseudocode`}
+          placeholder={t('Ask {name} anything about pseudocode', { name: persona.name })}
           placeholderTextColor={c.muted}
           style={[styles.input, { color: c.text, backgroundColor: c.panel2, borderColor: c.line2 }]}
           multiline
           maxLength={600}
-          accessibilityLabel="Your question"
+          accessibilityLabel={t('Your question')}
         />
         <Pressable
           onPress={() => send(text)}
           disabled={!text.trim() || busy}
           style={[styles.send, { backgroundColor: c.accentBtn, opacity: !text.trim() || busy ? 0.5 : 1 }]}
           accessibilityRole="button"
-          accessibilityLabel="Send">
+          accessibilityLabel={t('Send')}>
           <Ionicons name="send" size={18} color={c.onAccent} />
         </Pressable>
       </View>

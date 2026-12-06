@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance 
 import type { EngineError } from '@/engine/types';
 import { useSettings } from '@/state/SettingsProvider';
 import { MONO } from '@/theme/colors';
+import { useT } from '@/i18n';
 
 export type Segment =
   | { kind: 'out'; text: string }
@@ -30,6 +31,7 @@ export function Console({ segments, onShowLine, footer }: {
   footer?: React.ReactNode;
 }) {
   const { colors: c, settings } = useSettings();
+  const t = useT();
   const scroll = useRef<ScrollViewInstance>(null);
   const mono = { fontFamily: MONO, fontSize: settings.fontSize, lineHeight: Math.round(settings.fontSize * 1.5) };
 
@@ -41,7 +43,7 @@ export function Console({ segments, onShowLine, footer }: {
       keyboardShouldPersistTaps="handled"
       onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}>
       {segments.length === 0 && (
-        <Text style={[styles.empty, { color: c.muted }]}>{"Press Run to see your program's output here."}</Text>
+        <Text style={[styles.empty, { color: c.muted }]}>{t("Press Run to see your program's output here.")}</Text>
       )}
       {groups(segments).map((g, gi) => {
         if (Array.isArray(g)) {
@@ -64,17 +66,17 @@ export function Console({ segments, onShowLine, footer }: {
         return (
           <View key={gi} style={[styles.err, { backgroundColor: c.errSoft, borderColor: c.err }]}>
             <Text style={[styles.errTitle, { color: c.err }]}>
-              {s.phase === 'compile' ? "Didn't compile" : 'Runtime error'}{e.line ? ` · line ${e.line}` : ''}
+              {s.phase === 'compile' ? t("Didn't compile") : t('Runtime error')}{e.line ? ` · ${t('line')} ${e.line}` : ''}
             </Text>
             <Text style={{ color: c.text, fontSize: 14.5, lineHeight: 21 }}>{e.message}</Text>
             {!!e.trace?.length && (
               <Text style={{ color: c.text2, fontFamily: MONO, fontSize: 12 }}>
-                {e.trace.map((t) => `in ${t.name} (line ${t.line})`).join('\n')}
+                {e.trace.map((f) => `${t('in')} ${f.name} (${t('line')} ${f.line})`).join('\n')}
               </Text>
             )}
             {!!e.line && (
               <Pressable onPress={() => onShowLine(e.line)} accessibilityRole="button">
-                <Text style={{ color: c.accent, fontWeight: '700', marginTop: 2 }}>Show line {e.line} →</Text>
+                <Text style={{ color: c.accent, fontWeight: '700', marginTop: 2 }}>{t('Show line {n}', { n: e.line })} →</Text>
               </Pressable>
             )}
           </View>

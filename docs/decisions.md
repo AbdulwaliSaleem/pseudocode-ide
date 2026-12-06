@@ -65,6 +65,13 @@ doesn't ask again or undo it. Put the newest entries at the top of each list, an
 
 ## Known limits
 
+- **2026-12-06**: Phone app Urdu: the layout is not mirrored right to left (code always reads left to right, and a
+  mirrored layout needs an app restart on Android). Urdu text still lines up on the right. Pseudocode, the
+  compiler's error messages, the syntax guide, example names, badge names and the buddy's greetings stay in English,
+  because Cambridge 2210 and 0478 papers are in English. The website has no Urdu yet.
+- **2026-12-06**: Program backup adds the programs on the phone to whichever account signs in. On a shared phone,
+  programs from one student can end up in the next student's account. Turning off Settings → Back up programs stops it.
+
 - Phone checks are done in an emulated browser (320, 360 and 412px wide). Keyboard behaviour can only be checked on a
   real phone.
 

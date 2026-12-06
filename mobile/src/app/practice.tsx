@@ -16,8 +16,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { PRACTICE_TOPICS } from '@/practice/types';
 import { usePractice } from '@/practice/usePractice';
 import { useSettings } from '@/state/SettingsProvider';
+import { useT } from '@/i18n';
 
 export default function PracticeScreen() {
+  const tx = useT();
   const { colors: c } = useSettings();
   const params = useLocalSearchParams<{ mode?: string }>();
   const [mode, setMode] = useState<'new' | 'mine'>(params.mode === 'mine' ? 'mine' : 'new');
@@ -34,15 +36,15 @@ export default function PracticeScreen() {
 
   const go = async () => {
     if (busy) return;
-    if (mode === 'mine' && !text.trim() && !file) { setError('Paste the question, or add a photo or PDF of it.'); return; }
-    if (mode === 'mine' && (file?.data.length ?? 0) + (msFile?.data.length ?? 0) > MAX_B64) { setError('The files are over 3 MB together. Try a photo instead of a PDF, or a single page.'); return; }
+    if (mode === 'mine' && !text.trim() && !file) { setError(tx('Paste the question, or add a photo or PDF of it.')); return; }
+    if (mode === 'mine' && (file?.data.length ?? 0) + (msFile?.data.length ?? 0) > MAX_B64) { setError(tx('The files are over 3 MB together. Try a photo instead of a PDF, or a single page.')); return; }
     setError('');
-    setBusy(mode === 'mine' ? (ms.trim() || msFile ? 'Reading your question and mark scheme…' : 'Reading your question…')
-      : size === 'long' ? 'Writing a 15-mark question… this can take up to a minute.' : 'Writing your question…');
+    setBusy(mode === 'mine' ? (ms.trim() || msFile ? tx('Reading your question and mark scheme…') : tx('Reading your question…'))
+      : size === 'long' ? tx('Writing a 15-mark question… this can take up to a minute.') : tx('Writing your question…'));
     try {
       const task = await requestTask(mode === 'new' ? { mode: 'practice', topic, size } : { mode: 'convert', text: text.trim(), msText: ms.trim(), file: file && { mime: file.mime, data: file.data }, msFile: msFile && { mime: msFile.mime, data: msFile.data } });
       if (!task.starter && !task.solution) { setError(task.question || "I couldn't find a programming question in that."); return; }
-      setBusy('Checking the tests with the model answer…');
+      setBusy(tx('Checking the tests with the model answer…'));
       await openPractice(task);
       router.replace('/question');
     } catch (e) {
@@ -55,10 +57,10 @@ export default function PracticeScreen() {
   return (
     <View ref={keyboardBox} style={{ flex: 1, backgroundColor: c.bg, paddingBottom: keyboardPad }}>
       <ScrollView contentContainerStyle={[{ padding: 14, gap: 14, paddingBottom: 30 }, READABLE]} keyboardShouldPersistTaps="handled">
-        <Segmented value={mode} onChange={setMode} options={[{ value: 'new', label: 'New question' }, { value: 'mine', label: 'Use my question' }]} />
+        <Segmented value={mode} onChange={setMode} options={[{ value: 'new', label: tx('New question') }, { value: 'mine', label: tx('Use my question') }]} />
         {mode === 'new' ? (
           <>
-            <Text style={[styles.h, { color: c.text }]}>Topic</Text>
+            <Text style={[styles.h, { color: c.text }]}>{tx('Topic')}</Text>
             <View style={styles.chips}>
               {PRACTICE_TOPICS.map(([v, l]) => {
                 const on = v === topic;
@@ -70,23 +72,23 @@ export default function PracticeScreen() {
                 );
               })}
             </View>
-            <Text style={[styles.h, { color: c.text }]}>Size</Text>
-            <Segmented value={size} onChange={setSize} options={[{ value: 'short', label: 'Short (4–6 marks)' }, { value: 'long', label: 'Long (15 marks)' }]} />
+            <Text style={[styles.h, { color: c.text }]}>{tx('Size')}</Text>
+            <Segmented value={size} onChange={setSize} options={[{ value: 'short', label: tx('Short (4–6 marks)') }, { value: 'long', label: tx('Long (15 marks)') }]} />
             <Text style={{ color: c.text2, lineHeight: 20 }}>
               You get an original Paper 2 style question for O Level (2210) and IGCSE (0478), starter code, tests, and a mark scheme to mark your answer against.
             </Text>
           </>
         ) : (
           <>
-            <Text style={[styles.h, { color: c.text }]}>The question</Text>
-            <TextInput value={text} onChangeText={setText} multiline maxLength={10000} textAlignVertical="top" placeholder="Paste the question text here, or add a photo or PDF below…"
-              placeholderTextColor={c.muted} accessibilityLabel="The question" style={[styles.box, { color: c.text, borderColor: c.line2, backgroundColor: c.panel }]} />
+            <Text style={[styles.h, { color: c.text }]}>{tx('The question')}</Text>
+            <TextInput value={text} onChangeText={setText} multiline maxLength={10000} textAlignVertical="top" placeholder={tx('Paste the question text here, or add a photo or PDF below…')}
+              placeholderTextColor={c.muted} accessibilityLabel={tx('The question')} style={[styles.box, { color: c.text, borderColor: c.line2, backgroundColor: c.panel }]} />
             <Attach c={c} what="question" value={file} onChange={setFile} onError={setError} />
-            <Text style={[styles.h, { color: c.text }]}>Mark scheme (optional)</Text>
-            <TextInput value={ms} onChangeText={setMs} multiline maxLength={10000} textAlignVertical="top" placeholder="Paste the mark scheme for this question…"
-              placeholderTextColor={c.muted} accessibilityLabel="Mark scheme" style={[styles.box, { minHeight: 100, color: c.text, borderColor: c.line2, backgroundColor: c.panel }]} />
+            <Text style={[styles.h, { color: c.text }]}>{tx('Mark scheme (optional)')}</Text>
+            <TextInput value={ms} onChangeText={setMs} multiline maxLength={10000} textAlignVertical="top" placeholder={tx('Paste the mark scheme for this question…')}
+              placeholderTextColor={c.muted} accessibilityLabel={tx('Mark scheme')} style={[styles.box, { minHeight: 100, color: c.text, borderColor: c.line2, backgroundColor: c.panel }]} />
             <Attach c={c} what="mark scheme" value={msFile} onChange={setMsFile} onError={setError} />
-            <Text style={{ color: c.text2, lineHeight: 20 }}>With the official mark scheme, your answer is marked point by point against it.</Text>
+            <Text style={{ color: c.text2, lineHeight: 20 }}>{tx('With the official mark scheme, your answer is marked point by point against it.')}</Text>
           </>
         )}
         {!!error && <Text style={{ color: c.err, fontWeight: '600' }} accessibilityLiveRegion="polite">{error}</Text>}
@@ -96,7 +98,7 @@ export default function PracticeScreen() {
             <Text style={{ color: c.text2, flex: 1 }} accessibilityLiveRegion="polite">{busy}</Text>
           </View>
         ) : (
-          <Button label={mode === 'new' ? 'Make the question' : 'Load it'} kind="accent" onPress={go} />
+          <Button label={mode === 'new' ? tx('Make the question') : tx('Load it')} kind="accent" onPress={go} />
         )}
       </ScrollView>
     </View>
@@ -107,6 +109,7 @@ export default function PracticeScreen() {
 function Attach({ c, what, value, onChange, onError }: {
   c: ReturnType<typeof useSettings>['colors']; what: string; value: Picked | null; onChange: (p: Picked | null) => void; onError: (m: string) => void;
 }) {
+  const tx = useT();
   const [busy, setBusy] = useState(false);
   const pick = async (fn: () => Promise<Picked | null>) => {
     setBusy(true);
@@ -118,7 +121,7 @@ function Attach({ c, what, value, onChange, onError }: {
       <View style={[styles.attached, { borderColor: c.accent, backgroundColor: c.accentSoft }]}>
         <Ionicons name={value.mime === 'application/pdf' ? 'document-outline' : 'image-outline'} size={18} color={c.accent} />
         <Text style={{ flex: 1, color: c.text }} numberOfLines={1}>{value.name} · {Math.max(1, Math.round((value.data.length * 3) / 4 / 1024))} KB</Text>
-        <Pressable onPress={() => onChange(null)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Remove the ${what} file`} style={{ minWidth: 44, minHeight: 40, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable onPress={() => onChange(null)} hitSlop={8} accessibilityRole="button" accessibilityLabel={tx(what === 'question' ? 'Remove the question file' : 'Remove the mark scheme file')} style={{ minWidth: 44, minHeight: 40, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="close" size={20} color={c.text2} />
         </Pressable>
       </View>
@@ -133,9 +136,9 @@ function Attach({ c, what, value, onChange, onError }: {
   );
   return (
     <View style={{ flexDirection: 'row', gap: 8 }}>
-      {btn('camera-outline', 'Take photo', `Take a photo of the ${what}`, () => pickPhoto('camera'))}
-      {btn('image-outline', 'Photo', `Choose a photo of the ${what}`, () => pickPhoto('library'))}
-      {btn('document-outline', 'PDF', `Choose a PDF of the ${what}`, pickDocument)}
+      {btn('camera-outline', tx('Take photo'), tx(what === 'question' ? 'Take a photo of the question' : 'Take a photo of the mark scheme'), () => pickPhoto('camera'))}
+      {btn('image-outline', tx('Photo'), tx(what === 'question' ? 'Choose a photo of the question' : 'Choose a photo of the mark scheme'), () => pickPhoto('library'))}
+      {btn('document-outline', 'PDF', tx(what === 'question' ? 'Choose a PDF of the question' : 'Choose a PDF of the mark scheme'), pickDocument)}
     </View>
   );
 }

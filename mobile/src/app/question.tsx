@@ -16,8 +16,10 @@ import { useHandIn } from '@/classes/useHandIn';
 import { LENGTHS, useExam } from '@/exam/ExamProvider';
 import { usePrograms } from '@/state/ProgramsProvider';
 import { useSettings } from '@/state/SettingsProvider';
+import { useT } from '@/i18n';
 
 export default function QuestionScreen() {
+  const tx = useT();
   const { colors: c } = useSettings();
   const navigation = useNavigation();
   const { current } = usePrograms();
@@ -30,13 +32,13 @@ export default function QuestionScreen() {
   const [showModel, setShowModel] = useState(false);
   const task = current?.task;
 
-  useLayoutEffect(() => { navigation.setOptions({ title: task?.exam ? 'Exam' : task?.assignmentId ? 'Class task' : task ? 'Practice question' : 'Question' }); }, [navigation, task]);
+  useLayoutEffect(() => { navigation.setOptions({ title: task?.exam ? tx('Exam') : task?.assignmentId ? tx('Class task') : task ? tx('Practice question') : tx('Question') }); }, [navigation, task, tx]);
 
   if (!current || !task) {
     return (
       <View style={{ flex: 1, backgroundColor: c.bg, padding: 16, gap: 12 }}>
-        <Text style={{ color: c.text2, lineHeight: 21 }}>This program has no practice question. Ask the buddy for one in the Buddy tab.</Text>
-        <Button label="Open the Buddy tab" kind="accent" onPress={() => router.navigate('/buddy')} />
+        <Text style={{ color: c.text2, lineHeight: 21 }}>{tx('This program has no practice question. Ask the buddy for one in the Buddy tab.')}</Text>
+        <Button label={tx('Open the Buddy tab')} kind="accent" onPress={() => router.navigate('/buddy')} />
       </View>
     );
   }
@@ -46,7 +48,7 @@ export default function QuestionScreen() {
     setError('');
     try {
       const r = await markPractice(current);
-      AccessibilityInfo.announceForAccessibility(`You got ${r.score} out of ${r.outOf}`);
+      AccessibilityInfo.announceForAccessibility(tx('You got {score} out of {outOf}', { score: r.score, outOf: r.outOf }));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -86,19 +88,19 @@ export default function QuestionScreen() {
             ends at {new Date(exam.endsAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.
           </Text>
           <View style={styles.row}>
-            <Button label="Write my answer" icon={<Ionicons name="code-slash" size={16} color={c.text} />} onPress={goToCode} style={{ flex: 1 }} />
+            <Button label={tx('Write my answer')} icon={<Ionicons name="code-slash" size={16} color={c.text} />} onPress={goToCode} style={{ flex: 1 }} />
             <Button label={examBusy ? 'Marking…' : 'Submit'} kind="accent" busy={examBusy} onPress={() => submit()} style={{ flex: 1 }} />
           </View>
-          {examBusy && <Text style={{ color: c.text2 }}>Running your answer on the hidden tests, then marking it. This can take up to a minute.</Text>}
+          {examBusy && <Text style={{ color: c.text2 }}>{tx('Running your answer on the hidden tests, then marking it. This can take up to a minute.')}</Text>}
         </View>
       ) : (<>
       <View style={styles.row}>
-        <Button label="Write my answer" icon={<Ionicons name="code-slash" size={16} color={c.text} />} onPress={goToCode} style={{ flex: 1 }} />
+        <Button label={tx('Write my answer')} icon={<Ionicons name="code-slash" size={16} color={c.text} />} onPress={goToCode} style={{ flex: 1 }} />
         {task.assignmentId ? (
-          <Button label={busy ? 'Handing in…' : 'Hand in'} kind="accent" busy={busy} accessibilityLabel="Hand in to your teacher"
+          <Button label={busy ? 'Handing in…' : 'Hand in'} kind="accent" busy={busy} accessibilityLabel={tx('Hand in to your teacher')}
             icon={<Ionicons name="paper-plane-outline" size={16} color={c.onAccent} />} onPress={doHandIn} style={{ flex: 1 }} />
         ) : (
-        <Button label={busy ? 'Marking…' : 'Mark my answer'} kind="accent" busy={busy} disabled={!task.markScheme?.length}
+        <Button label={busy ? tx('Marking…') : tx('Mark my answer')} kind="accent" busy={busy} disabled={!task.markScheme?.length}
           icon={<Ionicons name="ribbon-outline" size={16} color={c.onAccent} />} onPress={mark} style={{ flex: 1 }} />
         )}
       </View>
@@ -113,10 +115,10 @@ export default function QuestionScreen() {
       )}
       {!!task.solution && !task.exam && (
         <View style={{ gap: 8 }}>
-          <Button label={showModel ? 'Hide the model answer' : 'Show the model answer'} onPress={() => setShowModel((s) => !s)} />
+          <Button label={showModel ? tx('Hide the model answer') : tx('Show the model answer')} onPress={() => setShowModel((s) => !s)} />
           {showModel && (
             <View style={[styles.card, { backgroundColor: c.panel, borderColor: c.line }]}>
-              <Markdown color={c.text} text={`One possible answer. Yours can be different and still get full marks.\n\n\`\`\`pseudo\n${task.solution.trim()}\n\`\`\``} />
+              <Markdown color={c.text} text={`${tx('One possible answer. Yours can be different and still get full marks.')}\n\n\`\`\`pseudo\n${task.solution.trim()}\n\`\`\``} />
             </View>
           )}
         </View>

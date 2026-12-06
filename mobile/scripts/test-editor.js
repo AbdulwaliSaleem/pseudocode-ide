@@ -126,4 +126,16 @@ ok("colours keywords, IO, types, builtins, strings, numbers, comments");
   ok("task reminders are timed a day or an hour before");
 }
 
+// Every string the app translates has its Urdu (src/i18n/ur.ts), with the same {placeholders}.
+{
+  const keys = require("./i18n-keys");
+  const { UR } = require(resolveTs("i18n/ur"));
+  const missing = keys.filter((k) => !(k in UR));
+  assert.deepStrictEqual(missing, [], "Add Urdu for: " + JSON.stringify(missing));
+  const ph = (s) => (s.match(/\{\w+\}/g) || []).sort().join();
+  for (const [k, v] of Object.entries(UR)) assert.strictEqual(ph(v), ph(k), "placeholders differ: " + k);
+  assert.ok(keys.length > 300);
+  ok(`Urdu covers all ${keys.length} app strings`);
+}
+
 console.log(`Editor tests: ${pass} passed`);

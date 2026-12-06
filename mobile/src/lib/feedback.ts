@@ -7,6 +7,7 @@ import * as StoreReview from 'expo-store-review';
 import { Linking, Platform } from 'react-native';
 
 import { getSupabase } from './supabase';
+import { tr } from '@/i18n';
 
 export const PLAY_ID = 'com.abdulwalisaleem.pseudoide';
 export const appVersion = () => Constants.expoConfig?.version ?? '';
@@ -14,7 +15,7 @@ export const platformInfo = () => `${Platform.OS} ${String(Platform.Version)}`.s
 
 export async function sendReport(message: string, contact: string): Promise<void> {
   const sb = await getSupabase();
-  if (!sb) throw new Error("Can't send right now. Check your internet connection and try again.");
+  if (!sb) throw new Error(tr("Can't send right now. Check your internet connection and try again."));
   const { data } = await sb.auth.getSession();
   const { error } = await sb.from('feedback').insert({
     message: message.trim().slice(0, 4000),
@@ -23,7 +24,7 @@ export async function sendReport(message: string, contact: string): Promise<void
     platform: platformInfo(),
     user_id: data.session?.user.id ?? null,
   });
-  if (error) throw new Error("Couldn't send it. Please try again in a moment.");
+  if (error) throw new Error(tr("Couldn't send it. Please try again in a moment."));
 }
 
 export async function rateApp(): Promise<void> {

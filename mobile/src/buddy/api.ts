@@ -4,6 +4,7 @@
  */
 import { SITE_URL } from '@/lib/config';
 import type { Persona } from '@/engine/generated/personas';
+import { tr } from '@/i18n';
 
 export type ChatMsg = { who: 'user' | 'buddy'; text: string };
 
@@ -24,11 +25,11 @@ export async function askBuddy(opts: {
       }),
     });
   } catch {
-    throw new Error("I can't reach the internet right now. Check your connection and try again.");
+    throw new Error(tr("I can't reach the internet right now. Check your connection and try again."));
   }
   const j = (await r.json().catch(() => null)) as { answer?: string; error?: string } | null;
   if (r.ok && j?.answer) return j.answer;
-  if (r.status === 429) throw new Error('You asked a lot of questions quickly. Wait a few minutes, then ask again.');
-  if (r.status === 503) throw new Error('AI answers are switched off at the moment.');
-  throw new Error(j?.error || 'Something went wrong. Please try again.');
+  if (r.status === 429) throw new Error(tr('You asked a lot of questions quickly. Wait a few minutes, then ask again.'));
+  if (r.status === 503) throw new Error(tr('AI answers are switched off at the moment.'));
+  throw new Error(j?.error || tr('Something went wrong. Please try again.'));
 }

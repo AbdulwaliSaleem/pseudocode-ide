@@ -18,20 +18,23 @@ import { rateApp } from '@/lib/feedback';
 import { setPracticeReminder } from '@/lib/reminders';
 import { useProgramBackup, type BackupState } from '@/state/ProgramBackup';
 import { useSettings, type Settings } from '@/state/SettingsProvider';
+import { useT } from '@/i18n';
 
-function backupLine(state: BackupState, at: number | null): string {
-  if (state === 'off') return 'Programs are only on this phone (backup is off in Settings below).';
-  if (state === 'syncing') return 'Backing up your programs…';
-  if (state === 'tooBig') return 'Your programs are too big to back up (over 3.5 MB). Delete some big ones or files.';
-  if (state === 'error') return "Couldn't back up your programs. They are safe on this phone. Check your internet and tap Back up now.";
-  const t = at ? new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
-  return `Your programs are backed up to your account${t ? ` (last at ${t})` : ''}, so they appear on any phone you sign in on.`;
+function backupLine(state: BackupState, at: number | null, t: (s: string, v?: Record<string, string>) => string): string {
+  if (state === 'off') return t('Programs are only on this phone (backup is off in Settings below).');
+  if (state === 'syncing') return t('Backing up your programs…');
+  if (state === 'tooBig') return t('Your programs are too big to back up (over 3.5 MB). Delete some big ones or files.');
+  if (state === 'error') return t("Couldn't back up your programs. They are safe on this phone. Check your internet and tap Back up now.");
+  const time = at ? new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+  return time ? t('Your programs are backed up to your account (last at {time}), so they appear on any phone you sign in on.', { time })
+    : t('Your programs are backed up to your account, so they appear on any phone you sign in on.');
 }
 
 export default function AccountScreen() {
   const { settings, update, colors: c } = useSettings();
   const { available, session, profile, signIn, signOut, deleteAccount, retry, resetPassword } = useAuth();
   const backup = useProgramBackup();
+  const t = useT();
   const [keyboardBox, keyboardPad] = useKeyboardPad();
   const { progress } = useProgress();
   const earnedCount = BADGES.filter((b) => progress.badges[b.id]).length;
@@ -40,19 +43,19 @@ export default function AccountScreen() {
   const confirmDelete = () => {
     const teacher = profile?.role === 'teacher';
     Alert.alert(
-      'Delete your account?',
-      'This deletes your account, class memberships, hand-ins, badge progress and the backup of your programs straight away.' +
-        (teacher ? ' The classes you created, with their tasks and hand-ins, are deleted too.' : '') +
-        " It can't be undone. Programs saved on this phone stay.",
+      t('Delete your account?'),
+      t('This deletes your account, class memberships, hand-ins, badge progress and the backup of your programs straight away.') +
+        (teacher ? ' ' + t('The classes you created, with their tasks and hand-ins, are deleted too.') : '') +
+        ' ' + t("It can't be undone. Programs saved on this phone stay."),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('Cancel'), style: 'cancel' },
         {
-          text: 'Delete', style: 'destructive', onPress: () =>
-            Alert.alert('Are you sure?', `Delete ${profile?.email || session?.user.email || 'this account'} for good?`, [
-              { text: 'Keep my account', style: 'cancel' },
-              { text: 'Delete for good', style: 'destructive', onPress: async () => {
+          text: t('Delete'), style: 'destructive', onPress: () =>
+            Alert.alert(t('Are you sure?'), t('Delete {who} for good?', { who: profile?.email || session?.user.email || t('this account') }), [
+              { text: t('Keep my account'), style: 'cancel' },
+              { text: t('Delete for good'), style: 'destructive', onPress: async () => {
                 const err = await deleteAccount();
-                Alert.alert(err ? 'Could not delete your account' : 'Account deleted', err ?? 'Your account and its data have been deleted.');
+                Alert.alert(err ? t('Could not delete your account') : t('Account deleted'), err ? t(err) : t('Your account and its data have been deleted.'));
               } },
             ]),
         },
@@ -66,19 +69,19 @@ export default function AccountScreen() {
   const forgot = async () => {
     setMsg(null);
     const email = login.trim();
-    if (!email.includes('@')) { setResetMsg('Type your email (not your username) in the box above, then tap Forgot password? again.'); return; }
-    setResetMsg('Sending…');
+    if (!email.includes('@')) { setResetMsg(t('Type your email (not your username) in the box above, then tap Forgot password? again.')); return; }
+    setResetMsg(t('Sending…'));
     const err = await resetPassword(email);
-    setResetMsg(err ?? `If there's an account for ${email}, we've emailed a link. Open it to choose a new password, then sign in here.`);
+    setResetMsg(err ? t(err) : t("If there's an account for {email}, we've emailed a link. Open it to choose a new password, then sign in here.", { email }));
   };
   const [busy, setBusy] = useState(false);
 
   const doSignIn = async () => {
-    if (!login.trim() || !password) { setMsg('Enter your email or username and your password.'); return; }
+    if (!login.trim() || !password) { setMsg(t('Enter your email or username and your password.')); return; }
     setBusy(true); setMsg(null);
     const err = await signIn(login, password);
     setBusy(false);
-    if (err) setMsg(err); else { setPassword(''); setLogin(''); }
+    if (err) setMsg(t(err)); else { setPassword(''); setLogin(''); }
   };
 
   const field = [styles.field, { color: c.text, borderColor: c.line2, backgroundColor: c.codeBg }];
@@ -87,8 +90,8 @@ export default function AccountScreen() {
   const toggle = (key: keyof Settings, title: string, sub: string) => (
     <View style={styles.row}>
       <View style={{ flex: 1 }}>
-        <Text style={{ color: c.text, fontSize: 15 }}>{title}</Text>
-        <Text style={{ color: c.muted, fontSize: 12.5, marginTop: 2 }}>{sub}</Text>
+        <Text style={{ color: c.text, fontSize: 15 }}>{t(title)}</Text>
+        <Text style={{ color: c.muted, fontSize: 12.5, marginTop: 2 }}>{t(sub)}</Text>
       </View>
       <Switch value={!!settings[key]} onValueChange={(v) => update({ [key]: v })} trackColor={{ true: c.accent }} />
     </View>
@@ -99,60 +102,60 @@ export default function AccountScreen() {
     const ok = await setPracticeReminder(on, hour).catch(() => false);
     if (on && !ok) {
       update({ practiceReminder: false });
-      Alert.alert('Notifications are off', 'To get reminders, allow notifications for PseudoIDE in your phone settings.');
+      Alert.alert(t('Notifications are off'), t('To get reminders, allow notifications for PseudoIDE in your phone settings.'));
     }
   };
   const hours = [16, 18, 20];
-  const hourLabel = (h: number) => `${h > 12 ? h - 12 : h} pm`;
+  const hourLabel = (h: number) => t('{h} pm', { h: h > 12 ? h - 12 : h });
 
   return (
     <View ref={keyboardBox} style={{ flex: 1, paddingBottom: keyboardPad }}>
       <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={[styles.page, READABLE]} keyboardShouldPersistTaps="handled">
-        <Text style={[styles.h, { color: c.muted }]}>Account</Text>
+        <Text style={[styles.h, { color: c.muted }]}>{t('Account')}</Text>
         <Card>
-          {available === null && <Text style={{ color: c.text2 }}>Connecting…</Text>}
+          {available === null && <Text style={{ color: c.text2 }}>{t('Connecting…')}</Text>}
           {available === false && (
             <>
-              <Text style={{ color: c.text2 }}>{"Accounts aren't reachable right now. Check your internet connection. You can still write and run code."}</Text>
-              <Button label="Try again" onPress={retry} small />
+              <Text style={{ color: c.text2 }}>{t("Accounts aren't reachable right now. Check your internet connection. You can still write and run code.")}</Text>
+              <Button label={t('Try again')} onPress={retry} small />
             </>
           )}
           {available && session && (
             <>
               <Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }}>{profile?.full_name || session.user.email}</Text>
               <Text style={{ color: c.text2 }}>
-                {profile?.username ? `@${profile.username} · ` : ''}{profile?.role === 'teacher' ? 'Teacher' : 'Student'}
+                {profile?.username ? `@${profile.username} · ` : ''}{profile?.role === 'teacher' ? t('Teacher') : t('Student')}
               </Text>
               <Text style={{ color: backup.state === 'error' || backup.state === 'tooBig' ? c.err : c.muted, fontSize: 13 }} accessibilityLiveRegion="polite">
-                {backupLine(backup.state, backup.at)}
+                {backupLine(backup.state, backup.at, t)}
               </Text>
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-                {settings.backup && <Button label="Back up now" onPress={backup.syncNow} small busy={backup.state === 'syncing'}
+                {settings.backup && <Button label={t('Back up now')} onPress={backup.syncNow} small busy={backup.state === 'syncing'}
                   icon={<Ionicons name="cloud-upload-outline" size={15} color={c.text} />} />}
-                <Button label="Sign out" onPress={signOut} small />
+                <Button label={t('Sign out')} onPress={signOut} small />
               </View>
               <Pressable onPress={confirmDelete} accessibilityRole="button" style={styles.link}>
-                <Text style={{ color: c.err, fontWeight: '600' }}>Delete my account</Text>
+                <Text style={{ color: c.err, fontWeight: '600' }}>{t('Delete my account')}</Text>
               </Pressable>
             </>
           )}
           {available && !session && (
             <>
-              <Text style={{ color: c.text2 }}>Sign in with your PseudoIDE account (the same one as the website).</Text>
-              <Text style={label}>Email or username</Text>
+              <Text style={{ color: c.text2 }}>{t('Sign in with your PseudoIDE account (the same one as the website).')}</Text>
+              <Text style={label}>{t('Email or username')}</Text>
               <TextInput value={login} onChangeText={setLogin} style={field} autoCapitalize="none" autoCorrect={false}
                 autoComplete="username" textContentType="username" placeholder="you@example.com" placeholderTextColor={c.muted} />
-              <Text style={label}>Password</Text>
+              <Text style={label}>{t('Password')}</Text>
               <PasswordInput value={password} onChangeText={setPassword} style={field} autoComplete="current-password"
-                textContentType="password" onSubmitEditing={doSignIn} returnKeyType="go" placeholder="Password" placeholderTextColor={c.muted} />
+                textContentType="password" onSubmitEditing={doSignIn} returnKeyType="go" placeholder={t('Password')} placeholderTextColor={c.muted} />
               {!!msg && <Text style={{ color: c.err }}>{msg}</Text>}
-              <Button label="Sign in" kind="accent" onPress={doSignIn} busy={busy} />
+              <Button label={t('Sign in')} kind="accent" onPress={doSignIn} busy={busy} />
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Pressable onPress={() => router.push('/signup')} style={styles.link} accessibilityRole="button">
-                  <Text style={{ color: c.accent, fontWeight: '600' }}>Create an account</Text>
+                  <Text style={{ color: c.accent, fontWeight: '600' }}>{t('Create an account')}</Text>
                 </Pressable>
                 <Pressable onPress={forgot} style={styles.link} accessibilityRole="button">
-                  <Text style={{ color: c.accent, fontWeight: '600' }}>Forgot password?</Text>
+                  <Text style={{ color: c.accent, fontWeight: '600' }}>{t('Forgot password?')}</Text>
                 </Pressable>
               </View>
               {!!resetMsg && <Text style={{ color: c.text2 }} accessibilityLiveRegion="polite">{resetMsg}</Text>}
@@ -160,43 +163,49 @@ export default function AccountScreen() {
           )}
         </Card>
 
-        <Text style={[styles.h, { color: c.muted }]}>Classes</Text>
+        <Text style={[styles.h, { color: c.muted }]}>{t('Classes')}</Text>
         <Pressable onPress={() => router.push('/classes')} accessibilityRole="button">
           <Card>
             <View style={styles.row}>
               <Text style={{ fontSize: 26 }}>🏫</Text>
               <View style={{ flex: 1 }}>
-                <Text style={{ color: c.text, fontSize: 16, fontWeight: '700' }}>My classes</Text>
-                <Text style={{ color: c.text2, fontSize: 13.5 }}>{profile?.role === 'teacher' ? 'Create classes, set tasks and see results' : 'Join a class and hand in tasks from your teacher'}</Text>
+                <Text style={{ color: c.text, fontSize: 16, fontWeight: '700' }}>{t('My classes')}</Text>
+                <Text style={{ color: c.text2, fontSize: 13.5 }}>{profile?.role === 'teacher' ? t('Create classes, set tasks and see results') : t('Join a class and hand in tasks from your teacher')}</Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color={c.text2} />
             </View>
           </Card>
         </Pressable>
 
-        <Text style={[styles.h, { color: c.muted }]}>Badges</Text>
-        <Pressable onPress={() => router.push('/badges')} accessibilityRole="button" accessibilityLabel={`Badges, ${earnedCount} of ${BADGES.length} earned`}>
+        <Text style={[styles.h, { color: c.muted }]}>{t('Badges')}</Text>
+        <Pressable onPress={() => router.push('/badges')} accessibilityRole="button" accessibilityLabel={t('{n} of {total} badges earned', { n: earnedCount, total: BADGES.length })}>
           <Card>
             <View style={styles.row}>
               <Text style={{ fontSize: 26 }}>🏅</Text>
               <View style={{ flex: 1 }}>
-                <Text style={{ color: c.text, fontSize: 16, fontWeight: '700' }}>{`${earnedCount} of ${BADGES.length} badges earned`}</Text>
-                <Text style={{ color: c.text2, fontSize: 13.5 }}>Some unlock rare themes with their own buddy</Text>
+                <Text style={{ color: c.text, fontSize: 16, fontWeight: '700' }}>{t('{n} of {total} badges earned', { n: earnedCount, total: BADGES.length })}</Text>
+                <Text style={{ color: c.text2, fontSize: 13.5 }}>{t('Some unlock rare themes with their own buddy')}</Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color={c.text2} />
             </View>
           </Card>
         </Pressable>
 
-        <Text style={[styles.h, { color: c.muted }]}>Settings</Text>
+        <Text style={[styles.h, { color: c.muted }]}>{t('Settings')}</Text>
         <Card>
-          <Text style={{ color: c.text, fontSize: 15 }}>Theme</Text>
+          <Text style={{ color: c.text, fontSize: 15 }}>{t('Language')}</Text>
+          <View style={[styles.row, { flexWrap: 'wrap' }]} accessibilityRole="radiogroup" accessibilityLabel={t('Language')}>
+            {([['system', t('Same as phone')], ['en', 'English'], ['ur', 'اردو']] as const).map(([v, label]) => (
+              <Button key={v} small label={label} kind={settings.language === v ? 'accent' : undefined} onPress={() => update({ language: v })} />
+            ))}
+          </View>
+          <Text style={{ color: c.text, fontSize: 15 }}>{t('Theme')}</Text>
           <ThemePicker />
           <View style={styles.row}>
-            <Text style={{ color: c.text, fontSize: 15, flex: 1 }}>Code size</Text>
-            <Button label="A−" small onPress={() => update({ fontSize: Math.max(11, settings.fontSize - 1) })} accessibilityLabel="Smaller code" />
+            <Text style={{ color: c.text, fontSize: 15, flex: 1 }}>{t('Code size')}</Text>
+            <Button label="A−" small onPress={() => update({ fontSize: Math.max(11, settings.fontSize - 1) })} accessibilityLabel={t('Smaller code')} />
             <Text style={{ color: c.text, width: 34, textAlign: 'center' }}>{settings.fontSize}</Text>
-            <Button label="A+" small onPress={() => update({ fontSize: Math.min(22, settings.fontSize + 1) })} accessibilityLabel="Bigger code" />
+            <Button label="A+" small onPress={() => update({ fontSize: Math.min(22, settings.fontSize + 1) })} accessibilityLabel={t('Bigger code')} />
           </View>
           {toggle('highlight', 'Syntax colours', 'Colour keywords, strings and numbers in the editor')}
           {toggle('autoArrow', 'Turn <- into ←', 'As you type, like the website')}
@@ -207,17 +216,17 @@ export default function AccountScreen() {
             <>
               <View style={styles.row}>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: c.text, fontSize: 15 }}>Daily practice reminder</Text>
-                  <Text style={{ color: c.muted, fontSize: 12.5, marginTop: 2 }}>A nudge to try a practice question</Text>
+                  <Text style={{ color: c.text, fontSize: 15 }}>{t('Daily practice reminder')}</Text>
+                  <Text style={{ color: c.muted, fontSize: 12.5, marginTop: 2 }}>{t('A nudge to try a practice question')}</Text>
                 </View>
                 <Switch value={settings.practiceReminder} onValueChange={(v) => setReminder(v)} trackColor={{ true: c.accent }}
-                  accessibilityLabel="Daily practice reminder" />
+                  accessibilityLabel={t('Daily practice reminder')} />
               </View>
               {settings.practiceReminder && (
-                <View style={[styles.row, { flexWrap: 'wrap' }]} accessibilityRole="radiogroup" accessibilityLabel="Reminder time">
+                <View style={[styles.row, { flexWrap: 'wrap' }]} accessibilityRole="radiogroup" accessibilityLabel={t('Reminder time')}>
                   {hours.map((h) => (
                     <Button key={h} small label={hourLabel(h)} kind={settings.reminderHour === h ? 'accent' : undefined}
-                      onPress={() => setReminder(true, h)} accessibilityLabel={`Remind me at ${hourLabel(h)}`} />
+                      onPress={() => setReminder(true, h)} accessibilityLabel={t('Remind me at {time}', { time: hourLabel(h) })} />
                   ))}
                 </View>
               )}
@@ -227,19 +236,20 @@ export default function AccountScreen() {
           {toggle('analytics', 'Share anonymous usage counts', 'Which features get used (like Run or Flowchart). No code, no name, no account')}
         </Card>
 
-        <Text style={[styles.h, { color: c.muted }]}>About</Text>
+        <Text style={[styles.h, { color: c.muted }]}>{t('About')}</Text>
         <Card>
           <Text style={{ color: c.text2 }}>
-            PseudoIDE {Constants.expoConfig?.version ?? ''} · Cambridge O Level 2210 and IGCSE 0478 pseudocode. Programs are saved on this phone{session && settings.backup ? ' and backed up to your account' : ''}.
+            {`PseudoIDE ${Constants.expoConfig?.version ?? ''} · `}{t('Cambridge O Level 2210 and IGCSE 0478 pseudocode.')}{' '}
+            {session && settings.backup ? t('Programs are saved on this phone and backed up to your account.') : t('Programs are saved on this phone.')}
           </Text>
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-            <Button label="Open the website" small onPress={() => Linking.openURL(SITE_URL)} />
-            <Button label="Privacy policy" small onPress={() => Linking.openURL(PRIVACY_URL)} />
-            <Button label="Welcome tour" small onPress={() => update({ onboarded: false })} />
+            <Button label={t('Open the website')} small onPress={() => Linking.openURL(SITE_URL)} />
+            <Button label={t('Privacy policy')} small onPress={() => Linking.openURL(PRIVACY_URL)} />
+            <Button label={t('Welcome tour')} small onPress={() => update({ onboarded: false })} />
           </View>
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-            <Button label="Report a problem" small icon={<Ionicons name="bug-outline" size={15} color={c.text} />} onPress={() => router.push('/report')} />
-            <Button label="Rate the app" small icon={<Ionicons name="star-outline" size={15} color={c.text} />} onPress={rateApp} />
+            <Button label={t('Report a problem')} small icon={<Ionicons name="bug-outline" size={15} color={c.text} />} onPress={() => router.push('/report')} />
+            <Button label={t('Rate the app')} small icon={<Ionicons name="star-outline" size={15} color={c.text} />} onPress={rateApp} />
           </View>
         </Card>
       </ScrollView>

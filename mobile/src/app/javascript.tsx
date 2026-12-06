@@ -13,8 +13,10 @@ import { goToCodeLine } from '@/nav/pendingLine';
 import { usePrograms } from '@/state/ProgramsProvider';
 import { useSettings } from '@/state/SettingsProvider';
 import { MONO } from '@/theme/colors';
+import { useT } from '@/i18n';
 
 export default function JavaScriptScreen() {
+  const tx = useT();
   const { colors: c, settings } = useSettings();
   const navigation = useNavigation();
   const { compile, ready } = useEngine();
@@ -47,7 +49,7 @@ export default function JavaScriptScreen() {
         This is the JavaScript PseudoIDE turns your pseudocode into before running it. You don&apos;t need it for the exam: it is here if you are curious.
       </Text>
       {res === undefined && <ActivityIndicator style={{ marginTop: 30 }} color={c.accent} />}
-      {res === null && <Text style={[styles.note, { color: c.err }]}>Couldn&apos;t compile right now. Stop any running program and try again.</Text>}
+      {res === null && <Text style={[styles.note, { color: c.err }]}>{tx('Couldn\'t compile right now. Stop any running program and try again.')}</Text>}
       {res?.error && (
         <Pressable onPress={() => { if (res.error?.line) goToCodeLine(res.error.line); }} style={[styles.err, { backgroundColor: c.errSoft }]} accessibilityRole="button">
           <Text style={{ color: c.err, fontWeight: '700' }}>Fix the errors first{res.error.line ? ` (line ${res.error.line})` : ''}</Text>

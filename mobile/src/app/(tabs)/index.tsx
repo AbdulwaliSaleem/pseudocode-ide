@@ -36,6 +36,7 @@ import { DebugBar } from '@/debug/DebugBar';
 import { DebugPanel } from '@/debug/DebugPanel';
 import { Markdown } from '@/buddy/Markdown';
 import { addRows, emptyDebug, type DebugState } from '@/debug/types';
+import { useT } from '@/i18n';
 
 type View3 = 'code' | 'input' | 'output' | 'debug';
 // Output shown on screen is capped and batched: re-rendering a huge Text many times a second freezes cheap
@@ -46,6 +47,7 @@ const OUTPUT_FLUSH_MS = 100;
 const fmtMs = (ms: number) => (ms < 1000 ? `${Math.max(1, Math.round(ms))} ms` : `${(ms / 1000).toFixed(2)} s`);
 
 export default function CodeScreen() {
+  const t = useT();
   const { settings, update: updateSettings, colors: c } = useSettings();
   const { current, update, files, setFiles, create } = usePrograms();
   const [keyboardBox, keyboardPad] = useKeyboardPad();
@@ -190,13 +192,13 @@ export default function CodeScreen() {
 
   const run = useCallback(async (debug = false) => {
     if (!current) return;
-    if (isMd && !engine.running) { Alert.alert('This is a note', `${current.name} is a Markdown note, so it can't be run. Open a pseudocode program to run it.`); return; }
+    if (isMd && !engine.running) { Alert.alert(t('This is a note'), t("{name} is a Markdown note, so it can't be run. Open a pseudocode program to run it.", { name: current.name })); return; }
     if (engine.running) { engine.stop(); return; }
     const debugOpt = debug ? { mode: (bps.length ? 'run' : 'step') as 'run' | 'step', bps } : null;
     setDbg(debug ? { ...emptyDebug(), active: true, startFiles: files, files } : emptyDebug());
     const stdin = input === '' ? [] : input.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n');
     outBuf.current = '';
-    setSegments([{ kind: 'sys', text: `▶ Running ${current.name}${stdin.length ? ` with ${stdin.length} input line${stdin.length > 1 ? 's' : ''}` : ''}`, tone: 'muted' }]);
+    setSegments([{ kind: 'sys', text: `▶ ${stdin.length ? t(stdin.length > 1 ? 'Running {name} with {n} input lines' : 'Running {name} with 1 input line', { name: current.name, n: stdin.length }) : t('Running {name}', { name: current.name })}`, tone: 'muted' }]);
     if (debug) show('debug'); else { show('output'); setUnseen(false); }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     const r = await engine.run(
@@ -207,9 +209,9 @@ export default function CodeScreen() {
           flushOut();
           setDbg((s) => ({ ...s, ...addRows(s, p.rows), line: p.line, prev: s.view, view: { scal: p.scal, arrs: p.arrs, stack: p.stack }, files: p.files ?? s.files }));
           editor.current?.revealLine(p.line);
-          AccessibilityInfo.announceForAccessibility(`Paused on line ${p.line}`);
+          AccessibilityInfo.announceForAccessibility(t('Paused on line {n}', { n: p.line }));
         },
-        onInputRequest: () => { flushOut(); setAsking(true); show('output'); AccessibilityInfo.announceForAccessibility('The program is waiting for input'); },
+        onInputRequest: () => { flushOut(); setAsking(true); show('output'); AccessibilityInfo.announceForAccessibility(t('The program is waiting for input')); },
       }
     );
     flushOut();
@@ -226,11 +228,11 @@ export default function CodeScreen() {
     if (r.ok) {
       setLastError(null);
       noteRun(true);
-      append({ kind: 'sys', text: `✓ Finished in ${fmtMs(r.ms)}`, tone: 'ok' });
-      AccessibilityInfo.announceForAccessibility('Program finished');
+      append({ kind: 'sys', text: `✓ ${t('Finished in {time}', { time: fmtMs(r.ms) })}`, tone: 'ok' });
+      AccessibilityInfo.announceForAccessibility(t('Program finished'));
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     } else if (r.phase === 'stopped') {
-      append({ kind: 'sys', text: '■ Stopped', tone: 'muted' });
+      append({ kind: 'sys', text: `■ ${t('Stopped')}`, tone: 'muted' });
     } else {
       const e = r.error ?? { message: 'Unknown error', line: 0 };
       append({ kind: 'error', error: e, phase: r.phase });
@@ -241,7 +243,7 @@ export default function CodeScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
     }
     if (r.files && JSON.stringify(r.files) !== JSON.stringify(files)) setFiles(r.files);
-  }, [current, engine, input, code, files, settings.strict, settings.interactive, append, setFiles, queueOut, flushOut, noteRun, bps, isMd, show]);
+  }, [current, engine, input, code, files, settings.strict, settings.interactive, append, setFiles, queueOut, flushOut, noteRun, bps, isMd, show, t]);
 
   const dbgCmd = (cmd: 'run' | 'step' | 'over' | 'out') => {
     if (!dbg.active || !dbg.line) return;
@@ -282,37 +284,37 @@ export default function CodeScreen() {
   // Tools that only make sense for pseudocode are left out for Markdown notes.
   const moreActions: SheetAction[] = [
     ...(isMd ? [] : [
-    { icon: 'bug-outline', label: 'Debug and trace table', hint: 'Step through line by line and watch the variables', onPress: startDebug },
-    { icon: 'checkmark-done-outline', label: `Tests${current.tests?.length ? ` (${current.tests.length})` : ''}`, hint: 'Check the output for set inputs, or make tests from your code', onPress: () => router.push('/tests') },
-    { icon: 'git-network-outline', label: 'Flowchart', hint: 'Draw this program with Cambridge symbols', onPress: () => router.push('/flowchart') },
+    { icon: 'bug-outline', label: t('Debug and trace table'), hint: t('Step through line by line and watch the variables'), onPress: startDebug },
+    { icon: 'checkmark-done-outline', label: `${t('Tests')}${current.tests?.length ? ` (${current.tests.length})` : ''}`, hint: t('Check the output for set inputs, or make tests from your code'), onPress: () => router.push('/tests') },
+    { icon: 'git-network-outline', label: t('Flowchart'), hint: t('Draw this program with Cambridge symbols'), onPress: () => router.push('/flowchart') },
     ] as SheetAction[]),
-    { icon: 'folder-open-outline', label: `Files${Object.keys(files).length ? ` (${Object.keys(files).length})` : ''}`, hint: 'Text files for OPENFILE, READFILE and WRITEFILE', onPress: () => router.push('/files') },
-    { icon: 'share-social-outline', label: 'Share program', hint: 'Send a link that opens it on the website', onPress: shareProgram },
+    { icon: 'folder-open-outline', label: `${t('Files')}${Object.keys(files).length ? ` (${Object.keys(files).length})` : ''}`, hint: t('Text files for OPENFILE, READFILE and WRITEFILE'), onPress: () => router.push('/files') },
+    { icon: 'share-social-outline', label: t('Share program'), hint: t('Send a link that opens it on the website'), onPress: shareProgram },
     ...(isMd ? [] : [
-      { icon: 'color-wand-outline', label: 'Format code', hint: 'Indent it the exam way', onPress: format },
-      { icon: 'logo-javascript', label: 'View JavaScript', hint: 'See what your pseudocode turns into', onPress: () => router.push('/javascript') },
+      { icon: 'color-wand-outline', label: t('Format code'), hint: t('Indent it the exam way'), onPress: format },
+      { icon: 'logo-javascript', label: t('View JavaScript'), hint: t('See what your pseudocode turns into'), onPress: () => router.push('/javascript') },
     ] as SheetAction[]),
-    { icon: 'timer-outline', label: exam ? 'Exam: open the question' : 'Exam mode', hint: exam ? exam.title : 'A timed Paper 2 question, marked when you submit', onPress: () => router.push(exam ? '/question' : '/exam') },
-    { icon: 'document-text-outline', label: 'New note', hint: 'A Markdown file for your own notes', onPress: () => { create({ name: 'notes.md', code: '# My notes\n\n' }); setPreview(false); show('code'); } },
-    { icon: 'help-circle-outline', label: 'Syntax guide', hint: 'Every keyword, with examples to insert', onPress: () => router.push('/reference') },
+    { icon: 'timer-outline', label: exam ? t('Exam: open the question') : t('Exam mode'), hint: exam ? exam.title : t('A timed Paper 2 question, marked when you submit'), onPress: () => router.push(exam ? '/question' : '/exam') },
+    { icon: 'document-text-outline', label: t('New note'), hint: t('A Markdown file for your own notes'), onPress: () => { create({ name: 'notes.md', code: '# My notes\n\n' }); setPreview(false); show('code'); } },
+    { icon: 'help-circle-outline', label: t('Syntax guide'), hint: t('Every keyword, with examples to insert'), onPress: () => router.push('/reference') },
   ];
 
   const codePanel = (
     <View style={[styles.panel, { borderColor: c.line }]}>
       {current.task && (
-        <Pressable onPress={() => router.push('/question')} accessibilityRole="button" accessibilityLabel={`Practice question: ${current.task.title}. Open the question`}
+        <Pressable onPress={() => router.push('/question')} accessibilityRole="button" accessibilityLabel={t('Practice question: {title}. Open the question', { title: current.task.title })}
           style={[styles.problems, { backgroundColor: c.accentSoft, borderBottomColor: c.line }]}>
           <Ionicons name="document-text-outline" size={16} color={c.accent} />
           <Text numberOfLines={1} style={{ flex: 1, color: c.text, fontSize: 13, fontWeight: '600' }}>{current.task.title}{current.task.marks ? ` (${current.task.marks} marks)` : ''}</Text>
-          <Text style={{ color: c.accent, fontSize: 12.5, fontWeight: '700' }}>{current.task.assignmentId ? 'Class task · hand in' : current.task.lastMark ? 'Marked · view' : 'Question'}</Text>
+          <Text style={{ color: c.accent, fontSize: 12.5, fontWeight: '700' }}>{current.task.assignmentId ? t('Class task · hand in') : current.task.lastMark ? t('Marked · view') : t('Question')}</Text>
         </Pressable>
       )}
       {isMd ? (
         <View style={[styles.problems, { backgroundColor: c.panel, borderBottomColor: c.line }]}>
           <Ionicons name="document-text-outline" size={15} color={c.accent2} />
-          <Text style={{ flex: 1, color: c.text2, fontSize: 12.5 }}>Markdown note</Text>
+          <Text style={{ flex: 1, color: c.text2, fontSize: 12.5 }}>{t('Markdown note')}</Text>
           <Segmented value={preview ? 'preview' : 'write'} onChange={(v) => setPreview(v === 'preview')} style={{ width: 170 }}
-            options={[{ value: 'write', label: 'Write' }, { value: 'preview', label: 'Preview' }]} />
+            options={[{ value: 'write', label: t('Write') }, { value: 'preview', label: t('Preview') }]} />
         </View>
       ) : (
       <Pressable
@@ -321,14 +323,14 @@ export default function CodeScreen() {
         accessibilityRole={err || warn ? 'button' : undefined}>
         <View style={[styles.dot, { backgroundColor: err ? c.err : warn && !warn.info ? c.warn : warn ? c.accent2 : c.ok }]} />
         <Text numberOfLines={2} style={{ flex: 1, color: err ? c.err : c.text2, fontSize: 12.5 }}>
-          {err ? `Line ${err.line}: ${err.message}` : warn ? `${warn.info ? 'Tip' : 'Line'} ${warn.info ? `(line ${warn.line})` : warn.line}: ${warn.msg}` : problems ? 'No problems' : 'Checking…'}
+          {err ? `${t('Line')} ${err.line}: ${err.message}` : warn ? `${warn.info ? t('Tip') : t('Line')} ${warn.info ? `(${t('line')} ${warn.line})` : warn.line}: ${warn.msg}` : problems ? t('No problems') : t('Checking…')}
         </Text>
         <Text style={{ color: c.muted, fontSize: 12, fontFamily: MONO }}>Ln {cursorLine}</Text>
       </Pressable>
       )}
       {isMd && preview ? (
         <ScrollView style={{ flex: 1, backgroundColor: c.codeBg }} contentContainerStyle={{ padding: 14, paddingBottom: 40 }}>
-          {code.trim() ? <Markdown text={code} color={c.text} /> : <Text style={{ color: c.muted }}>Nothing to preview yet. Tap Write and add some notes.</Text>}
+          {code.trim() ? <Markdown text={code} color={c.text} /> : <Text style={{ color: c.muted }}>{t('Nothing to preview yet. Tap Write and add some notes.')}</Text>}
         </ScrollView>
       ) : (
       <CodeEditor
@@ -340,7 +342,7 @@ export default function CodeScreen() {
         onToggleBreakpoint={isMd ? undefined : toggleBp}
         debugLine={dbg.active ? dbg.line || undefined : undefined}
         onCursorLine={setCursorLine}
-        placeholder={isMd ? '# My notes\n\nWrite in Markdown: # headings, - lists, **bold**' : '// Write your pseudocode here'}
+        placeholder={isMd ? t('# My notes\n\nWrite in Markdown: # headings, - lists, **bold**') : t('// Write your pseudocode here')}
         plain={isMd}
       />
       )}
@@ -367,11 +369,11 @@ export default function CodeScreen() {
         autoCorrect={false}
         placeholder={'e.g.\nAda\n15'}
         placeholderTextColor={c.muted}
-        accessibilityLabel="Program input"
+        accessibilityLabel={t('Program input')}
         style={[styles.inputBox, { color: c.text, fontSize: settings.fontSize }]}
       />
       <View style={[styles.switchRow, { borderTopColor: c.line }]}>
-        <Text style={{ color: c.text, flex: 1 }}>Ask me when the input runs out</Text>
+        <Text style={{ color: c.text, flex: 1 }}>{t('Ask me when the input runs out')}</Text>
         <Switch value={settings.interactive} onValueChange={(v) => updateSettings({ interactive: v })} trackColor={{ true: c.accent }} />
       </View>
     </View>
@@ -398,12 +400,12 @@ export default function CodeScreen() {
             returnKeyType="send"
             autoCapitalize="none"
             autoCorrect={false}
-            placeholder="Type a value for INPUT"
+            placeholder={t('Type a value for INPUT')}
             placeholderTextColor={c.muted}
-            accessibilityLabel="Answer for INPUT"
+            accessibilityLabel={t('Answer for INPUT')}
             style={[styles.askInput, { color: c.text, borderColor: c.accent, backgroundColor: c.codeBg }]}
           />
-          <Button label="Send" kind="accent" onPress={sendAnswer} />
+          <Button label={t('Send')} kind="accent" onPress={sendAnswer} />
         </View>
       )}
     </View>
@@ -415,10 +417,10 @@ export default function CodeScreen() {
       value={wide ? side : view}
       onChange={(v) => { show(v); if (v === 'output') setUnseen(false); }}
       options={[
-        ...(wide ? [] : [{ value: 'code' as const, label: 'Code' }]),
-        { value: 'input', label: 'Input' },
-        { value: 'output', label: asking ? 'Output •' : 'Output', dot: unseen || asking },
-        { value: 'debug', label: 'Debug', dot: dbg.active && dbg.line > 0 },
+        ...(wide ? [] : [{ value: 'code' as const, label: t('Code') }]),
+        { value: 'input', label: t('Input') },
+        { value: 'output', label: asking ? `${t('Output')} •` : t('Output'), dot: unseen || asking },
+        { value: 'debug', label: t('Debug'), dot: dbg.active && dbg.line > 0 },
       ]}
     />
   );
@@ -433,16 +435,16 @@ export default function CodeScreen() {
           style={[styles.name, { color: c.text }]}
           autoCapitalize="none"
           autoCorrect={false}
-          accessibilityLabel="Program name"
+          accessibilityLabel={t('Program name')}
         />
-        <Pressable onPress={() => create()} hitSlop={8} accessibilityLabel="New program" style={styles.iconBtn}>
+        <Pressable onPress={() => create()} hitSlop={8} accessibilityLabel={t('New program')} style={styles.iconBtn}>
           <Ionicons name="add-circle-outline" size={24} color={c.text2} />
         </Pressable>
-        <Pressable onPress={() => setMenu(true)} hitSlop={8} accessibilityLabel="More: flowchart, debugger, tests, files and more" style={styles.iconBtn}>
+        <Pressable onPress={() => setMenu(true)} hitSlop={8} accessibilityLabel={t('More: flowchart, debugger, tests, files and more')} style={styles.iconBtn}>
           <Ionicons name="ellipsis-horizontal-circle-outline" size={25} color={c.text2} />
         </Pressable>
         <Button
-          label={engine.running ? 'Stop' : 'Run'}
+          label={engine.running ? t('Stop') : t('Run')}
           kind={engine.running ? 'danger' : 'accent'}
           icon={<Ionicons name={engine.running ? 'stop' : 'play'} size={16} color={engine.running ? c.err : c.onAccent} />}
           onPress={() => run(false)}
@@ -455,7 +457,7 @@ export default function CodeScreen() {
 
       {dbg.active && (wide || view === 'code' || view === 'debug') && (
         <DebugBar
-          text={dbg.line ? `Paused on line ${dbg.line}${dbg.view.stack.length ? ` in ${dbg.view.stack[dbg.view.stack.length - 1]}` : ''}` : asking ? 'Waiting for input (see Output)' : 'Running…'}
+          text={dbg.line ? `${t('Paused on line {n}', { n: dbg.line })}${dbg.view.stack.length ? ` (${dbg.view.stack[dbg.view.stack.length - 1]})` : ''}` : asking ? t('Waiting for input (see Output)') : t('Running…')}
           canStep={dbg.line > 0}
           onCmd={dbgCmd}
           onStop={() => engine.stop()}

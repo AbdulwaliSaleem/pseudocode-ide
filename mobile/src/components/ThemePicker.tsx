@@ -10,6 +10,7 @@ import { router } from 'expo-router';
 import { useProgress } from '@/state/ProgressProvider';
 import { useSettings } from '@/state/SettingsProvider';
 import { MONO, THEMES, type Palette } from '@/theme/colors';
+import { useT } from '@/i18n';
 
 const Preview = ({ p }: { p: Palette }) => (
   <Text style={[styles.code, { color: p.syntax.id }]} numberOfLines={1}>
@@ -20,6 +21,7 @@ const Preview = ({ p }: { p: Palette }) => (
 );
 
 export function ThemePicker() {
+  const tx = useT();
   const { settings, update, colors: c } = useSettings();
   const { unlocked, lockHint } = useProgress();
   const selected = settings.theme === 'dark' ? 'midnight' : settings.theme === 'light' ? 'daylight' : settings.theme;
@@ -32,7 +34,7 @@ export function ThemePicker() {
         accessibilityState={{ selected: selected === 'system' }}
         style={[styles.auto, { borderColor: selected === 'system' ? c.accent : c.line, backgroundColor: c.panel2 }]}>
         <Ionicons name="phone-portrait-outline" size={18} color={c.text2} />
-        <Text style={{ color: c.text, fontSize: 15, flex: 1 }}>Match my phone (Midnight or Daylight)</Text>
+        <Text style={{ color: c.text, fontSize: 15, flex: 1 }}>{tx('Match my phone (Midnight or Daylight)')}</Text>
         {selected === 'system' && <Ionicons name="checkmark-circle" size={20} color={c.accent} />}
       </Pressable>
       <View style={styles.grid}>
@@ -44,11 +46,11 @@ export function ThemePicker() {
             <Pressable
               key={t.id}
               onPress={() => locked
-                ? Alert.alert(`🔒 ${t.name} is a rare theme`, lockHint(t.id), [{ text: 'OK' }, { text: 'See badges', onPress: () => router.push('/badges') }])
+                ? Alert.alert(`🔒 ${t.name} is a rare theme`, lockHint(t.id), [{ text: tx('OK') }, { text: tx('See badges'), onPress: () => router.push('/badges') }])
                 : update({ theme: t.id })}
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
-              accessibilityLabel={`${t.name} theme, ${t.mode}. ${locked ? 'Locked. ' + lockHint(t.id) : t.tag}`}
+              accessibilityLabel={`${tx('{name} theme', { name: t.name })}, ${tx(t.mode)}. ${locked ? tx('Locked.') + ' ' + lockHint(t.id) : t.tag}`}
               style={[styles.tile, { backgroundColor: p.codeBg, borderColor: on ? c.accent : p.line2, borderWidth: on ? 2 : 1 }]}>
               <View style={locked ? { opacity: 0.45 } : undefined}><Preview p={p} /></View>
               <View style={styles.nameRow}>

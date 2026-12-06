@@ -7,19 +7,21 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { THEMES } from '@/theme/colors';
 import { useProgress } from '@/state/ProgressProvider';
 import { useTheme } from '@/state/SettingsProvider';
+import { useT } from '@/i18n';
 
 export function BadgeBanner() {
   const c = useTheme();
+  const t = useT();
   const { earned, dismiss } = useProgress();
   const insets = useSafeAreaInsets();
   const reward = earned && THEMES.find((t) => t.rare && t.unlock === earned.id);
-  const text = earned ? `${earned.icon} Badge earned: ${earned.name}${reward ? ` · the ${reward.name} theme is unlocked` : ''}` : '';
+  const text = earned ? `${earned.icon} ${t('Badge earned')}: ${earned.name}${reward ? ` · ${t('the {name} theme is unlocked', { name: reward.name })}` : ''}` : '';
 
   useEffect(() => {
     if (!earned) return;
     AccessibilityInfo.announceForAccessibility(text);
-    const t = setTimeout(dismiss, 4500);
-    return () => clearTimeout(t);
+    const timer = setTimeout(dismiss, 4500);
+    return () => clearTimeout(timer);
   }, [earned, dismiss, text]);
 
   if (!earned) return null;
@@ -27,10 +29,10 @@ export function BadgeBanner() {
     <Pressable
       onPress={() => { dismiss(); router.push('/badges'); }}
       accessibilityRole="button"
-      accessibilityHint="Opens your badges"
+      accessibilityHint={t('Opens your badges')}
       style={[styles.wrap, { top: insets.top + 8, backgroundColor: c.panel2, borderColor: c.accent }]}>
       <Text style={{ color: c.text, fontSize: 15, fontWeight: '700', flex: 1 }}>{text}</Text>
-      <Text style={{ color: c.accent, fontWeight: '700' }}>See badges</Text>
+      <Text style={{ color: c.accent, fontWeight: '700' }}>{t('See badges')}</Text>
     </Pressable>
   );
 }

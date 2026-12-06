@@ -10,8 +10,10 @@ import { usePrograms } from '@/state/ProgramsProvider';
 import { tid } from '@/tests/types';
 import { useTheme } from '@/state/SettingsProvider';
 import { READABLE } from '@/components/ui';
+import { useT } from '@/i18n';
 
 export default function ExamplesScreen() {
+  const t = useT();
   const c = useTheme();
   const { create } = usePrograms();
 
@@ -40,8 +42,8 @@ export default function ExamplesScreen() {
         <Pressable onPress={() => router.push('/reference')} style={[styles.card, styles.guide, { backgroundColor: c.accentSoft, borderColor: c.accent }]}>
           <Ionicons name="school-outline" size={22} color={c.accent} />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.title, { color: c.text }]}>Syntax guide</Text>
-            <Text style={[styles.desc, { color: c.text2 }]}>Every Cambridge statement, with snippets to insert</Text>
+            <Text style={[styles.title, { color: c.text }]}>{t('Syntax guide')}</Text>
+            <Text style={[styles.desc, { color: c.text2 }]}>{t('Every Cambridge statement, with snippets to insert')}</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={c.muted} />
         </Pressable>
@@ -51,7 +53,7 @@ export default function ExamplesScreen() {
         <Pressable
           onPress={() => open(item)}
           accessibilityRole="button"
-          accessibilityHint="Opens this example as a new program"
+          accessibilityHint={t('Opens this example as a new program')}
           style={({ pressed }) => [styles.card, { backgroundColor: pressed ? c.panel2 : c.panel, borderColor: c.line }]}>
           <View style={{ flex: 1 }}>
             <Text style={[styles.title, { color: c.text }]}>{item.title}</Text>

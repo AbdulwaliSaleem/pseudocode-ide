@@ -4,6 +4,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '@/state/SettingsProvider';
+import { useT } from '@/i18n';
 
 type Cmd = 'run' | 'step' | 'over' | 'out';
 const BTNS: { cmd: Cmd; icon: React.ComponentProps<typeof Ionicons>['name']; label: string; a11y: string }[] = [
@@ -14,22 +15,23 @@ const BTNS: { cmd: Cmd; icon: React.ComponentProps<typeof Ionicons>['name']; lab
 ];
 
 export function DebugBar({ text, canStep, onCmd, onStop }: { text: string; canStep: boolean; onCmd: (c: Cmd) => void; onStop: () => void }) {
+  const tx = useT();
   const c = useTheme();
   return (
     <View style={[styles.wrap, { backgroundColor: c.panel2, borderColor: '#f6c343' }]}>
       <Text style={{ color: c.text, fontWeight: '700', fontSize: 13.5 }} numberOfLines={1} accessibilityLiveRegion="polite">🐞 {text}</Text>
       <View style={styles.row}>
         {BTNS.map((b) => (
-          <Pressable key={b.cmd} disabled={!canStep} onPress={() => onCmd(b.cmd)} accessibilityRole="button" accessibilityLabel={b.a11y}
+          <Pressable key={b.cmd} disabled={!canStep} onPress={() => onCmd(b.cmd)} accessibilityRole="button" accessibilityLabel={tx(b.a11y)}
             style={({ pressed }) => [styles.btn, { borderColor: c.line2, backgroundColor: pressed ? c.panel : 'transparent', opacity: canStep ? 1 : 0.4 }]}>
             <Ionicons name={b.icon} size={18} color={c.accent} />
-            <Text style={{ color: c.text, fontSize: 11.5, fontWeight: '600' }}>{b.label}</Text>
+            <Text style={{ color: c.text, fontSize: 11.5, fontWeight: '600' }}>{tx(b.label)}</Text>
           </Pressable>
         ))}
-        <Pressable onPress={onStop} accessibilityRole="button" accessibilityLabel="Stop debugging"
+        <Pressable onPress={onStop} accessibilityRole="button" accessibilityLabel={tx('Stop debugging')}
           style={[styles.btn, { borderColor: c.err }]}>
           <Ionicons name="stop" size={18} color={c.err} />
-          <Text style={{ color: c.err, fontSize: 11.5, fontWeight: '600' }}>Stop</Text>
+          <Text style={{ color: c.err, fontSize: 11.5, fontWeight: '600' }}>{tx('Stop')}</Text>
         </Pressable>
       </View>
     </View>

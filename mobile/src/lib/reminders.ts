@@ -9,6 +9,8 @@ import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
+import { tr } from '@/i18n';
+
 import { remindAt } from './remindAt';
 
 const supported = Platform.OS === 'android' || Platform.OS === 'ios';
@@ -26,7 +28,7 @@ if (supported) {
 export async function ensurePermission(ask = true): Promise<boolean> {
   if (!supported) return false;
   if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Reminders', importance: AndroidImportance.DEFAULT });
+    await Notifications.setNotificationChannelAsync(CHANNEL, { name: tr('Reminders'), importance: AndroidImportance.DEFAULT });
   }
   const now = await Notifications.getPermissionsAsync();
   if (now.granted) return true;
@@ -41,7 +43,7 @@ export async function setPracticeReminder(on: boolean, hour: number): Promise<bo
   if (!(await ensurePermission())) return false;
   await Notifications.scheduleNotificationAsync({
     identifier: PRACTICE_ID,
-    content: { title: 'Time for some pseudocode', body: 'A short practice question keeps Paper 2 fresh. Your buddy has one ready.', data: { url: '/practice' } },
+    content: { title: tr('Time for some pseudocode'), body: tr('A short practice question keeps Paper 2 fresh. Your buddy has one ready.'), data: { url: '/practice' } },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute: 0, channelId: CHANNEL },
   });
   return true;
@@ -68,7 +70,7 @@ export async function syncDueReminders(tasks: DueTask[]): Promise<void> {
   for (const [id, w] of toAdd) {
     await Notifications.scheduleNotificationAsync({
       identifier: id,
-      content: { title: `"${w.title}" is due ${w.soon ? 'in an hour' : 'tomorrow'}`, body: 'Open it from My classes and hand it in.', data: { url: '/classes' } },
+      content: { title: tr(w.soon ? '"{title}" is due in an hour' : '"{title}" is due tomorrow', { title: w.title }), body: tr('Open it from My classes and hand it in.'), data: { url: '/classes' } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(w.at), channelId: CHANNEL },
     }).catch(() => {});
   }

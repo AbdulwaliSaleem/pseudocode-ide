@@ -20,6 +20,7 @@ import { useProgress } from '@/state/ProgressProvider';
 import { useSettings } from '@/state/SettingsProvider';
 import { judge, normOut, tid, VERDICT, type TestCase, type TestResult } from '@/tests/types';
 import { MONO, type Palette } from '@/theme/colors';
+import { tr, useT } from '@/i18n';
 
 const fmtMs = (ms: number) => (ms < 1000 ? `${Math.max(1, Math.round(ms))} ms` : `${(ms / 1000).toFixed(2)} s`);
 const RUN_MS = 6000;
@@ -27,6 +28,7 @@ const GEN_MS = 5000;
 
 
 export default function TestsScreen() {
+  const tx = useT();
   const { colors: c, settings } = useSettings();
   const navigation = useNavigation();
   const engine = useEngine();
@@ -70,7 +72,7 @@ export default function TestsScreen() {
 
   const runAll = async () => {
     if (busy || !tests.length) return;
-    if (engine.running) { Alert.alert('Stop the running program first'); return; }
+    if (engine.running) { Alert.alert(tx('Stop the running program first')); return; }
     setBusy('run');
     setResults({});
     let ac = 0;
@@ -101,23 +103,23 @@ export default function TestsScreen() {
 
   const generate = async () => {
     if (busy) return;
-    if (engine.running) { Alert.alert('Stop the running program first'); return; }
+    if (engine.running) { Alert.alert(tx('Stop the running program first')); return; }
     const chk = await engine.check(code, settings.strict);
     const err = chk?.errors[0];
     if (err) {
-      Alert.alert('Fix the errors in your code first', `${err.line ? `Line ${err.line}: ` : ''}${err.message}`, [
-        { text: 'OK' },
-        ...(err.line ? [{ text: 'Show me', onPress: () => goToCodeLine(err.line) }] : []),
+      Alert.alert(tx('Fix the errors in your code first'), `${err.line ? `Line ${err.line}: ` : ''}${err.message}`, [
+        { text: tx('OK') },
+        ...(err.line ? [{ text: tx('Show me'), onPress: () => goToCodeLine(err.line) }] : []),
       ]);
       return;
     }
     const an = await engine.analyze(code);
-    if (!an) { Alert.alert("Couldn't read your code", 'Try again in a moment.'); return; }
+    if (!an) { Alert.alert(tx("Couldn't read your code"), tx('Try again in a moment.')); return; }
     if (an.analysis.usesRandom) {
-      Alert.alert('No tests made', "Your program uses RANDOM, so its output changes every run. Tests can't check that.");
+      Alert.alert(tx('No tests made'), tx("Your program uses RANDOM, so its output changes every run. Tests can't check that."));
       return;
     }
-    setBusy('Reading your code…');
+    setBusy(tx('Reading your code…'));
     try {
       const first = { kind: 'typical', seed: 1, name: an.analysis.vars.length ? 'Typical values' : 'Run with no input' };
       const probe = await exec([], GEN_MS, first);
@@ -149,12 +151,12 @@ export default function TestsScreen() {
       }
       save(next);
       setResults((old) => { const n: Record<string, TestResult> = {}; for (const t of keep) if (old[t.id]) n[t.id] = old[t.id]; return { ...n, ...newResults }; });
-      let msg = added ? `Made ${added} test${added > 1 ? 's' : ''} from your code` : 'No new tests: these inputs are already covered';
+      let msg = added ? tx(added > 1 ? 'Made {n} tests from your code' : 'Made 1 test from your code', { n: added }) : tx('No new tests: these inputs are already covered');
       if (removed) msg += ` (replaced ${removed} unreviewed)`;
       if (problems) msg += `. ${problems} found a problem.`;
       else if (added) msg += '. Check each expected output, then tap Looks right.';
       if (askedTooMuch) msg += ` ${askedTooMuch} skipped: the program kept asking for input.`;
-      Alert.alert(problems ? 'Tests made, with problems' : 'Tests made', msg);
+      Alert.alert(problems ? tx('Tests made, with problems') : tx('Tests made'), msg);
     } finally {
       setBusy('');
     }
@@ -167,13 +169,13 @@ export default function TestsScreen() {
   };
 
   const remove = (t: TestCase) => Alert.alert(`Delete "${t.name}"?`, undefined, [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Delete', style: 'destructive', onPress: () => { save(tests.filter((x) => x.id !== t.id)); setResult(t.id, null); } },
+    { text: tx('Cancel'), style: 'cancel' },
+    { text: tx('Delete'), style: 'destructive', onPress: () => { save(tests.filter((x) => x.id !== t.id)); setResult(t.id, null); } },
   ]);
 
   const copyInput = (t: TestCase, i: number) => {
     update(current.id, { input: t.input || '' });
-    Alert.alert('Input copied', `The input of test #${i + 1} is now in the Input box on the Code tab.`);
+    Alert.alert(tx('Input copied'), `The input of test #${i + 1} is now in the Input box on the Code tab.`);
   };
 
   // Summary line, like the website's.
@@ -191,12 +193,12 @@ export default function TestsScreen() {
     <View ref={keyboardBox} style={{ flex: 1, backgroundColor: c.bg, paddingBottom: keyboardPad }}>
       <View style={[styles.bar, { borderBottomColor: c.line, backgroundColor: c.panel }]}>
         <View style={styles.btnRow}>
-          <Button label="Run all" kind="accent" small busy={busy === 'run'} disabled={!!busy || !tests.length}
+          <Button label={tx('Run all')} kind="accent" small busy={busy === 'run'} disabled={!!busy || !tests.length}
             icon={<Ionicons name="play" size={15} color={c.onAccent} />} onPress={runAll} style={{ flex: 1 }} />
-          <Button label="Generate" small disabled={!!busy} busy={!!busy && busy !== 'run' && busy !== 'one'}
-            accessibilityLabel="Generate tests from my code"
+          <Button label={tx('Generate')} small disabled={!!busy} busy={!!busy && busy !== 'run' && busy !== 'one'}
+            accessibilityLabel={tx('Generate tests from my code')}
             icon={<Ionicons name="sparkles-outline" size={15} color={c.text} />} onPress={generate} style={{ flex: 1 }} />
-          <Button label="Add" small disabled={!!busy} accessibilityLabel="Add a test"
+          <Button label={tx('Add')} small disabled={!!busy} accessibilityLabel={tx('Add a test')}
             icon={<Ionicons name="add" size={16} color={c.text} />} onPress={addTest} style={{ flex: 1 }} />
         </View>
         {(summary !== '' || toReview > 0) && (
@@ -205,7 +207,7 @@ export default function TestsScreen() {
             {toReview > 0 && !busy && (
               <Pressable onPress={() => save(tests.map((t) => ({ ...t, review: false })))} accessibilityRole="button" hitSlop={6}
                 style={[styles.chip, { borderColor: c.ok }]}>
-                <Text style={{ color: c.ok, fontWeight: '700', fontSize: 12.5 }}>✓ All look right</Text>
+                <Text style={{ color: c.ok, fontWeight: '700', fontSize: 12.5 }}>{tx('✓ All look right')}</Text>
               </Pressable>
             )}
           </View>
@@ -215,12 +217,11 @@ export default function TestsScreen() {
       <ScrollView contentContainerStyle={[{ padding: 10, gap: 10, paddingBottom: 30 }, READABLE]} keyboardShouldPersistTaps="handled">
         {!tests.length && (
           <View style={[styles.card, { borderColor: c.line, backgroundColor: c.panel, padding: 16, gap: 10 }]}>
-            <Text style={{ color: c.text, fontWeight: '700', fontSize: 15 }}>No tests yet</Text>
+            <Text style={{ color: c.text, fontWeight: '700', fontSize: 15 }}>{tx('No tests yet')}</Text>
             <Text style={{ color: c.text2, lineHeight: 20 }}>
-              Tap <Text style={{ fontWeight: '700' }}>Generate</Text> to make test cases from your code, or <Text style={{ fontWeight: '700' }}>Add</Text> to
-              write your own input and the exact output you expect. Each test gets a verdict, like on a programming contest site.
+              Tap <Text style={{ fontWeight: '700' }}>{tx('Generate')}</Text> to make test cases from your code, or <Text style={{ fontWeight: '700' }}>{tx('Add')}</Text>{' '}{tx('to write your own input and the exact output you expect. Each test gets a verdict, like on a programming contest site.')}
             </Text>
-            <Text style={{ color: c.text2, lineHeight: 20 }}>Try the Rainfall statistics example in the Examples tab: it comes with 10 tests.</Text>
+            <Text style={{ color: c.text2, lineHeight: 20 }}>{tx('Try the Rainfall statistics example in the Examples tab: it comes with 10 tests.')}</Text>
           </View>
         )}
         {tests.map((t, i) => (
@@ -240,17 +241,18 @@ export default function TestsScreen() {
 }
 
 function verdictInfo(r: TestResult | undefined, t: TestCase, c: Palette): { text: string; color: string } {
-  if (t.review && (!r || r.verdict === 'ac')) return { text: `Needs review${r?.ms !== undefined ? ` · ${fmtMs(r.ms)}` : ''}`, color: c.accent2 };
-  if (!r) return { text: 'Not run', color: c.muted };
-  const extra = r.verdict === 're' && r.line ? ` · line ${r.line}` : r.ms !== undefined && r.verdict !== 'running' && r.verdict !== 'tle' ? ` · ${fmtMs(r.ms)}` : '';
+  if (t.review && (!r || r.verdict === 'ac')) return { text: `${tr('Needs review')}${r?.ms !== undefined ? ` · ${fmtMs(r.ms)}` : ''}`, color: c.accent2 };
+  if (!r) return { text: tr('Not run'), color: c.muted };
+  const extra = r.verdict === 're' && r.line ? ` · ${tr('line')} ${r.line}` : r.ms !== undefined && r.verdict !== 'running' && r.verdict !== 'tle' ? ` · ${fmtMs(r.ms)}` : '';
   const color = r.verdict === 'ac' ? c.ok : r.verdict === 'running' ? c.text2 : r.verdict === 'tle' ? c.warn : c.err;
-  return { text: VERDICT[r.verdict] + extra, color };
+  return { text: tr(VERDICT[r.verdict]) + extra, color };
 }
 
 function TestCard({ t, i, r, c, fontSize, open, disabled, onToggle, onPatch, onRun, onUse, onDelete, onLine }: {
   t: TestCase; i: number; r?: TestResult; c: Palette; fontSize: number; open: boolean; disabled: boolean;
   onToggle: () => void; onPatch: (p: Partial<TestCase>) => void; onRun: () => void; onUse: () => void; onDelete: () => void; onLine: (l: number) => void;
 }) {
+  const tx = useT();
   const v = verdictInfo(r, t, c);
   const [showOut, setShowOut] = useState(false);
   const box = [styles.box, { color: c.text, borderColor: c.line2, backgroundColor: c.codeBg, fontSize: Math.min(fontSize, 15) }];
@@ -261,7 +263,7 @@ function TestCard({ t, i, r, c, fontSize, open, disabled, onToggle, onPatch, onR
         accessibilityLabel={`Test ${i + 1}, ${t.name}: ${v.text}. ${open ? 'Collapse' : 'Expand'}`} style={styles.head}>
         <Text style={{ color: c.muted, fontFamily: MONO, fontSize: 12.5 }}>#{i + 1}</Text>
         <Text style={{ flex: 1, color: c.text, fontWeight: '600' }} numberOfLines={1}>{t.name}</Text>
-        {t.auto && <Text style={[styles.tag, { color: c.accent, borderColor: c.accent }]}>Auto</Text>}
+        {t.auto && <Text style={[styles.tag, { color: c.accent, borderColor: c.accent }]}>{tx('Auto')}</Text>}
         <Text style={{ color: v.color, fontWeight: '700', fontSize: 12.5 }} numberOfLines={1}>{v.text}</Text>
         <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={c.muted} />
       </Pressable>
@@ -270,12 +272,12 @@ function TestCard({ t, i, r, c, fontSize, open, disabled, onToggle, onPatch, onR
         <View style={{ paddingHorizontal: 12, paddingBottom: 12, gap: 8 }}>
           <View style={styles.btnRow}>
             {t.review && (
-              <Button small label="Looks right" accessibilityLabel="The expected output is right: lock it in"
+              <Button small label={tx('Looks right')} accessibilityLabel={tx('The expected output is right: lock it in')}
                 icon={<Ionicons name="checkmark" size={15} color={c.ok} />} onPress={() => onPatch({ review: false })} style={{ flex: 1.3 }} />
             )}
-            <Button small label="Run" disabled={disabled} accessibilityLabel="Run this test" icon={<Ionicons name="play" size={14} color={c.text} />} onPress={onRun} style={{ flex: 1 }} />
-            <Button small label="Use input" accessibilityLabel="Copy this input into the Input box" onPress={onUse} style={{ flex: 1.2 }} />
-            <Pressable onPress={onDelete} accessibilityRole="button" accessibilityLabel="Delete this test" style={[styles.iconBtn, { borderColor: c.line2 }]}>
+            <Button small label={tx('Run')} disabled={disabled} accessibilityLabel={tx('Run this test')} icon={<Ionicons name="play" size={14} color={c.text} />} onPress={onRun} style={{ flex: 1 }} />
+            <Button small label={tx('Use input')} accessibilityLabel={tx('Copy this input into the Input box')} onPress={onUse} style={{ flex: 1.2 }} />
+            <Pressable onPress={onDelete} accessibilityRole="button" accessibilityLabel={tx('Delete this test')} style={[styles.iconBtn, { borderColor: c.line2 }]}>
               <Ionicons name="trash-outline" size={18} color={c.err} />
             </Pressable>
           </View>
@@ -283,9 +285,9 @@ function TestCard({ t, i, r, c, fontSize, open, disabled, onToggle, onPatch, onR
           {r?.verdict === 'wa' && (
             <View style={[styles.diff, { backgroundColor: c.errSoft }]}>
               <Text style={{ color: c.text, fontWeight: '700' }}>First difference on output line {r.diffLine}</Text>
-              <Text style={{ color: c.text2, fontSize: 12.5 }}>Expected:</Text>
+              <Text style={{ color: c.text2, fontSize: 12.5 }}>{tx('Expected:')}</Text>
               <Text style={[styles.code, { color: c.ok }]}>{r.expLine === null ? '(no more output)' : r.expLine || '(empty line)'}</Text>
-              <Text style={{ color: c.text2, fontSize: 12.5 }}>Your program printed:</Text>
+              <Text style={{ color: c.text2, fontSize: 12.5 }}>{tx('Your program printed:')}</Text>
               <Text style={[styles.code, { color: c.err }]}>{r.gotLine === null ? '(nothing: the output ended)' : r.gotLine || '(empty line)'}</Text>
             </View>
           )}
@@ -294,31 +296,31 @@ function TestCard({ t, i, r, c, fontSize, open, disabled, onToggle, onPatch, onR
               accessibilityRole={r.line ? 'link' : undefined}>
               <Text style={{ color: c.err, fontWeight: '700' }}>{VERDICT[r.verdict]}{r.line ? ` on line ${r.line}` : ''}</Text>
               <Text style={{ color: c.text }}>{r.message}</Text>
-              {!!r.line && <Text style={{ color: c.accent, fontSize: 12.5 }}>Tap to see the line</Text>}
+              {!!r.line && <Text style={{ color: c.accent, fontSize: 12.5 }}>{tx('Tap to see the line')}</Text>}
             </Pressable>
           )}
           {r?.verdict === 'tle' && (
             <View style={[styles.diff, { backgroundColor: c.errSoft }]}>
               <Text style={{ color: c.text, fontWeight: '700' }}>Stopped after {fmtMs(r.ms ?? 0)}</Text>
-              <Text style={{ color: c.text2 }}>The program took too long. Is a loop never ending, or is it waiting for more input than the test gives?</Text>
+              <Text style={{ color: c.text2 }}>{tx('The program took too long. Is a loop never ending, or is it waiting for more input than the test gives?')}</Text>
             </View>
           )}
           {t.review && (
             <Text style={{ color: c.text2, fontSize: 13, lineHeight: 19 }}>
               {!r || r.verdict === 'ac'
-                ? `${r?.silent ? 'Your program printed nothing for this input. Is an OUTPUT missing? ' : ''}This test was made from your code, so the expected output is what your program prints right now. Read it carefully: if it is right, tap Looks right. If it is wrong, fix the Expected output (that locks it in too) and then fix your code.`
-                : 'This test was made from your code and found a problem above, so there is no expected output yet. Fix your code, run the test again, then check the output.'}
+                ? `${r?.silent ? tx('Your program printed nothing for this input. Is an OUTPUT missing?') + ' ' : ''}${tx('This test was made from your code, so the expected output is what your program prints right now. Read it carefully: if it is right, tap Looks right. If it is wrong, fix the Expected output (that locks it in too) and then fix your code.')}`
+                : tx('This test was made from your code and found a problem above, so there is no expected output yet. Fix your code, run the test again, then check the output.')}
             </Text>
           )}
 
-          <Text style={[styles.label, { color: c.text2 }]}>Name</Text>
-          <TextInput value={t.name} onChangeText={(name) => onPatch({ name })} style={[box, { minHeight: 42 }]} accessibilityLabel="Test name" autoCorrect={false} />
-          <Text style={[styles.label, { color: c.text2 }]}>Input (one value per line)</Text>
+          <Text style={[styles.label, { color: c.text2 }]}>{tx('Name')}</Text>
+          <TextInput value={t.name} onChangeText={(name) => onPatch({ name })} style={[box, { minHeight: 42 }]} accessibilityLabel={tx('Test name')} autoCorrect={false} />
+          <Text style={[styles.label, { color: c.text2 }]}>{tx('Input (one value per line)')}</Text>
           <TextInput value={t.input} onChangeText={(input) => onPatch({ input })} multiline textAlignVertical="top" autoCapitalize="none" autoCorrect={false}
-            style={box} accessibilityLabel="Test input" placeholder="One value per line" placeholderTextColor={c.muted} />
-          <Text style={[styles.label, { color: c.text2 }]}>Expected output</Text>
+            style={box} accessibilityLabel={tx('Test input')} placeholder={tx('One value per line')} placeholderTextColor={c.muted} />
+          <Text style={[styles.label, { color: c.text2 }]}>{tx('Expected output')}</Text>
           <TextInput value={t.expected} onChangeText={(expected) => onPatch({ expected, review: false })} multiline textAlignVertical="top" autoCapitalize="none" autoCorrect={false}
-            style={box} accessibilityLabel="Expected output" placeholder="Exactly what the program should print" placeholderTextColor={c.muted} />
+            style={box} accessibilityLabel={tx('Expected output')} placeholder={tx('Exactly what the program should print')} placeholderTextColor={c.muted} />
 
           {r?.out !== undefined && r.verdict !== 'running' && (
             <View>

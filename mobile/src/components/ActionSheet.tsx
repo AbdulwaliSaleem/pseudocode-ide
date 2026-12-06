@@ -8,15 +8,17 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/state/SettingsProvider';
+import { useT } from '@/i18n';
 
 export type SheetAction = { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; hint?: string; onPress: () => void };
 
 export function ActionSheet({ visible, onClose, title, actions }: { visible: boolean; onClose: () => void; title: string; actions: SheetAction[] }) {
+  const t = useT();
   const c = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close menu">
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={t('Close menu')}>
         <Pressable style={[styles.sheet, { backgroundColor: c.panel, borderColor: c.line, paddingBottom: insets.bottom + 8 }]} onPress={() => {}}>
           <View style={[styles.grip, { backgroundColor: c.line2 }]} />
           <Text style={[styles.title, { color: c.muted }]}>{title}</Text>

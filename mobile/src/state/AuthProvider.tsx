@@ -9,6 +9,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { SITE_URL } from '@/lib/config';
 import { cancelAllDueReminders } from '@/lib/reminders';
 import { getSupabase } from '@/lib/supabase';
+import { tr } from '@/i18n';
 
 export type Profile = {
   id: string;
@@ -67,18 +68,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [sb, session]);
 
   const signIn = useCallback(async (login: string, password: string): Promise<string | null> => {
-    if (!sb) return "Sign-in isn't available right now. Check your internet connection.";
+    if (!sb) return tr("Sign-in isn't available right now. Check your internet connection.");
     let email = login.trim();
     if (!email.includes('@')) {
       const r = await sb.rpc('email_for_login', { p_login: email, p_password: password });
-      if (r.error) return 'Sign in with your email for now.';
-      if (!r.data) return 'Wrong username or password.';
+      if (r.error) return tr('Sign in with your email for now.');
+      if (!r.data) return tr('Wrong username or password.');
       email = r.data as string;
     }
     const { error } = await sb.auth.signInWithPassword({ email, password });
     if (!error) return null;
-    if (/confirm/i.test(error.message)) return 'Please confirm your email first: open the link we sent you.';
-    if (/invalid/i.test(error.message)) return 'That email/username or password is wrong.';
+    if (/confirm/i.test(error.message)) return tr('Please confirm your email first: open the link we sent you.');
+    if (/invalid/i.test(error.message)) return tr('That email/username or password is wrong.');
     return error.message;
   }, [sb]);
 
@@ -88,7 +89,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!sb) return { error: "Accounts aren't reachable right now. Check your internet connection.", needsConfirm: false };
     const username = f.username.trim().toLowerCase();
     const free = await sb.rpc('username_available', { p_username: username });
-    if (!free.error && free.data === false) return { error: 'That username is taken. Try another one.', needsConfirm: false };
+    if (!free.error && free.data === false) return { error: tr('That username is taken. Try another one.'), needsConfirm: false };
     const first = f.first.trim(), last = f.last.trim();
     const { data, error } = await sb.auth.signUp({
       email: f.email.trim(), password: f.password,
@@ -97,13 +98,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         data: { first_name: first, last_name: last, full_name: `${first} ${last}`.trim(), username, country: f.country, role: f.role },
       },
     });
-    if (error) return { error: /registered|exists/i.test(error.message) ? 'There is already an account with that email. Sign in instead.' : error.message, needsConfirm: false };
+    if (error) return { error: /registered|exists/i.test(error.message) ? tr('There is already an account with that email. Sign in instead.') : error.message, needsConfirm: false };
     return { error: null, needsConfirm: !data.session };
   }, [sb]);
 
   /** Emails a reset link. The link opens the website, where the new password is chosen. */
   const resetPassword = useCallback(async (email: string): Promise<string | null> => {
-    if (!sb) return "Accounts aren't reachable right now. Check your internet connection.";
+    if (!sb) return tr("Accounts aren't reachable right now. Check your internet connection.");
     const { error } = await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: SITE_URL });
     return error ? error.message : null;
   }, [sb]);
@@ -111,7 +112,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = useCallback(async () => { await sb?.auth.signOut(); cancelAllDueReminders(); }, [sb]);
 
   const deleteAccount = useCallback(async (): Promise<string | null> => {
-    if (!sb) return "Can't reach the server. Check your internet connection.";
+    if (!sb) return tr("Can't reach the server. Check your internet connection.");
     const { error } = await sb.rpc('delete_my_account');
     if (error) return error.message;
     await sb.auth.signOut({ scope: 'local' }).catch(() => {});

@@ -17,8 +17,10 @@ import { goToCodeLine } from '@/nav/pendingLine';
 import { usePrograms } from '@/state/ProgramsProvider';
 import { useProgress } from '@/state/ProgressProvider';
 import { useTheme } from '@/state/SettingsProvider';
+import { useT } from '@/i18n';
 
 export default function FlowchartScreen() {
+  const tx = useT();
   const c = useTheme();
   const navigation = useNavigation();
   const { current } = usePrograms();
@@ -34,12 +36,12 @@ export default function FlowchartScreen() {
     navigation.setOptions({
       title: `Flowchart · ${current?.name ?? ''}`,
       headerRight: ready ? () => (
-        <Pressable onPress={() => view.current?.injectJavaScript('makePng()')} hitSlop={8} style={styles.headBtn} accessibilityLabel="Share the flowchart as a picture">
+        <Pressable onPress={() => view.current?.injectJavaScript('makePng()')} hitSlop={8} style={styles.headBtn} accessibilityLabel={tx('Share the flowchart as a picture')}>
           <Ionicons name="share-outline" size={22} color={c.accent} />
         </Pressable>
       ) : undefined,
     });
-  }, [navigation, current?.name, ready, c.accent]);
+  }, [navigation, current?.name, ready, c.accent, tx]);
 
   useEffect(() => { if (ready) bump('flows'); }, [ready, bump]);
 
@@ -56,9 +58,9 @@ export default function FlowchartScreen() {
         if (f.exists) f.delete();
         f.create();
         f.write(m.data.replace(/^data:image\/png;base64,/, ''), { encoding: 'base64' });
-        await Sharing.shareAsync(f.uri, { mimeType: 'image/png', dialogTitle: 'Share flowchart' });
+        await Sharing.shareAsync(f.uri, { mimeType: 'image/png', dialogTitle: tx('Share flowchart') });
       } catch (e) {
-        Alert.alert("Couldn't share the flowchart", (e as Error).message);
+        Alert.alert(tx("Couldn't share the flowchart"), (e as Error).message);
       }
     }
   };
@@ -67,11 +69,11 @@ export default function FlowchartScreen() {
     return (
       <View style={[styles.center, { backgroundColor: c.bg }]}>
         <Ionicons name="git-network-outline" size={40} color={c.muted} />
-        <Text style={[styles.h, { color: c.text }]}>Fix the errors first</Text>
+        <Text style={[styles.h, { color: c.text }]}>{tx('Fix the errors first')}</Text>
         <Text style={{ color: c.text2, textAlign: 'center', fontSize: 15, lineHeight: 22 }}>
           {`${error.line ? `Line ${error.line}: ` : ''}${error.message}`}
         </Text>
-        {!!error.line && <Button label={`Show line ${error.line}`} kind="accent" onPress={() => goToCodeLine(error.line)} />}
+        {!!error.line && <Button label={tx('Show line {n}', { n: error.line })} kind="accent" onPress={() => goToCodeLine(error.line)} />}
       </View>
     );
   }
@@ -80,14 +82,14 @@ export default function FlowchartScreen() {
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <HtmlView ref={view} html={html} onMessage={onMessage} backgroundColor={c.bg} />
       <View style={[styles.tools, { backgroundColor: c.panel, borderTopColor: c.line }]}>
-        <Text style={{ color: c.muted, fontSize: 13, flex: 1 }}>Pinch to zoom · tap a shape to see its line</Text>
-        <Pressable onPress={() => view.current?.injectJavaScript('zoomBy(0.8)')} style={[styles.tool, { borderColor: c.line2 }]} accessibilityLabel="Zoom out">
+        <Text style={{ color: c.muted, fontSize: 13, flex: 1 }}>{tx('Pinch to zoom · tap a shape to see its line')}</Text>
+        <Pressable onPress={() => view.current?.injectJavaScript('zoomBy(0.8)')} style={[styles.tool, { borderColor: c.line2 }]} accessibilityLabel={tx('Zoom out')}>
           <Ionicons name="remove" size={20} color={c.text} />
         </Pressable>
-        <Pressable onPress={() => view.current?.injectJavaScript('fit()')} style={[styles.tool, { borderColor: c.line2 }]} accessibilityLabel="Fit to screen">
+        <Pressable onPress={() => view.current?.injectJavaScript('fit()')} style={[styles.tool, { borderColor: c.line2 }]} accessibilityLabel={tx('Fit to screen')}>
           <Ionicons name="scan-outline" size={19} color={c.text} />
         </Pressable>
-        <Pressable onPress={() => view.current?.injectJavaScript('zoomBy(1.25)')} style={[styles.tool, { borderColor: c.line2 }]} accessibilityLabel="Zoom in">
+        <Pressable onPress={() => view.current?.injectJavaScript('zoomBy(1.25)')} style={[styles.tool, { borderColor: c.line2 }]} accessibilityLabel={tx('Zoom in')}>
           <Ionicons name="add" size={20} color={c.text} />
         </Pressable>
       </View>

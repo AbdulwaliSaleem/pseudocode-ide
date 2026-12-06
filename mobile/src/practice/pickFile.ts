@@ -9,6 +9,7 @@ import { File } from 'expo-file-system';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
+import { tr } from '@/i18n';
 
 export type Picked = { name: string; mime: string; data: string };
 /** The server's limit on the base64 text of both files together (api/buddy.js). */
@@ -16,7 +17,7 @@ export const MAX_B64 = 4_000_000;
 
 async function shrink(uri: string, width: number, name: string): Promise<Picked> {
   const r = await manipulateAsync(uri, width > 1600 ? [{ resize: { width: 1600 } }] : [], { compress: 0.7, format: SaveFormat.JPEG, base64: true });
-  if (!r.base64) throw new Error("Couldn't read that photo.");
+  if (!r.base64) throw new Error(tr("Couldn't read that photo."));
   return { name, mime: 'image/jpeg', data: r.base64 };
 }
 
@@ -24,7 +25,7 @@ async function shrink(uri: string, width: number, name: string): Promise<Picked>
 export async function pickPhoto(from: 'camera' | 'library'): Promise<Picked | null> {
   if (from === 'camera') {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) throw new Error('To take a photo, allow PseudoIDE to use the camera in your phone settings. Or choose a photo instead.');
+    if (!perm.granted) throw new Error(tr('To take a photo, allow PseudoIDE to use the camera in your phone settings. Or choose a photo instead.'));
   }
   const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, allowsEditing: from === 'camera' };
   const r = from === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
@@ -39,8 +40,8 @@ export async function pickDocument(): Promise<Picked | null> {
   const a = r.assets[0];
   const mime = a.mimeType || (/\.pdf$/i.test(a.name) ? 'application/pdf' : 'image/jpeg');
   if (mime.startsWith('image/')) return shrink(a.uri, 4000, a.name);
-  if (mime !== 'application/pdf') throw new Error('Choose a PDF or a photo.');
-  if ((a.size ?? 0) > 2_900_000) throw new Error('That PDF is over 3 MB. Try a single page, or take a photo of the question instead.');
+  if (mime !== 'application/pdf') throw new Error(tr('Choose a PDF or a photo.'));
+  if ((a.size ?? 0) > 2_900_000) throw new Error(tr('That PDF is over 3 MB. Try a single page, or take a photo of the question instead.'));
   return { name: a.name, mime, data: Platform.OS === 'web' ? await webBase64(a.uri) : await new File(a.uri).base64() };
 }
 
@@ -50,7 +51,7 @@ async function webBase64(uri: string): Promise<string> {
   return new Promise((res, rej) => {
     const r = new FileReader();
     r.onload = () => res(String(r.result).split(',')[1] ?? '');
-    r.onerror = () => rej(new Error("Couldn't read that file."));
+    r.onerror = () => rej(new Error(tr("Couldn't read that file.")));
     r.readAsDataURL(blob);
   });
 }

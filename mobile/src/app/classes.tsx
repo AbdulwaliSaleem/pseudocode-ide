@@ -24,10 +24,12 @@ import { usePrograms } from '@/state/ProgramsProvider';
 import { useSettings } from '@/state/SettingsProvider';
 import { tid } from '@/tests/types';
 import { MONO, type Palette } from '@/theme/colors';
+import { useT } from '@/i18n';
 
 type Screen = { v: 'home' } | { v: 'class'; cls: ClassRow } | { v: 'new'; cls: ClassRow } | { v: 'assign'; cls: ClassRow; a: Assignment; members: Member[] };
 
 export default function ClassesScreen() {
+  const tx = useT();
   const { colors: c } = useSettings();
   const { session, profile } = useAuth();
   const navigation = useNavigation();
@@ -35,23 +37,23 @@ export default function ClassesScreen() {
   const teacher = profile?.role === 'teacher';
 
   useLayoutEffect(() => {
-    const title = view.v === 'home' ? 'My classes' : view.v === 'new' ? 'New task' : view.v === 'assign' ? view.a.title : view.cls.name;
+    const title = view.v === 'home' ? tx('My classes') : view.v === 'new' ? tx('New task') : view.v === 'assign' ? view.a.title : view.cls.name;
     navigation.setOptions({
       title,
       headerLeft: view.v === 'home' ? undefined : () => (
-        <Pressable onPress={() => setView(view.v === 'class' ? { v: 'home' } : { v: 'class', cls: view.cls })} hitSlop={8} accessibilityLabel="Back"
+        <Pressable onPress={() => setView(view.v === 'class' ? { v: 'home' } : { v: 'class', cls: view.cls })} hitSlop={8} accessibilityLabel={tx('Back')}
           style={{ minWidth: 44, minHeight: 44, justifyContent: 'center' }}>
           <Ionicons name="arrow-back" size={24} color={c.text} />
         </Pressable>
       ),
     });
-  }, [navigation, view, c.text]);
+  }, [navigation, view, c.text, tx]);
 
   if (!session) {
     return (
       <View style={{ flex: 1, backgroundColor: c.bg, padding: 16, gap: 12 }}>
-        <Text style={{ color: c.text2, lineHeight: 21 }}>Sign in on the Account tab to join a class or, as a teacher, to make one.</Text>
-        <Button label="Go to Account" kind="accent" onPress={() => { router.back(); router.navigate('/account'); }} />
+        <Text style={{ color: c.text2, lineHeight: 21 }}>{tx('Sign in on the Account tab to join a class or, as a teacher, to make one.')}</Text>
+        <Button label={tx('Go to Account')} kind="accent" onPress={() => { router.back(); router.navigate('/account'); }} />
       </View>
     );
   }
@@ -104,6 +106,7 @@ function Pill({ c, text, tone }: { c: Palette; text: string; tone: 'ok' | 'part'
 
 // ------------------------------------------------------------------ student
 function StudentHome({ userId, c }: { userId: string; c: Palette }) {
+  const tx = useT();
   const load = useCallback(() => studentHome(userId), [userId]);
   const { data, error, refreshing, reload } = useLoad(load);
   const { create } = usePrograms();
@@ -124,9 +127,9 @@ function StudentHome({ userId, c }: { userId: string; c: Palette }) {
     try { const r = await joinClass(code.trim()); setMsg({ text: `Joined ${r.name}` }); setCode(''); reload(); } catch (e) { setMsg({ text: (e as Error).message, bad: true }); }
     setBusy(false);
   };
-  const leave = (cls: ClassRow) => Alert.alert(`Leave ${cls.name}?`, 'You can join again with the code.', [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Leave', style: 'destructive', onPress: async () => { try { await leaveClass(cls.id, userId); reload(); } catch (e) { Alert.alert((e as Error).message); } } },
+  const leave = (cls: ClassRow) => Alert.alert(tx('Leave {name}?', { name: cls.name }), tx('You can join again with the code.'), [
+    { text: tx('Cancel'), style: 'cancel' },
+    { text: tx('Leave'), style: 'destructive', onPress: async () => { try { await leaveClass(cls.id, userId); reload(); } catch (e) { Alert.alert((e as Error).message); } } },
   ]);
   const start = (a: Assignment) => {
     create({
@@ -140,16 +143,16 @@ function StudentHome({ userId, c }: { userId: string; c: Palette }) {
 
   return (
     <Wrap c={c} refreshing={refreshing} onRefresh={reload}>
-      <Text style={{ color: c.text2, lineHeight: 20 }}>Join a class with the code from your teacher. Your tasks appear here.</Text>
+      <Text style={{ color: c.text2, lineHeight: 20 }}>{tx('Join a class with the code from your teacher. Your tasks appear here.')}</Text>
       <View style={styles.row}>
-        <TextInput value={code} onChangeText={(v) => setCode(v.toUpperCase())} placeholder="Class code, e.g. 4F7A2C" placeholderTextColor={c.muted}
-          autoCapitalize="characters" autoCorrect={false} maxLength={12} onSubmitEditing={join} accessibilityLabel="Class code"
+        <TextInput value={code} onChangeText={(v) => setCode(v.toUpperCase())} placeholder={tx('Class code, e.g. 4F7A2C')} placeholderTextColor={c.muted}
+          autoCapitalize="characters" autoCorrect={false} maxLength={12} onSubmitEditing={join} accessibilityLabel={tx('Class code')}
           style={[styles.input, { color: c.text, borderColor: c.line2, backgroundColor: c.panel, fontFamily: MONO }]} />
-        <Button label="Join" kind="accent" busy={busy} onPress={join} />
+        <Button label={tx('Join')} kind="accent" busy={busy} onPress={join} />
       </View>
       {msg && <Text style={{ color: msg.bad ? c.err : c.ok, fontWeight: '600' }}>{msg.text}</Text>}
       <Status c={c} error={error} loading={!data} />
-      {data && !data.classes.length && <Text style={[styles.empty, { color: c.text2, borderColor: c.line }]}>You haven&apos;t joined a class yet. Ask your teacher for the class code.</Text>}
+      {data && !data.classes.length && <Text style={[styles.empty, { color: c.text2, borderColor: c.line }]}>{tx('You haven\'t joined a class yet. Ask your teacher for the class code.')}</Text>}
       {data?.classes.map((cls) => {
         const list = data.assignments.filter((a) => a.class_id === cls.id);
         return (
@@ -160,10 +163,10 @@ function StudentHome({ userId, c }: { userId: string; c: Palette }) {
                 {!!cls.teacher && <Text style={{ color: c.muted, fontSize: 12.5 }}>with {cls.teacher}</Text>}
               </View>
               <Pressable onPress={() => leave(cls)} hitSlop={8} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
-                <Text style={{ color: c.err, fontWeight: '600' }}>Leave</Text>
+                <Text style={{ color: c.err, fontWeight: '600' }}>{tx('Leave')}</Text>
               </Pressable>
             </View>
-            {!list.length && <Text style={{ color: c.muted }}>No tasks yet.</Text>}
+            {!list.length && <Text style={{ color: c.muted }}>{tx('No tasks yet.')}</Text>}
             {list.map((a) => {
               const s = data.mine.get(a.id);
               const late = !!a.due_at && !s && new Date(a.due_at) < new Date();
@@ -174,9 +177,9 @@ function StudentHome({ userId, c }: { userId: string; c: Palette }) {
                   <View style={[styles.row, { marginTop: 6 }]}>
                     <View style={{ flex: 1, alignItems: 'flex-start' }}>
                       <Pill c={c} tone={s ? (s.total && s.passed === s.total ? 'ok' : 'part') : late ? 'bad' : 'none'}
-                        text={s ? `Handed in${s.total ? ` · ${s.passed}/${s.total} tests` : ''}${s.out_of ? ` · ${+(s.score ?? 0)}/${+s.out_of}` : ''}` : late ? 'Late' : 'To do'} />
+                        text={s ? `${tx('Handed in')}${s.total ? ` · ${tx('{n}/{total} tests', { n: s.passed, total: s.total })}` : ''}${s.out_of ? ` · ${+(s.score ?? 0)}/${+s.out_of}` : ''}` : late ? tx('Late') : tx('To do')} />
                     </View>
-                    <Button small label={s ? 'Open again' : 'Start'} kind={s ? 'plain' : 'accent'} onPress={() => start(a)} />
+                    <Button small label={s ? tx('Open again') : tx('Start')} kind={s ? 'plain' : 'accent'} onPress={() => start(a)} />
                   </View>
                 </View>
               );
@@ -190,6 +193,7 @@ function StudentHome({ userId, c }: { userId: string; c: Palette }) {
 
 // ------------------------------------------------------------------ teacher
 function TeacherHome({ c, userId, onOpen }: { c: Palette; userId: string; onOpen: (cls: ClassRow) => void }) {
+  const tx = useT();
   const { data, error, refreshing, reload } = useLoad(teacherClasses);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -202,15 +206,15 @@ function TeacherHome({ c, userId, onOpen }: { c: Palette; userId: string; onOpen
   };
   return (
     <Wrap c={c} refreshing={refreshing} onRefresh={reload}>
-      <Text style={{ color: c.text2, lineHeight: 20 }}>Create a class, share its code with your students, then set tasks.</Text>
+      <Text style={{ color: c.text2, lineHeight: 20 }}>{tx('Create a class, share its code with your students, then set tasks.')}</Text>
       <View style={styles.row}>
-        <TextInput value={name} onChangeText={setName} placeholder="New class name, e.g. Year 10 CS" placeholderTextColor={c.muted} maxLength={80}
-          onSubmitEditing={make} accessibilityLabel="New class name" style={[styles.input, { color: c.text, borderColor: c.line2, backgroundColor: c.panel }]} />
-        <Button label="Create" kind="accent" busy={busy} onPress={make} />
+        <TextInput value={name} onChangeText={setName} placeholder={tx('New class name, e.g. Year 10 CS')} placeholderTextColor={c.muted} maxLength={80}
+          onSubmitEditing={make} accessibilityLabel={tx('New class name')} style={[styles.input, { color: c.text, borderColor: c.line2, backgroundColor: c.panel }]} />
+        <Button label={tx('Create')} kind="accent" busy={busy} onPress={make} />
       </View>
       {!!msg && <Text style={{ color: c.err }}>{msg}</Text>}
       <Status c={c} error={error} loading={!data} />
-      {data && !data.length && <Text style={[styles.empty, { color: c.text2, borderColor: c.line }]}>No classes yet. Create your first one above.</Text>}
+      {data && !data.length && <Text style={[styles.empty, { color: c.text2, borderColor: c.line }]}>{tx('No classes yet. Create your first one above.')}</Text>}
       {data?.map((cls) => (
         <Pressable key={cls.id} onPress={() => onOpen(cls)} accessibilityRole="button" style={[styles.card, styles.row, { borderColor: c.line, backgroundColor: c.panel }]}>
           <View style={{ flex: 1 }}>
@@ -225,31 +229,32 @@ function TeacherHome({ c, userId, onOpen }: { c: Palette; userId: string; onOpen
 }
 
 function ClassView({ c, cls, onNew, onAssign, onDeleted }: { c: Palette; cls: ClassRow; onNew: () => void; onAssign: (a: Assignment, m: Member[]) => void; onDeleted: () => void }) {
+  const tx = useT();
   const load = useCallback(() => classDetail(cls.id), [cls.id]);
   const { data, error, refreshing, reload } = useLoad(load);
   const [copied, setCopied] = useState(false);
   const n = data?.members.length ?? 0;
-  const remove = (m: Member) => Alert.alert(`Remove ${m.name}?`, 'Their handed-in work stays until you delete the task.', [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Remove', style: 'destructive', onPress: async () => { try { await removeStudent(cls.id, m.student_id); reload(); } catch (e) { Alert.alert((e as Error).message); } } },
+  const remove = (m: Member) => Alert.alert(tx('Remove {name}?', { name: m.name }), tx('Their handed-in work stays until you delete the task.'), [
+    { text: tx('Cancel'), style: 'cancel' },
+    { text: tx('Remove'), style: 'destructive', onPress: async () => { try { await removeStudent(cls.id, m.student_id); reload(); } catch (e) { Alert.alert((e as Error).message); } } },
   ]);
-  const del = () => Alert.alert(`Delete "${cls.name}"?`, "This removes its tasks and everything handed in. It can't be undone.", [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Delete', style: 'destructive', onPress: async () => { try { await deleteClass(cls.id); onDeleted(); } catch (e) { Alert.alert((e as Error).message); } } },
+  const del = () => Alert.alert(tx('Delete "{name}"?', { name: cls.name }), tx("This removes its tasks and everything handed in. It can't be undone."), [
+    { text: tx('Cancel'), style: 'cancel' },
+    { text: tx('Delete'), style: 'destructive', onPress: async () => { try { await deleteClass(cls.id); onDeleted(); } catch (e) { Alert.alert((e as Error).message); } } },
   ]);
   return (
     <Wrap c={c} refreshing={refreshing} onRefresh={reload}>
       <View style={[styles.card, styles.row, { borderColor: c.accent, backgroundColor: c.accentSoft }]}>
-        <Text style={{ color: c.text, flex: 1 }}>Students join with the code</Text>
+        <Text style={{ color: c.text, flex: 1 }}>{tx('Students join with the code')}</Text>
         <Text style={[styles.code, { color: c.accent, borderColor: c.accent, fontSize: 17 }]} selectable>{cls.join_code}</Text>
         <Button small label={copied ? 'Copied' : 'Copy'} onPress={() => { Clipboard.setStringAsync(cls.join_code ?? ''); setCopied(true); }} />
       </View>
       <View style={styles.row}>
-        <Text style={[styles.h, { color: c.text, flex: 1 }]}>Tasks</Text>
-        <Button small kind="accent" label="New task" icon={<Ionicons name="add" size={16} color={c.onAccent} />} onPress={onNew} />
+        <Text style={[styles.h, { color: c.text, flex: 1 }]}>{tx('Tasks')}</Text>
+        <Button small kind="accent" label={tx('New task')} icon={<Ionicons name="add" size={16} color={c.onAccent} />} onPress={onNew} />
       </View>
       <Status c={c} error={error} loading={!data} />
-      {data && !data.assignments.length && <Text style={[styles.empty, { color: c.text2, borderColor: c.line }]}>No tasks yet. Open a question and its tests on the Code tab (a practice question works well), then tap New task.</Text>}
+      {data && !data.assignments.length && <Text style={[styles.empty, { color: c.text2, borderColor: c.line }]}>{tx('No tasks yet. Open a question and its tests on the Code tab (a practice question works well), then tap New task.')}</Text>}
       {data?.assignments.map((a) => (
         <Pressable key={a.id} onPress={() => onAssign(a, data.members)} accessibilityRole="button" style={[styles.card, { borderColor: c.line, backgroundColor: c.panel }]}>
           <Text style={{ color: c.text, fontWeight: '700', fontSize: 15 }}>{a.title}</Text>
@@ -266,12 +271,12 @@ function ClassView({ c, cls, onNew, onAssign, onDeleted }: { c: Palette; cls: Cl
             {!!m.email && <Text style={{ color: c.muted, fontSize: 12.5 }}>{m.email}</Text>}
           </View>
           <Pressable onPress={() => remove(m)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Remove ${m.name} from the class`} style={{ minHeight: 44, justifyContent: 'center' }}>
-            <Text style={{ color: c.err, fontWeight: '600' }}>Remove</Text>
+            <Text style={{ color: c.err, fontWeight: '600' }}>{tx('Remove')}</Text>
           </Pressable>
         </View>
       ))}
       <Pressable onPress={del} accessibilityRole="button" style={{ alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center' }}>
-        <Text style={{ color: c.err, fontWeight: '600' }}>Delete this class</Text>
+        <Text style={{ color: c.err, fontWeight: '600' }}>{tx('Delete this class')}</Text>
       </Pressable>
     </Wrap>
   );
@@ -284,6 +289,7 @@ const parseScheme = (text: string) => text.split('\n').map((l) => l.trim()).filt
 });
 
 function NewTask({ c, cls, onDone }: { c: Palette; cls: ClassRow; onDone: () => void }) {
+  const tx = useT();
   const { current } = usePrograms();
   const task = current?.task;
   const tests = (current?.tests ?? []).map((t) => ({ name: t.name, input: t.input, expected: t.expected }));
@@ -297,38 +303,38 @@ function NewTask({ c, cls, onDone }: { c: Palette; cls: ClassRow; onDone: () => 
   const box = [styles.box, { color: c.text, borderColor: c.line2, backgroundColor: c.panel }];
 
   const save = async () => {
-    if (!title.trim()) { setMsg('Give the task a title.'); return; }
+    if (!title.trim()) { setMsg(tx('Give the task a title.')); return; }
     setBusy(true);
     try {
       let due: string | null = null;
       if (days !== null) { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(23, 59, 0, 0); due = d.toISOString(); }
       await createAssignment({ class_id: cls.id, title: title.trim(), question, starter, tests, mark_scheme: parseScheme(ms), due_at: due });
-      Alert.alert('Task set', `Your students in ${cls.name} can start it now.`);
+      Alert.alert(tx('Task set'), tx('Your students in {name} can start it now.', { name: cls.name }));
       onDone();
     } catch (e) { setMsg((e as Error).message); }
     setBusy(false);
   };
   return (
     <Wrap c={c} refreshing={false} onRefresh={() => {}}>
-      <Text style={{ color: c.text2, lineHeight: 20 }}>Students get the question, the starter code and the tests. With a mark scheme, the AI also marks their answer.</Text>
-      <Text style={[styles.label, { color: c.text2 }]}>Title</Text>
-      <TextInput value={title} onChangeText={setTitle} maxLength={120} style={[box, { minHeight: 44 }]} accessibilityLabel="Title" />
-      <Text style={[styles.label, { color: c.text2 }]}>Question (Markdown)</Text>
-      <TextInput value={question} onChangeText={setQuestion} multiline maxLength={20000} textAlignVertical="top" style={[box, { minHeight: 140 }]} accessibilityLabel="Question"
-        placeholder="Write the question here" placeholderTextColor={c.muted} />
-      <Text style={[styles.label, { color: c.text2 }]}>Starter code</Text>
+      <Text style={{ color: c.text2, lineHeight: 20 }}>{tx('Students get the question, the starter code and the tests. With a mark scheme, the AI also marks their answer.')}</Text>
+      <Text style={[styles.label, { color: c.text2 }]}>{tx('Title')}</Text>
+      <TextInput value={title} onChangeText={setTitle} maxLength={120} style={[box, { minHeight: 44 }]} accessibilityLabel={tx('Title')} />
+      <Text style={[styles.label, { color: c.text2 }]}>{tx('Question (Markdown)')}</Text>
+      <TextInput value={question} onChangeText={setQuestion} multiline maxLength={20000} textAlignVertical="top" style={[box, { minHeight: 140 }]} accessibilityLabel={tx('Question')}
+        placeholder={tx('Write the question here')} placeholderTextColor={c.muted} />
+      <Text style={[styles.label, { color: c.text2 }]}>{tx('Starter code')}</Text>
       <TextInput value={starter} onChangeText={setStarter} multiline maxLength={20000} textAlignVertical="top" autoCapitalize="none" autoCorrect={false}
-        style={[box, { minHeight: 80, fontFamily: MONO }]} accessibilityLabel="Starter code" />
-      <Text style={[styles.label, { color: c.text2 }]}>Tests</Text>
+        style={[box, { minHeight: 80, fontFamily: MONO }]} accessibilityLabel={tx('Starter code')} />
+      <Text style={[styles.label, { color: c.text2 }]}>{tx('Tests')}</Text>
       <Text style={{ color: c.text, lineHeight: 20 }}>
         {tests.length ? `The ${tests.length} tests of ${current?.name} will be used (${tests.map((t) => t.name).join(', ')}).` : `${current?.name ?? 'The open program'} has no tests, so this task will have none. Add tests from ⋯ → Tests first if you want answers checked automatically.`}
       </Text>
-      <Text style={[styles.label, { color: c.text2 }]}>Mark scheme (optional, one point per line, marks in brackets)</Text>
-      <TextInput value={ms} onChangeText={setMs} multiline maxLength={10000} textAlignVertical="top" style={[box, { minHeight: 100 }]} accessibilityLabel="Mark scheme"
+      <Text style={[styles.label, { color: c.text2 }]}>{tx('Mark scheme (optional, one point per line, marks in brackets)')}</Text>
+      <TextInput value={ms} onChangeText={setMs} multiline maxLength={10000} textAlignVertical="top" style={[box, { minHeight: 100 }]} accessibilityLabel={tx('Mark scheme')}
         placeholder={'[1] Inputs the number of students\n[2] Uses a loop to total the marks'} placeholderTextColor={c.muted} />
-      <Text style={[styles.label, { color: c.text2 }]}>Due</Text>
+      <Text style={[styles.label, { color: c.text2 }]}>{tx('Due')}</Text>
       <View style={[styles.row, { flexWrap: 'wrap' }]}>
-        {([[null, 'No date'], [1, 'Tomorrow'], [3, 'In 3 days'], [7, 'In a week'], [14, 'In 2 weeks']] as [number | null, string][]).map(([d, l]) => (
+        {([[null, tx('No date')], [1, tx('Tomorrow')], [3, tx('In 3 days')], [7, tx('In a week')], [14, tx('In 2 weeks')]] as [number | null, string][]).map(([d, l]) => (
           <Pressable key={l} onPress={() => setDays(d)} accessibilityRole="radio" accessibilityState={{ selected: days === d }}
             style={[styles.chip, { borderColor: days === d ? c.accent : c.line2, backgroundColor: days === d ? c.accentSoft : c.panel }]}>
             <Text style={{ color: days === d ? c.accent : c.text, fontWeight: days === d ? '700' : '500' }}>{l}</Text>
@@ -336,12 +342,13 @@ function NewTask({ c, cls, onDone }: { c: Palette; cls: ClassRow; onDone: () => 
         ))}
       </View>
       {!!msg && <Text style={{ color: c.err, fontWeight: '600' }}>{msg}</Text>}
-      <Button label="Set the task" kind="accent" busy={busy} onPress={save} />
+      <Button label={tx('Set the task')} kind="accent" busy={busy} onPress={save} />
     </Wrap>
   );
 }
 
 function Results({ c, a, members, onDeleted }: { c: Palette; a: Assignment; members: Member[]; onDeleted: () => void }) {
+  const tx = useT();
   const load = useCallback(() => submissionsFor(a.id), [a.id]);
   const { data, error, refreshing, reload } = useLoad(load);
   const { create } = usePrograms();
@@ -350,9 +357,9 @@ function Results({ c, a, members, onDeleted }: { c: Palette; a: Assignment; memb
   const avg = done ? Math.round((data as Submission[]).reduce((t, s) => t + (s.total ? s.passed / s.total : 0), 0) / done * 100) : 0;
   const scored = (data ?? []).filter((s) => s.out_of);
   const avgScore = scored.length ? Math.round(scored.reduce((t, s) => t + Number(s.score) / Number(s.out_of), 0) / scored.length * 100) : null;
-  const del = () => Alert.alert(`Delete "${a.title}"?`, "This deletes all the work handed in for it. It can't be undone.", [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Delete', style: 'destructive', onPress: async () => { try { await deleteAssignment(a.id); onDeleted(); } catch (e) { Alert.alert((e as Error).message); } } },
+  const del = () => Alert.alert(tx('Delete "{name}"?', { name: a.title }), tx("This deletes all the work handed in for it. It can't be undone."), [
+    { text: tx('Cancel'), style: 'cancel' },
+    { text: tx('Delete'), style: 'destructive', onPress: async () => { try { await deleteAssignment(a.id); onDeleted(); } catch (e) { Alert.alert((e as Error).message); } } },
   ]);
   const open = (m: Member, s: Submission) => {
     create({ name: `${slugName(m.name)}-${slugName(a.title)}.pseudo`, code: s.code ?? '', tests: a.tests.map((t) => ({ id: tid(), ...t })) });
@@ -364,7 +371,7 @@ function Results({ c, a, members, onDeleted }: { c: Palette; a: Assignment; memb
         {done} of {members.length} handed in{done && a.tests.length ? ` · average ${avg}% of tests passed` : ''}{avgScore != null ? ` · average mark ${avgScore}%` : ''}{a.due_at ? ` · due ${when(a.due_at)}` : ''}
       </Text>
       <Status c={c} error={error} loading={!data} />
-      {data && !members.length && <Text style={{ color: c.text2 }}>No students in this class yet.</Text>}
+      {data && !members.length && <Text style={{ color: c.text2 }}>{tx('No students in this class yet.')}</Text>}
       {data && members.map((m) => {
         const s = by.get(m.student_id);
         const all = !!s && !!s.total && s.passed === s.total;
@@ -376,16 +383,16 @@ function Results({ c, a, members, onDeleted }: { c: Palette; a: Assignment; memb
             </View>
             <View style={styles.row}>
               <View style={{ flex: 1, alignItems: 'flex-start' }}>
-                <Pill c={c} tone={!s ? 'none' : all ? 'ok' : s.passed ? 'part' : 'bad'} text={!s ? 'Not handed in' : s.total ? `${s.passed}/${s.total} tests` : 'Handed in'} />
+                <Pill c={c} tone={!s ? 'none' : all ? 'ok' : s.passed ? 'part' : 'bad'} text={!s ? tx('Not handed in') : s.total ? tx('{n}/{total} tests', { n: s.passed, total: s.total }) : tx('Handed in')} />
                 {s && <Text style={{ color: c.muted, fontSize: 12, marginTop: 4 }}>{when(s.updated_at)}</Text>}
               </View>
-              {s && <Button small label="Open code" onPress={() => open(m, s)} />}
+              {s && <Button small label={tx('Open code')} onPress={() => open(m, s)} />}
             </View>
           </View>
         );
       })}
       <Pressable onPress={del} accessibilityRole="button" style={{ alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center' }}>
-        <Text style={{ color: c.err, fontWeight: '600' }}>Delete this task</Text>
+        <Text style={{ color: c.err, fontWeight: '600' }}>{tx('Delete this task')}</Text>
       </Pressable>
     </Wrap>
   );

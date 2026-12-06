@@ -38,7 +38,7 @@ Keep this current: move items to Done when they ship, and add limitations you di
    chat only). Done 2026-12-05: Buddy tab with AI answers and all website themes; practice questions, marking and past papers.
 7. Done 2026-12-06: Files screen, share programs, "Report a problem" and "Rate the app".
 8. Done 2026-12-05: exam mode, flowcharts (reusing `js/flowchart.js`), debugger and trace table.
-9. Urdu translation. Done 2026-12-06: notifications (reminders), tablet two-pane layout.
+9. Done 2026-12-06: notifications (reminders), tablet two-pane layout, Urdu translation.
 
 ## Known limitations
 

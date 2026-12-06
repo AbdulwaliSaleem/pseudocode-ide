@@ -126,6 +126,9 @@ mobile/
 - Privacy: never send user code, input or output to Sentry or anywhere else. If you add any SDK or data flow, update
   `../privacy.html`, `docs/DATA-SAFETY.md` and the Play form together.
 - Copy for students: short, plain, friendly English, the same voice as the website. Error text comes from the engine.
+- **Every new piece of wording goes through the translator**: `const t = useT()` then `t('Text')` (or `tr('Text')` outside
+  components), and add its Urdu to `src/i18n/ur.ts`. `npm run test:editor` fails if you forget. Use `{name}` placeholders,
+  never glue translated pieces together. New screens: also add `READABLE` to the scroll content (tablets).
 - TypeScript strict, `npm run lint` clean (the React Compiler lint rules are on: no ref writes during render,
   no synchronous setState in effects).
 - Keep the website working: `mobile/` is excluded from Vercel by `../.vercelignore`. Don't change root files
@@ -170,6 +173,7 @@ the box stays above the keyboard on edge-to-edge Android.
 
 ## Change log
 
+- 2026-12-06: Urdu: `src/i18n/` (`useT()` in components, `tr()` elsewhere; English text is the key; `ur.ts`), `settings.language` + `lang` from SettingsProvider (expo-localization for 'system'), picker in Settings and the welcome tour. `scripts/i18n-keys.js` lists wrapped strings; `test:editor` checks each has Urdu with the same `{placeholders}`.
 - 2026-12-06: Tablet layout: the Code tab builds `codePanel`/`inputPanel`/`outputPanel`/`debugPanel` and shows code + `side` pane when `wide` (width ≥ 760). Use `show(v)` (not `setView`) to switch panes. New screens: add `READABLE` to the ScrollView/FlatList `contentContainerStyle`. `orientation` stays portrait, but Android 16 ignores that on tablets, so the wide layout covers landscape.
 - 2026-12-06: Reminders: `src/lib/reminders.ts` (expo-notifications, local only; ids `practice-daily` and `due-<assignmentId>`), `remindAt.ts` (tested), `useNotificationTaps.ts` (+ `.web.ts` no-op) opens `data.url`. Settings: `practiceReminder`, `reminderHour`, `dueReminders`. `app.json` expo-notifications plugin with `assets/notification-icon.png` (white on transparent). New native module: needs a new store build.
 - 2026-12-06: Anonymous usage counts: `src/lib/analytics.ts` (`track(name)`, once per name per launch, to Supabase `app_events`), switched by `settings.analytics` in SettingsProvider. New feature? Call `track('name')` (lower case and _ only) or `bump()`, which tracks too. Update DATA-SAFETY.md if what is sent changes.

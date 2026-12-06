@@ -11,6 +11,7 @@ import { useSettings } from '@/state/SettingsProvider';
 import { MONO, type Palette } from '@/theme/colors';
 
 import type { DebugState } from './types';
+import { useT } from '@/i18n';
 
 type Pane = 'vars' | 'trace' | 'disk';
 const MAX_ROWS = 300; // trace rows shown (the newest), so long loops stay smooth
@@ -22,8 +23,9 @@ const HIGHLIGHT = 'rgba(246,195,67,0.28)';
 
 export function DebugPanel({ s, onShowLine, onStart }: { s: DebugState; onShowLine: (line: number) => void; onStart: () => void }) {
   const { colors: c } = useSettings();
+  const tx = useT();
   const [pane, setPane] = useState<Pane>('vars');
-  const status = s.active ? (s.line ? `Paused on line ${s.line}` : 'Running…') : s.finished ? 'Finished' : 'Not started';
+  const status = s.active ? (s.line ? tx('Paused on line {n}', { n: s.line }) : tx('Running…')) : s.finished ? tx('Finished') : tx('Not started');
   return (
     <View style={{ flex: 1 }}>
       <View style={[styles.top, { borderBottomColor: c.line }]}>
@@ -32,9 +34,9 @@ export function DebugPanel({ s, onShowLine, onStart }: { s: DebugState; onShowLi
           value={pane}
           onChange={setPane}
           options={[
-            { value: 'vars', label: 'Variables' },
-            { value: 'trace', label: `Trace${s.rows.length ? ` (${s.rows.length})` : ''}` },
-            { value: 'disk', label: 'Disk' },
+            { value: 'vars', label: tx('Variables') },
+            { value: 'trace', label: `${tx('Trace')}${s.rows.length ? ` (${s.rows.length})` : ''}` },
+            { value: 'disk', label: tx('Disk') },
           ]}
         />
       </View>
@@ -51,6 +53,7 @@ function Empty({ c, children }: { c: Palette; children: React.ReactNode }) {
 }
 
 function Vars({ s, c, onStart }: { s: DebugState; c: Palette; onStart: () => void }) {
+  const tx = useT();
   const { view, prev } = s;
   const names = Object.keys(view.scal);
   const arrs = Object.keys(view.arrs);
@@ -64,7 +67,7 @@ function Vars({ s, c, onStart }: { s: DebugState; c: Palette; onStart: () => voi
         </Empty>
         {!s.active && (
           <Pressable onPress={onStart} accessibilityRole="button" style={[styles.start, { backgroundColor: c.accentBtn }]}>
-            <Text style={{ color: c.onAccent, fontWeight: '700', fontSize: 15 }}>🐞 Start debugging</Text>
+            <Text style={{ color: c.onAccent, fontWeight: '700', fontSize: 15 }}>{tx('🐞 Start debugging')}</Text>
           </Pressable>
         )}
       </ScrollView>
@@ -74,7 +77,7 @@ function Vars({ s, c, onStart }: { s: DebugState; c: Palette; onStart: () => voi
   return (
     <ScrollView contentContainerStyle={{ padding: 10, gap: 10 }}>
       {view.stack.length > 0 && (
-        <Text style={{ color: c.text2, fontSize: 12.5 }}>In {['Main program', ...view.stack].join(' › ')}</Text>
+        <Text style={{ color: c.text2, fontSize: 12.5 }}>{tx('In')} {[tx('Main program'), ...view.stack].join(' › ')}</Text>
       )}
       {names.length > 0 && (
         <View style={styles.scalWrap}>
@@ -140,6 +143,7 @@ function ArrayView({ name, a, pa, c }: { name: string; a: DbgArray; pa?: DbgArra
 }
 
 function Trace({ s, c, onShowLine }: { s: DebugState; c: Palette; onShowLine: (line: number) => void }) {
+  const tx = useT();
   const vRef = useRef<ScrollViewInstance>(null);
   if (!s.rows.length) {
     return (
@@ -160,7 +164,7 @@ function Trace({ s, c, onShowLine }: { s: DebugState; c: Palette; onShowLine: (l
       <ScrollView horizontal style={{ flex: 1 }}>
         <View>
           <View style={[styles.tr, { backgroundColor: c.panel2 }]}>
-            <Text style={[cellStyle, styles.th, { width: LINE_W, color: c.text2 }]}>Line</Text>
+            <Text style={[cellStyle, styles.th, { width: LINE_W, color: c.text2 }]}>{tx('Line')}</Text>
             {s.cols.map((k) => <Text key={k} numberOfLines={1} style={[cellStyle, styles.th, { width: COL_W, color: c.text }]}>{k}</Text>)}
             {hasOut && <Text style={[cellStyle, styles.th, { width: OUT_W, color: c.text }]}>OUTPUT</Text>}
           </View>
@@ -187,11 +191,12 @@ function Trace({ s, c, onShowLine }: { s: DebugState; c: Palette; onShowLine: (l
 }
 
 function Disk({ s, c }: { s: DebugState; c: Palette }) {
+  const tx = useT();
   const names = Object.keys(s.files);
   if (!names.length) {
     return (
       <ScrollView contentContainerStyle={{ padding: 14 }}>
-        <Empty c={c}>No files on the disk yet. A program can make one with OPENFILE &quot;Data.txt&quot; FOR WRITE.</Empty>
+        <Empty c={c}>{tx('No files on the disk yet. A program can make one with OPENFILE "Data.txt" FOR WRITE.')}</Empty>
       </ScrollView>
     );
   }

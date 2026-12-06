@@ -7,8 +7,10 @@ import { Button, READABLE } from '@/components/ui';
 import { LENGTHS, useExam, type ExamSize } from '@/exam/ExamProvider';
 import { PRACTICE_TOPICS } from '@/practice/types';
 import { useSettings } from '@/state/SettingsProvider';
+import { useT } from '@/i18n';
 
 export default function ExamStartScreen() {
+  const tx = useT();
   const { colors: c } = useSettings();
   const { exam, start } = useExam();
   const [topic, setTopic] = useState('mixed');
@@ -19,7 +21,7 @@ export default function ExamStartScreen() {
   const go = async () => {
     if (busy) return;
     setError('');
-    setBusy(size === 'long' ? 'Writing your exam question… this can take up to a minute.' : 'Writing your exam question…');
+    setBusy(size === 'long' ? tx('Writing your exam question… this can take up to a minute.') : tx('Writing your exam question…'));
     try {
       await start(topic, size);
       router.replace('/question');
@@ -34,7 +36,7 @@ export default function ExamStartScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: c.bg, padding: 16, gap: 12 }}>
         <Text style={{ color: c.text, lineHeight: 21 }}>An exam is already running: {exam.title}. Submit or quit it first.</Text>
-        <Button label="Open the question" kind="accent" onPress={() => router.replace('/question')} />
+        <Button label={tx('Open the question')} kind="accent" onPress={() => router.replace('/question')} />
       </View>
     );
   }
@@ -45,7 +47,7 @@ export default function ExamStartScreen() {
         A new Paper 2 style question for O Level (2210) and IGCSE (0478), against the clock. You can run your code, but the tests stay hidden
         and the buddy can&apos;t help until you submit. Then your answer is run on the tests and marked against a mark scheme.
       </Text>
-      <Text style={[styles.h, { color: c.text }]}>Topic</Text>
+      <Text style={[styles.h, { color: c.text }]}>{tx('Topic')}</Text>
       <View style={styles.chips}>
         {PRACTICE_TOPICS.map(([v, l]) => {
           const on = v === topic;
@@ -57,7 +59,7 @@ export default function ExamStartScreen() {
           );
         })}
       </View>
-      <Text style={[styles.h, { color: c.text }]}>Length</Text>
+      <Text style={[styles.h, { color: c.text }]}>{tx('Length')}</Text>
       {(Object.keys(LENGTHS) as ExamSize[]).map((k) => {
         const on = k === size;
         return (
@@ -75,7 +77,7 @@ export default function ExamStartScreen() {
           <Text style={{ color: c.text2, flex: 1 }} accessibilityLiveRegion="polite">{busy}</Text>
         </View>
       ) : (
-        <Button label="Start the exam" kind="accent" onPress={go} />
+        <Button label={tx('Start the exam')} kind="accent" onPress={go} />
       )}
     </ScrollView>
   );

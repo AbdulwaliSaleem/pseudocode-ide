@@ -3,6 +3,7 @@
 Newest first. Add a line for every change you push (date, then what changed for the user). Git history has the detail.
 
 ## 2026-12-06
+- Phone app: Urdu (اردو). Settings → Language (Same as phone, English, اردو), also on the first page of the welcome tour. Every screen, message, reminder and error is translated; pseudocode, the compiler's messages and the syntax guide stay in English, like the exam. In Urdu the buddy is asked to answer in simple Urdu.
 - Phone app: tablet layout. On a tablet or any screen 760 points wide or more, the code stays on the left with Input, Output and Debug on the right, and forms and lists keep a readable width.
 - Phone app: reminders. A daily practice reminder (Settings, pick 4, 6 or 8 pm) and a reminder a day before a class task is due (or an hour before, if it is due sooner), cancelled when you hand in. Tapping one opens practice or My classes.
 - Phone app: anonymous usage counts (which features get used, once per feature per launch, no account or device id), with an off switch in Settings. Privacy policy and Data safety updated.

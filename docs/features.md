@@ -122,6 +122,8 @@ Overview: [mobile.md](mobile.md).
   the student's My classes; taps handled by `useNotificationTaps.ts`).
   Tablet layout (Code tab: `wide` = width ≥ 760 shows code and a side pane together; `READABLE` in `mobile/src/components/ui.tsx`
   caps forms and lists at 760 wide).
+  Urdu translation (`mobile/src/i18n/`: `useT()`/`tr()`, strings keyed by their English, Urdu in `ur.ts`; Settings → Language,
+  `settings.language`; `test:editor` fails if a wrapped string has no Urdu).
   Report a problem (`mobile/src/app/report.tsx`, `mobile/src/lib/feedback.ts`, saved to the `feedback` table) and Rate the app
   (in-app review sheet) on the Account tab. The buddy is drawn per theme (`mobile/src/buddy/BuddyAvatar.tsx`, SVGs generated from
   `js/buddy.js` AVATARS into `mobile/src/engine/generated/avatars.ts`). Not in the app (on purpose): split view and keyboard shortcuts.

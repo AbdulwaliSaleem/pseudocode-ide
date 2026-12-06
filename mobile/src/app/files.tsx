@@ -14,8 +14,10 @@ import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { usePrograms } from '@/state/ProgramsProvider';
 import { useSettings } from '@/state/SettingsProvider';
 import { MONO } from '@/theme/colors';
+import { useT } from '@/i18n';
 
 export default function FilesScreen() {
+  const tx = useT();
   const { colors: c, settings } = useSettings();
   const { files, setFiles } = usePrograms();
   const [keyboardBox, keyboardPad] = useKeyboardPad();
@@ -43,9 +45,9 @@ export default function FilesScreen() {
     setOpen((o) => ({ ...o, [to]: !!o[from] }));
   };
 
-  const remove = (name: string) => Alert.alert(`Delete ${name}?`, 'Programs will no longer be able to read it.', [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Delete', style: 'destructive', onPress: () => { const next = { ...files }; delete next[name]; setFiles(next); } },
+  const remove = (name: string) => Alert.alert(tx('Delete {name}?', { name }), tx('Programs will no longer be able to read it.'), [
+    { text: tx('Cancel'), style: 'cancel' },
+    { text: tx('Delete'), style: 'destructive', onPress: () => { const next = { ...files }; delete next[name]; setFiles(next); } },
   ]);
 
   const share = async (name: string) => {
@@ -57,7 +59,7 @@ export default function FilesScreen() {
       f.write(files[name]);
       await Sharing.shareAsync(f.uri, { mimeType: 'text/plain', dialogTitle: `Share ${name}` });
     } catch (e) {
-      Alert.alert("Couldn't share the file", (e as Error).message);
+      Alert.alert(tx("Couldn't share the file"), (e as Error).message);
     }
   };
 
@@ -67,7 +69,7 @@ export default function FilesScreen() {
         <Text style={{ color: c.text2, lineHeight: 20 }}>
           Text files your programs can use with OPENFILE, READFILE and WRITEFILE. Every program shares the same files.
         </Text>
-        <Button label="New file" kind="accent" icon={<Ionicons name="add" size={18} color={c.onAccent} />} onPress={newFile} />
+        <Button label={tx('New file')} kind="accent" icon={<Ionicons name="add" size={18} color={c.onAccent} />} onPress={newFile} />
         {!list.length && (
           <Text style={[styles.empty, { color: c.text2, borderColor: c.line }]}>
             No files yet. Tap New file, or run a program that uses OPENFILE &quot;Data.txt&quot; FOR WRITE.
@@ -91,7 +93,7 @@ export default function FilesScreen() {
                   <View style={{ flexDirection: 'row', gap: 8 }}>
                     <TextInput value={names[name] ?? name} onChangeText={(v) => setNames((n) => ({ ...n, [name]: v }))}
                       onBlur={() => rename(name)} onSubmitEditing={() => rename(name)} autoCapitalize="none" autoCorrect={false}
-                      accessibilityLabel="File name" style={[styles.nameBox, { color: c.text, borderColor: c.line2, backgroundColor: c.codeBg }]} />
+                      accessibilityLabel={tx('File name')} style={[styles.nameBox, { color: c.text, borderColor: c.line2, backgroundColor: c.codeBg }]} />
                     {Platform.OS !== 'web' && (
                       <Pressable onPress={() => share(name)} accessibilityRole="button" accessibilityLabel={`Share ${name}`} style={[styles.iconBtn, { borderColor: c.line2 }]}>
                         <Ionicons name="share-outline" size={18} color={c.accent} />
@@ -102,8 +104,8 @@ export default function FilesScreen() {
                     </Pressable>
                   </View>
                   <TextInput value={content} onChangeText={(v) => setFiles({ ...files, [name]: v })} multiline textAlignVertical="top"
-                    autoCapitalize="none" autoCorrect={false} placeholder="One record per line…" placeholderTextColor={c.muted}
-                    accessibilityLabel={`Contents of ${name}`}
+                    autoCapitalize="none" autoCorrect={false} placeholder={tx('One record per line…')} placeholderTextColor={c.muted}
+                    accessibilityLabel={tx('Contents of {name}', { name })}
                     style={[styles.body, { color: c.text, borderColor: c.line2, backgroundColor: c.codeBg, fontSize: Math.min(settings.fontSize, 15) }]} />
                 </View>
               )}

@@ -92,7 +92,12 @@ async function open(role) {
   await p.getByText('My classes', { exact: true }).click(); await p.waitForTimeout(1500);
   check('teacher sees the class and its join code', /Year 10 CS/.test(await body()) && /AB12CD/.test(await body()));
   db.submissions.push({ assignment_id: 'a-1', student_id: 's-1', code: 'OUTPUT 1', passed: 1, total: 2, score: null, out_of: null, updated_at: '2026-02-03T10:00:00Z' });
+  db.profiles.find((x) => x.id === 's-1').bio = 'Loves loops';
   await p.getByText('Year 10 CS').click(); await p.waitForTimeout(1500);
+  check('the class list shows a student’s bio with a Report option', /Loves loops/.test(await body()) && (await p.getByRole('button', { name: 'Report this profile' }).count()) === 1);
+  await p.getByRole('button', { name: 'Report this profile' }).click(); await p.waitForTimeout(400);
+  await p.getByText('Offensive bio or name', { exact: true }).click(); await p.waitForTimeout(1200);
+  check('reporting a profile saves it for the owner', db.feedback.some((f) => /^\[Report: profile\] Offensive bio/.test(f.message) && /s-1/.test(f.message)));
   await p.getByText('Double it').click(); await p.waitForTimeout(1500);
   check('teacher sees each student’s test results', /Ali Raza/.test(await body()) && /1\/2 tests/.test(await body()));
   // Mark an exam (api/buddy.js mode "exam", faked here)
@@ -114,6 +119,9 @@ async function open(role) {
   check('the teacher sees the total and each question', /4 \/ 6 · 67%/.test(await body()) && /1\(b\)/.test(await body()) && /2\/4/.test(await body()));
   await p.getByRole('button', { name: /Question 1\(a\)/ }).click(); await p.waitForTimeout(300);
   check('a question opens to show its marking points', /Names a check/.test(await body()));
+  await p.getByRole('button', { name: 'Report this marking' }).click(); await p.waitForTimeout(400);
+  await p.getByText('Wrong or misleading', { exact: true }).click(); await p.waitForTimeout(1200);
+  check('AI marking can be reported from the result', db.feedback.some((f) => /^\[Report: AI answer\] Wrong or misleading/.test(f.message) && /Mock Paper 2/.test(f.message)) && /Reported\. Thank you/.test(await body()));
   if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/app-exam.png` });
   check('no page errors (teacher)', errors.length === 0);
   await ctx.close();

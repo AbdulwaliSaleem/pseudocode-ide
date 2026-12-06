@@ -3,6 +3,7 @@
 Newest first. Add a line for every change you push (date, then what changed for the user). Git history has the detail.
 
 ## 2026-12-06
+- Phone app, for Google Play's rules: a **Report** link under every AI answer, practice question, marking and exam marking, and on other people's pictures and bios in Classes (which now show each person's picture and bio). Reports go to the owner. Crash reports switch on by putting the Sentry DSN in `mobile/app.json`. New store screenshots (debugger, flowchart, exam marking, tablet) and an updated store listing with reviewer login instructions.
 - Easier to find the new features. The welcome tours (phone app, and the website on phones) have three new pages: programs and notes, flowchart / debugger / tests / practice questions, and your account (profile, classes, Mark an exam). People who already used PseudoIDE get a one-time "What's new" with a "Show me" button for each feature (reopen it from Account → What's new in the app, or File → What's new on the website). Edit profile, Mark an exam and Close several tabs wear a small NEW label until first used, and tapping your picture on the app's Account tab opens Edit profile.
 - Phone app: the + button (Code tab and Programs tab) asks whether to make a pseudocode program or a Markdown note. The website is unchanged (the file name decides).
 - Delete several programs at once. Phone app: Programs tab → the tick button (or a long press), tick programs or Select all, then Delete, with a confirmation. Website: File → Close several tabs…, with Select all, a confirmation and Undo.

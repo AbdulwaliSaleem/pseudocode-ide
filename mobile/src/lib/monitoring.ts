@@ -1,16 +1,18 @@
 /**
  * Crash and error reporting (Sentry). See docs/MONITORING.md.
  *
- * - Off unless EXPO_PUBLIC_SENTRY_DSN is set, and always off in development (Expo Go), so nothing is sent while coding.
+ * - Off unless a DSN is set (EXPO_PUBLIC_SENTRY_DSN at build time, or `extra.sentryDsn` in app.json; the DSN is a
+ *   public client key, so app.json is fine), and always off in development (Expo Go), so nothing is sent while coding.
  * - Privacy (matches privacy.html and docs/DATA-SAFETY.md): no IP address or user details (sendDefaultPii: false),
  *   no screen recordings, and the user's code, input and output are never attached. Breadcrumbs from the console
  *   are dropped because programs' output could appear there.
  */
 import * as Sentry from '@sentry/react-native';
+import Constants from 'expo-constants';
 import type React from 'react';
 import * as Updates from 'expo-updates';
 
-const DSN = process.env.EXPO_PUBLIC_SENTRY_DSN;
+const DSN = process.env.EXPO_PUBLIC_SENTRY_DSN || (Constants.expoConfig?.extra?.sentryDsn as string | undefined) || '';
 export const monitoringEnabled = !!DSN && !__DEV__;
 
 export function initMonitoring() {

@@ -8,6 +8,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { ReportButton } from '@/components/ReportButton';
 import { ActionSheet } from '@/components/ActionSheet';
 import { Button, Card, READABLE } from '@/components/ui';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
@@ -153,6 +154,7 @@ export default function MarkExamScreen() {
                 {result.improve.map((x, i) => <Text key={i} style={{ color: c.text2 }}>• {x}</Text>)}
               </Card>
             )}
+            <ReportButton kind="ai" content={examReport(result)} label={t('Report this marking')} />
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
               <Button label={t('Share report')} kind="accent" onPress={() => Share.share({ message: examReport(result) }).catch(() => {})}
                 icon={<Ionicons name="share-outline" size={15} color={c.onAccent} />} />

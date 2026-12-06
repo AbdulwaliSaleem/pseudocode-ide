@@ -46,6 +46,8 @@ Notes for the form:
   the answer. Nothing is stored, so tick "processed ephemerally" for that row.
 - Accounts can be created in the app (Account → Create an account), so answer "Yes" to "Can users create an account
   in your app?" and give the delete-account web link.
+- **Report** links (AI answers, other people's profiles) send the reported text with the reporter's account id, like
+  "Report a problem", and are covered by that row.
 - A profile picture is uploaded only when the user picks one in Edit profile (256 px, Supabase storage, public link),
   and is deleted with the account. Teachers' Mark an exam photos and PDFs go to Gemini once and are not stored.
 - Photos and PDFs are only sent when the student adds one in Buddy → Use my question, to read the question with

@@ -173,6 +173,7 @@ the box stays above the keyboard on edge-to-edge Android.
 
 ## Change log
 
+- 2026-12-06: `ReportButton` (AI outputs and other people's profiles; `feedback` table with a `[Report: …]` prefix). Classes show pictures and bios (`classDetail` / `studentHome` select `avatar_url, bio`). `monitoring.ts` also reads `extra.sentryDsn`. Store screenshots now include debugger, flowchart, exam marking and 2 tablet shots; old examples/guide/light/buddy shots removed.
 - 2026-12-06: Discoverability: 3 more WelcomeTour pages (its `Feature` rows), What's new (`src/lib/whatsNew.ts` + `src/components/WhatsNew.tsx`, settings `whatsNewSeen`, shown from `_layout` to returning users; the tour sets it), `NewPill` with settings `seenNew` (Edit profile, Mark an exam). `scripts/i18n-keys.js` now also reads `title:`/`body:` strings in WelcomeTour and whatsNew. When you add a user-facing feature, add it to whatsNew.ts ITEMS and bump WHATS_NEW_ID.
 - 2026-12-06: + asks "Pseudocode program or Markdown note" (`src/components/NewProgramSheet.tsx`, used by the Code and Programs tabs). App only; the website keeps naming files.
 - 2026-12-06: Programs tab select mode (header tick button or long press; `removeMany` in ProgramsProvider; `confirmThen` uses `confirm()` on web because `Alert.alert` does nothing there). `e2e-web.mjs` covers it. Migration 006 is applied.

@@ -10,12 +10,12 @@ import type { MarkPoint } from '@/practice/types';
 import { tr } from '@/i18n';
 
 export type ClassTest = { name: string; input: string; expected: string };
-export type ClassRow = { id: string; name: string; join_code?: string; teacher?: string; students?: number; tasks?: number };
+export type ClassRow = { id: string; name: string; join_code?: string; teacher?: string; teacherId?: string; teacherAvatar?: string | null; teacherBio?: string | null; students?: number; tasks?: number };
 export type Assignment = {
   id: string; class_id: string; title: string; question: string; starter: string; tests: ClassTest[]; mark_scheme: MarkPoint[];
   due_at: string | null; created_at: string; handed?: number;
 };
-export type Member = { student_id: string; name: string; email: string };
+export type Member = { student_id: string; name: string; email: string; avatar_url?: string | null; bio?: string | null };
 export type Submission = { assignment_id?: string; student_id?: string; code?: string; passed: number; total: number; score: number | null; out_of: number | null; updated_at: string };
 
 async function sb(): Promise<SupabaseClient> {
@@ -41,10 +41,10 @@ export async function createClass(name: string, teacherId: string): Promise<Clas
 export async function classDetail(classId: string): Promise<{ members: Member[]; assignments: Assignment[] }> {
   const s = await sb();
   const [m, a] = await Promise.all([
-    s.from('class_members').select('student_id, joined_at, profiles!class_members_student_id_fkey(full_name, email)').eq('class_id', classId).order('joined_at'),
+    s.from('class_members').select('student_id, joined_at, profiles!class_members_student_id_fkey(full_name, email, avatar_url, bio)').eq('class_id', classId).order('joined_at'),
     s.from('assignments').select('id, class_id, title, question, starter, due_at, created_at, tests, mark_scheme, submissions(count)').eq('class_id', classId).order('created_at', { ascending: false }),
   ]);
-  const members = (check(m) as any[]).map((x) => ({ student_id: x.student_id, name: x.profiles?.full_name || 'Student', email: x.profiles?.email || '' }));
+  const members = (check(m) as any[]).map((x) => ({ student_id: x.student_id, name: x.profiles?.full_name || 'Student', email: x.profiles?.email || '', avatar_url: x.profiles?.avatar_url ?? null, bio: x.profiles?.bio ?? null }));
   const assignments = (check(a) as any[]).map((x) => ({ ...x, tests: x.tests ?? [], mark_scheme: x.mark_scheme ?? [], handed: count(x.submissions) }));
   return { members, assignments };
 }
@@ -63,8 +63,8 @@ export async function deleteAssignment(id: string) { check(await (await sb()).fr
 // ---- student
 export async function studentHome(userId: string): Promise<{ classes: ClassRow[]; assignments: Assignment[]; mine: Map<string, Submission> }> {
   const s = await sb();
-  const classes = (check(await s.from('classes').select('id, name, profiles!classes_teacher_id_fkey(full_name)').order('created_at')) as any[])
-    .map((c) => ({ id: c.id, name: c.name, teacher: c.profiles?.full_name || '' }));
+  const classes = (check(await s.from('classes').select('id, name, teacher_id, profiles!classes_teacher_id_fkey(full_name, avatar_url, bio)').order('created_at')) as any[])
+    .map((c) => ({ id: c.id, name: c.name, teacher: c.profiles?.full_name || '', teacherId: c.teacher_id, teacherAvatar: c.profiles?.avatar_url ?? null, teacherBio: c.profiles?.bio ?? null }));
   if (!classes.length) return { classes, assignments: [], mine: new Map() };
   const [a, sub] = await Promise.all([
     s.from('assignments').select('id, class_id, title, question, starter, tests, mark_scheme, due_at, created_at').in('class_id', classes.map((c) => c.id)).order('created_at', { ascending: false }),

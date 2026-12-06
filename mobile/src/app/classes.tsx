@@ -16,6 +16,8 @@ import {
 } from '@/classes/api';
 import { Button, READABLE } from '@/components/ui';
 import { NewPill } from '@/components/WhatsNew';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
+import { ReportButton } from '@/components/ReportButton';
 import { cancelAllDueReminders, syncDueReminders } from '@/lib/reminders';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { goToCode } from '@/nav/pendingLine';
@@ -160,9 +162,12 @@ function StudentHome({ userId, c }: { userId: string; c: Palette }) {
         return (
           <View key={cls.id} style={{ gap: 8 }}>
             <View style={styles.row}>
+              {!!cls.teacher && <ProfileAvatar url={cls.teacherAvatar} name={cls.teacher} size={36} />}
               <View style={{ flex: 1 }}>
                 <Text style={{ color: c.text, fontWeight: '800', fontSize: 16 }}>{cls.name}</Text>
-                {!!cls.teacher && <Text style={{ color: c.muted, fontSize: 12.5 }}>with {cls.teacher}</Text>}
+                {!!cls.teacher && <Text style={{ color: c.muted, fontSize: 12.5 }}>{tx('with {name}', { name: cls.teacher })}</Text>}
+                {!!cls.teacherBio && <Text style={{ color: c.text2, fontSize: 12.5 }} numberOfLines={2}>{cls.teacherBio}</Text>}
+                {!!(cls.teacherAvatar || cls.teacherBio) && <ReportButton kind="profile" content={`teacher ${cls.teacherId}: ${cls.teacher}\n${cls.teacherBio ?? ''}\n${cls.teacherAvatar ?? ''}`} />}
               </View>
               <Pressable onPress={() => leave(cls)} hitSlop={8} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
                 <Text style={{ color: c.err, fontWeight: '600' }}>{tx('Leave')}</Text>
@@ -279,9 +284,12 @@ function ClassView({ c, cls, onNew, onAssign, onDeleted }: { c: Palette; cls: Cl
       {data && !n && <Text style={{ color: c.text2 }}>{tx('No students yet. Give them the code {code}.', { code: cls.join_code ?? '' })}</Text>}
       {data?.members.map((m) => (
         <View key={m.student_id} style={[styles.card, styles.row, { borderColor: c.line, backgroundColor: c.panel }]}>
+          <ProfileAvatar url={m.avatar_url} name={m.name} size={36} />
           <View style={{ flex: 1 }}>
             <Text style={{ color: c.text, fontWeight: '600' }}>{m.name}</Text>
             {!!m.email && <Text style={{ color: c.muted, fontSize: 12.5 }}>{m.email}</Text>}
+            {!!m.bio && <Text style={{ color: c.text2, fontSize: 12.5 }} numberOfLines={2}>{m.bio}</Text>}
+            {!!(m.avatar_url || m.bio) && <ReportButton kind="profile" content={`student ${m.student_id}: ${m.name}\n${m.bio ?? ''}\n${m.avatar_url ?? ''}`} />}
           </View>
           <Pressable onPress={() => remove(m)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Remove ${m.name} from the class`} style={{ minHeight: 44, justifyContent: 'center' }}>
             <Text style={{ color: c.err, fontWeight: '600' }}>{tx('Remove')}</Text>

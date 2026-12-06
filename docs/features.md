@@ -34,6 +34,9 @@ Each feature has a short description of what the user sees, then the code that d
   the tick button in the header or a long press turns on select mode; tick programs or Select all, then Delete
   (with a confirmation). Deleted programs are also removed from the account backup.
 
+- **Report** (phone app, `mobile/src/components/ReportButton.tsx`): under AI answers, AI questions and marking, exam
+  marking, and other people's pictures and bios in Classes (classes show pictures and bios). Saved in `feedback` with
+  a `[Report: …]` prefix for the owner; how to act on them is in `mobile/docs/STORE-RELEASE.md`.
 - **What's new and NEW labels** (website `WhatsNew` / `isNew` / `seenNew` in js/app.js; app `src/lib/whatsNew.ts`,
   `src/components/WhatsNew.tsx`): a one-time list of new features with "Show me" buttons, for returning users only
   (new users get the tour, which marks it as seen). Reopen it from File → What's new / Account → What's new. Small NEW

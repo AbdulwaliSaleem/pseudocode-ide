@@ -38,6 +38,12 @@ doesn't ask again or undo it. Put the newest entries at the top of each list, an
   them with each change.
 - **2026-12-05**: The login page gets a light/dark switch with only the two plain themes (Midnight and Daylight), not
   the full theme list.
+- **2026-12-06**: Google Play requires in-app reporting of AI-generated content and of user content others can see.
+  The app adds a Report link to every AI output and to other people's profiles in Classes, stored in the existing
+  `feedback` table (no new table). The owner moderates by hand (STORE-RELEASE.md). The website has no Report links
+  yet; Play's rules don't cover it.
+- **2026-12-06**: The Sentry DSN may live in `mobile/app.json` (`extra.sentryDsn`): it's a public client key. The
+  Sentry auth token for source maps stays out of the repo.
 - **2026-12-06**: Making features easier to find (owner asked; Claude chose): longer welcome tours, a one-time
   "What's new" for returning users after an update (never for brand-new users, who get the tour), and NEW labels on
   the new entry points until first use. Rejected: tooltips that pop up over the editor, which get in the way while

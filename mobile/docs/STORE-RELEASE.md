@@ -41,7 +41,10 @@ Commit the `app.json` changes. Optional but recommended: switch on crash reports
    EAS creates and keeps the signing key for you (say **yes** when asked).
 3. In Play Console **(you)**: create the app, then
    - **Store listing**: copy from `../store/listing.md`; icon `../store/icon-512.png`, feature graphic
-     `../store/feature-graphic.png`, screenshots `../store/screenshots/0*.png`.
+     `../store/feature-graphic.png`, screenshots `../store/screenshots/0*.png`, tablet screenshots
+     `../store/screenshots/tablet-*.png` (for both 7-inch and 10-inch). Remake them with `scripts/store-screenshots.mjs`
+     then `scripts/store-frames.py`.
+   - **App access**: the text and steps are in `../store/listing.md` → "App access" (a review teacher login).
    - **App content**: answers in `DATA-SAFETY.md` (privacy policy URL, ads: no, target audience 13+, data safety,
      account deletion URL, a test login for reviewers).
 4. Test first: upload the AAB to **Internal testing** (up to 100 testers, available in minutes), install it from the
@@ -49,6 +52,16 @@ Commit the `app.json` changes. Optional but recommended: switch on crash reports
 5. Then promote the release to **Production** (start with a staged rollout, e.g. 20%) and send it for review.
    (Personal accounts made after Nov 2023 must first run a 12-tester, 14-day closed test; organization accounts don't.)
    Later uploads can be automated: `npx eas-cli@latest submit --platform android` (needs a Google service account key; see Expo's docs).
+
+### Reports (Play's AI-content and user-content rules)
+
+Every AI answer, AI practice question, AI marking and exam marking has a small **Report** link, and so does any other
+person's picture or bio in Classes (`src/components/ReportButton.tsx`). Reports land in the Supabase `feedback`
+table with a message that starts `[Report: AI answer]` or `[Report: profile]`. Check them weekly:
+`select created_at, message from feedback where message like '[Report:%' order by created_at desc;`
+To take down a profile (the report includes the user id):
+`update profiles set avatar_url = null, bio = null where id = '<user id>';` then delete `avatars/<user id>/avatar.jpg`
+in Storage. Reply within a few days; Play expects reports to be acted on.
 
 ## 4. iPhone / iPad
 

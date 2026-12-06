@@ -20,7 +20,9 @@ shown by the `ErrorBoundary` export in `src/app/_layout.tsx`), `metro.config.js`
    named **`pseudoide-mobile`** (or change `organization` / `project` in `app.json` to match yours).
 2. Copy the project's **DSN** (Settings → Client Keys). It's not secret.
 3. Create an **Organization Auth Token** (Settings → Auth Tokens). This one IS secret.
-4. Store both in EAS (never in the repo):
+4. **Simplest:** paste the DSN into `app.json` → `expo.extra.sentryDsn` (it's public by design, so the repo is fine).
+   Every build (EAS or the GitHub APK workflow) then reports crashes. Readable stack traces also need step 5 below,
+   but crash reports work without it. Or store both in EAS (the token must never go in the repo):
    ```bash
    npx eas-cli@latest env:create --name EXPO_PUBLIC_SENTRY_DSN --value "<dsn>" --environment production --environment preview --visibility plaintext
    npx eas-cli@latest env:create --name SENTRY_AUTH_TOKEN --value "<token>" --environment production --environment preview --visibility secret

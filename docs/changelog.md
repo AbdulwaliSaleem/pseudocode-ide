@@ -3,6 +3,7 @@
 Newest first. Add a line for every change you push (date, then what changed for the user). Git history has the detail.
 
 ## 2026-12-06
+- Phone app: switched-off options are easy to see in light themes (the off switch now has a grey track and a white knob in every theme).
 - Tests: the phone app's web checks now run the engine in its own browser process, like on a phone, so the endless-loop check passes in headless Chrome and on GitHub.
 - Phone app: more automated tests. The web checks now cover flowcharts, the debugger, Files, tests, notes, Urdu and the tablet layout, and a new check runs sign-in, program backup, classes, hand-in and Report a problem against a fake database. Both run on GitHub for every app change.
 - Phone app: screen reader pass on every screen added since launch (roles and labels on all buttons, inputs and switches, section headings, spoken status messages), and a ⋯ menu item to set a breakpoint on the current line without tapping the line numbers. A test now fails if a new button or input has no label.

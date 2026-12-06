@@ -173,6 +173,7 @@ the box stays above the keyboard on edge-to-edge Android.
 
 ## Change log
 
+- 2026-12-06: `Toggle` in `src/components/ui.tsx` replaces every `Switch` (off track = theme `muted`, white thumb), because Android's default off track was invisible on light cards. Use `Toggle` for new switches; `test:editor` checks it has a label.
 - 2026-12-06: Tests: `scripts/e2e-web.mjs` covers the newer tools; new `scripts/e2e-accounts.mjs` + `scripts/dev/fake-supabase.mjs`; CI job `web-e2e` builds the web app (react-native-web and Playwright installed with --no-save) and runs both.
 - 2026-12-06: Screen reader pass (ACCESSIBILITY.md); `test:editor` scans every .tsx for Pressables without `accessibilityRole` and TextInputs/Switches without `accessibilityLabel`. ⋯ → Breakpoint on line N (the gutter stays hidden from screen readers).
 - 2026-12-06: Urdu: `src/i18n/` (`useT()` in components, `tr()` elsewhere; English text is the key; `ur.ts`), `settings.language` + `lang` from SettingsProvider (expo-localization for 'system'), picker in Settings and the welcome tour. `scripts/i18n-keys.js` lists wrapped strings; `test:editor` checks each has Urdu with the same `{placeholders}`.

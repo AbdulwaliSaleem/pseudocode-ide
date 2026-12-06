@@ -4,13 +4,13 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import * as Linking from 'expo-linking';
 import React, { useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { BADGES } from '@/engine/generated/badges';
 import { useProgress } from '@/state/ProgressProvider';
 import { PasswordInput } from '@/components/PasswordInput';
 import { ThemePicker } from '@/components/ThemePicker';
-import { Button, Card, READABLE } from '@/components/ui';
+import { Button, Card, READABLE, Toggle } from '@/components/ui';
 import { PRIVACY_URL, SITE_URL } from '@/lib/config';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { useAuth } from '@/state/AuthProvider';
@@ -93,7 +93,7 @@ export default function AccountScreen() {
         <Text style={{ color: c.text, fontSize: 15 }}>{t(title)}</Text>
         <Text style={{ color: c.muted, fontSize: 12.5, marginTop: 2 }}>{t(sub)}</Text>
       </View>
-      <Switch value={!!settings[key]} onValueChange={(v) => update({ [key]: v })} trackColor={{ true: c.accent }} accessibilityLabel={t(title)} accessibilityHint={t(sub)} />
+      <Toggle value={!!settings[key]} onValueChange={(v) => update({ [key]: v })} accessibilityLabel={t(title)} accessibilityHint={t(sub)} />
     </View>
   );
 
@@ -219,7 +219,7 @@ export default function AccountScreen() {
                   <Text style={{ color: c.text, fontSize: 15 }}>{t('Daily practice reminder')}</Text>
                   <Text style={{ color: c.muted, fontSize: 12.5, marginTop: 2 }}>{t('A nudge to try a practice question')}</Text>
                 </View>
-                <Switch value={settings.practiceReminder} onValueChange={(v) => setReminder(v)} trackColor={{ true: c.accent }}
+                <Toggle value={settings.practiceReminder} onValueChange={(v) => setReminder(v)}
                   accessibilityLabel={t('Daily practice reminder')} />
               </View>
               {settings.practiceReminder && (

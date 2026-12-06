@@ -16,6 +16,8 @@ Checked for the Play Store launch (2026-12-05). Keep new screens to these rules.
   error lines that appear after an action (classes, sign-in, marking, report) are `accessibilityLiveRegion="polite"`.
   `npm run test:editor` checks the roles and labels on every screen, so a new unlabelled button fails CI.
 - **Languages**: English and Urdu (`src/i18n/`). Labels and hints are translated too, so TalkBack reads Urdu.
+- **Switches**: use `Toggle` (`src/components/ui.tsx`): the off track uses the theme's `muted` colour, so off is visible
+  on light themes too (Android's default off track nearly disappears on a white card).
 - **Text size**: Account → Code size (11–22). System font scaling is respected for UI text.
 - **Android Back**: on the Code screen, Back from Input/Output returns to Code instead of leaving the app.
 - **Motion**: no auto-playing animations. Haptics are light and only on run/undo.

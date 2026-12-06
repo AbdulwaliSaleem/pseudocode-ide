@@ -161,7 +161,7 @@ ok("colours keywords, IO, types, builtins, strings, numbers, comments");
     for (const t of tags("Pressable")) {
       if (!t.attrs.includes("accessibilityRole") && !/onPress=\{\(\) => \{\}\}|accessible=\{false\}/.test(t.attrs)) bad.push(at(t.i) + " Pressable without accessibilityRole");
     }
-    for (const name of ["TextInput", "Switch"]) {
+    for (const name of ["TextInput", "Switch", "Toggle"]) {
       for (const t of tags(name)) if (!t.attrs.includes("accessibilityLabel") && !t.attrs.includes("{...props}")) bad.push(at(t.i) + ` ${name} without accessibilityLabel`);
     }
   }

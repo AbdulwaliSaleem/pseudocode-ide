@@ -7,7 +7,7 @@ import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AccessibilityInfo, Alert, BackHandler, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View,
+  AccessibilityInfo, Alert, BackHandler, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View,
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CodeEditor, type ChangeKind, type CodeEditorHandle } from '@/components/CodeEditor';
 import { Console, type Segment } from '@/components/Console';
 import { SymbolBar } from '@/components/SymbolBar';
-import { Button, Segmented } from '@/components/ui';
+import { Button, Segmented, Toggle } from '@/components/ui';
 import { useEngine } from '@/engine/EngineProvider';
 import type { CheckResult } from '@/engine/types';
 import { History } from '@/editor/history';
@@ -375,7 +375,7 @@ export default function CodeScreen() {
       />
       <View style={[styles.switchRow, { borderTopColor: c.line }]}>
         <Text style={{ color: c.text, flex: 1 }}>{t('Ask me when the input runs out')}</Text>
-        <Switch value={settings.interactive} onValueChange={(v) => updateSettings({ interactive: v })} trackColor={{ true: c.accent }} accessibilityLabel={t('Ask me when the input runs out')} />
+        <Toggle value={settings.interactive} onValueChange={(v) => updateSettings({ interactive: v })} accessibilityLabel={t('Ask me when the input runs out')} />
       </View>
     </View>
   );

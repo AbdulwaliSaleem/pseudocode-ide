@@ -4,6 +4,9 @@
 // POST /api/buddy  -> { answer: "..." }
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-flash-lite-latest";
+// Marking a whole school exam (mode "exam") needs careful reading of photos and handwriting, so it uses a
+// stronger model by default and falls back to MODEL if that one fails.
+const EXAM_MODEL = process.env.GEMINI_EXAM_MODEL || "gemini-flash-latest";
 const LIMIT = 20;                 // requests per visitor…
 const WINDOW_MS = 10 * 60 * 1000; // …in each 10 minutes
 const hits = new Map();           // best effort: each server instance keeps its own count
@@ -111,6 +114,43 @@ function markPrompt() {
   ].join("\n");
 }
 
+function examPrompt(hasScheme) {
+  return [
+    "You are a senior Cambridge examiner for O Level Computer Science 2210 and IGCSE Computer Science 0478, helping a teacher mark one student's school exam.",
+    "You get the exam questions, the student's answers (typed, or photos / PDF pages of handwriting) and maybe a mark scheme.",
+    "Work carefully, one question part at a time, in the order of the paper:",
+    "1. Find every question part (1, 1(a), 1(b)(i) and so on) and how many marks it is worth. Use the marks printed on the paper; if none are printed, decide a sensible number.",
+    "2. Find the student's answer to that part. Read handwriting closely. If a part is blank, award 0. If you cannot read it, say so in the comment and award only what you can clearly read.",
+    hasScheme
+      ? "3. Mark it against the teacher's mark scheme: give each marking point only if the answer clearly earns it. Keep the scheme's wording for the points and respect any 'max N' limits. Accept equivalent answers and alternative correct methods the scheme allows ('accept', 'allow', '/' alternatives); do not give marks the scheme says to reject."
+      : "3. There is no mark scheme, so first write the marking points a Cambridge examiner would use for that part (in the Cambridge style, adding up to its marks), then mark against them. Accept any correct method.",
+    "4. For pseudocode and program answers, check the logic line by line: loops, conditions, totals and outputs. Do not take marks off for small syntax slips that do not change the logic, unless the question asks for exact syntax.",
+    "Be accurate and consistent: never give more marks than a part is worth, and do not give benefit of the doubt for answers that are vague or wrong.",
+    'Return ONLY JSON: { "title": a short name for the exam, "questions": [ { "number": e.g. "2(b)", "marks": marks available, "awarded": marks given, "answer": a short summary of what the student wrote (under 25 words), "points": [ { "point": the marking point, "marks": number, "awarded": number } ], "comment": one or two sentences for the teacher on why } ], "summary": three or four sentences of overall feedback for the teacher, "improve": up to four specific things the student should work on, "unclear": a list of question numbers you could not read or match (empty if none) }.',
+    "Write for the teacher, in plain English.",
+  ].join("\n");
+}
+
+function parseExam(text) {
+  let j;
+  try { j = JSON.parse(String(text || "").replace(/^```(?:json)?\s*|\s*```$/g, "")); } catch { return null; }
+  if (!j || !Array.isArray(j.questions) || !j.questions.length) return null;
+  const num = (v) => Math.max(0, Number(v) || 0);
+  const questions = j.questions.slice(0, 80).map((q, i) => {
+    const points = (Array.isArray(q && q.points) ? q.points : []).slice(0, 20).map((p) => ({ point: clip(p && p.point, 400), marks: num(p && p.marks) || 1, awarded: num(p && p.awarded) }))
+      .filter((p) => p.point).map((p) => ({ ...p, awarded: Math.min(p.awarded, p.marks) }));
+    const marks = num(q && q.marks) || points.reduce((a, p) => a + p.marks, 0) || 1;
+    const fromPoints = points.length ? points.reduce((a, p) => a + p.awarded, 0) : num(q && q.awarded);
+    return { number: clip(q && q.number, 20) || String(i + 1), marks, awarded: Math.min(marks, fromPoints), answer: clip(q && q.answer, 300), points, comment: clip(q && q.comment, 600) };
+  });
+  const outOf = questions.reduce((a, q) => a + q.marks, 0), score = questions.reduce((a, q) => a + q.awarded, 0);
+  return {
+    title: clip(j.title, 120) || "Exam", score, outOf, questions,
+    summary: clip(j.summary, 1500), improve: (Array.isArray(j.improve) ? j.improve : []).slice(0, 4).map((x) => clip(x, 300)),
+    unclear: (Array.isArray(j.unclear) ? j.unclear : []).slice(0, 20).map((x) => clip(x, 20)),
+  };
+}
+
 function convertPrompt() {
   return [
     "A student has given you an exam question they already have (as text, or as a photo or PDF page). It may be from a Cambridge O Level 2210 or IGCSE 0478 paper.",
@@ -124,11 +164,11 @@ function convertPrompt() {
   ].join("\n");
 }
 
-async function callGemini(key, payload, timeoutMs) {
+async function callGemini(key, payload, timeoutMs, model = MODEL) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`, {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify(payload),
@@ -224,6 +264,45 @@ module.exports = async function handler(req, res) {
     }));
     const score = Math.min(outOf, points.reduce((a, p) => a + Math.min(p.awarded, p.marks), 0));
     return res.status(200).json({ result: { score, outOf, points, summary: clip(j.summary, 1200), improve: (Array.isArray(j.improve) ? j.improve : []).slice(0, 3).map((x) => clip(x, 300)) } });
+  }
+
+  // ---- Teacher: mark a whole school exam (questions + one student's answers + optional mark scheme)
+  if (body.mode === "exam") {
+    const MIME = /^(image\/(png|jpeg|webp|heic|heif)|application\/pdf)$/;
+    const section = (x) => {
+      const o = x && typeof x === "object" ? x : {};
+      const files = (Array.isArray(o.files) ? o.files : []).filter((f) => f && typeof f === "object");
+      return { text: clip(o.text, 30000), files };
+    };
+    const qs = section(body.questions), ans = section(body.answers), ms = section(body.scheme);
+    const all = [...qs.files, ...ans.files, ...ms.files];
+    if (all.length > 10) return res.status(400).json({ error: "Use at most 10 photos or PDFs in total" });
+    if (all.some((f) => !MIME.test(f.mime || "") || typeof f.data !== "string")) return res.status(400).json({ error: "Use PNG, JPEG or PDF files" });
+    if (all.reduce((a, f) => a + f.data.length, 0) > 4_000_000) return res.status(400).json({ error: "The files are too big together. Use fewer pages, or photos instead of PDFs." });
+    if (!qs.text.trim() && !qs.files.length) return res.status(400).json({ error: "Add the exam questions" });
+    if (!ans.text.trim() && !ans.files.length) return res.status(400).json({ error: "Add the student's answers" });
+    const hasScheme = !!(ms.text.trim() || ms.files.length);
+    const parts = [];
+    const add = (label, sec) => {
+      parts.push({ text: `=== ${label} ===` });
+      if (sec.text.trim()) parts.push({ text: sec.text });
+      sec.files.forEach((f, i) => { parts.push({ text: `(${label}, file ${i + 1})` }, { inline_data: { mime_type: f.mime, data: f.data } }); });
+    };
+    add("EXAM QUESTIONS", qs);
+    add("STUDENT'S ANSWERS", ans);
+    if (hasScheme) add("TEACHER'S MARK SCHEME", ms);
+    parts.push({ text: hasScheme ? "Mark the student's answers against the mark scheme now." : "There is no mark scheme. Write the marking points for each part, then mark the answers." });
+    const payload = {
+      systemInstruction: { parts: [{ text: examPrompt(hasScheme) }] },
+      contents: [{ role: "user", parts }],
+      generationConfig: { maxOutputTokens: 12000, temperature: 0, responseMimeType: "application/json" },
+    };
+    const t0 = Date.now();
+    let result = parseExam(await callGemini(key, payload, 54000, EXAM_MODEL));
+    // The stronger model failed quickly (not available, or busy): try the usual one in the time left.
+    if (!result && EXAM_MODEL !== MODEL && Date.now() - t0 < 15000) result = parseExam(await callGemini(key, payload, 40000, MODEL));
+    if (!result) return res.status(502).json({ error: "The AI could not mark this exam this time. Try again, or use fewer pages." });
+    return res.status(200).json({ result: { ...result, scheme: hasScheme ? "given" : "written" } });
   }
 
   if (body.mode === "practice" || body.mode === "convert") {

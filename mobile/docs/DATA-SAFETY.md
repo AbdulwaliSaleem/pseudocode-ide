@@ -30,7 +30,9 @@ new kind of data, update this file, the privacy policy and the Play form togethe
 | Personal info → Other info (country, student/teacher) | Yes | No | Optional | App functionality |
 | App activity → Other user-generated content (hand-ins, badge progress, programs backed up to the account) | Yes | No | Optional | App functionality |
 | App activity → Other user-generated content (questions and code sent to the Buddy, practice questions pasted in, answers sent for marking) | Yes, processed ephemerally | No | Optional (only when you ask the Buddy) | App functionality |
-| Photos and videos → Photos (a photo of an exam question or mark scheme the student chooses to add) | Yes, processed ephemerally | No | Optional (only when you add one) | App functionality |
+| Photos and videos → Photos (a photo of an exam question or mark scheme the student chooses to add; a teacher's photos of an exam and a student's answers in Mark an exam) | Yes, processed ephemerally | No | Optional (only when you add one) | App functionality |
+| Photos and videos → Photos (profile picture, Edit profile) | Yes, stored | No | Optional | App functionality, Account management |
+| Personal info → Other info (bio, Edit profile) | Yes | No | Optional | App functionality |
 | App info and performance → Other app performance data / Personal info → Email address (a "Report a problem" message, the app version and system, and an email only if the user types one) | Yes | No | Optional (only when the user sends a report) | App functionality (support) |
 | App activity → App interactions (which features were used, e.g. Run or Flowchart; no user or device id) | Yes | No | Optional (Settings → Share anonymous usage counts) | Analytics |
 | Files and docs (a PDF of an exam question or mark scheme the student chooses to add) | Yes, processed ephemerally | No | Optional (only when you add one) | App functionality |
@@ -44,6 +46,8 @@ Notes for the form:
   the answer. Nothing is stored, so tick "processed ephemerally" for that row.
 - Accounts can be created in the app (Account → Create an account), so answer "Yes" to "Can users create an account
   in your app?" and give the delete-account web link.
+- A profile picture is uploaded only when the user picks one in Edit profile (256 px, Supabase storage, public link),
+  and is deleted with the account. Teachers' Mark an exam photos and PDFs go to Gemini once and are not stored.
 - Photos and PDFs are only sent when the student adds one in Buddy → Use my question, to read the question with
   Google Gemini. They are not stored. The camera is used only when the student taps Take photo (Android CAMERA
   permission, asked at that moment). Storage, media and microphone permissions are blocked in `app.json`.

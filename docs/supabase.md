@@ -21,7 +21,7 @@
 
 | Table | Columns (main ones) | Who can see or change it (RLS) |
 | --- | --- | --- |
-| `profiles` | `id` (= `auth.users.id`), `email`, `full_name`, `role` (`student`/`teacher`), `username` (unique, lower-case), `first_name`, `last_name`, `country`, `created_at` | Read: yourself, your students (teachers), your teachers (students). Update: only your own name and country columns |
+| `profiles` | `id` (= `auth.users.id`), `email`, `full_name`, `role` (`student`/`teacher`), `username` (unique, lower-case), `first_name`, `last_name`, `country`, `bio` (≤ 200), `avatar_url` (≤ 500), `created_at` | Read: yourself, your students (teachers), your teachers (students). Update: only your own name and country columns |
 | `classes` | `id`, `teacher_id` → profiles, `name`, `join_code` (6 characters, unique), `created_at` | The teacher manages their own; students read the classes they joined. Only teachers can create one |
 | `class_members` | `class_id` → classes, `student_id` → profiles, `joined_at` | The student and the class teacher can read and delete. Inserts go only through `join_class()` |
 | `assignments` | `id`, `class_id`, `title`, `question`, `starter`, `tests` (jsonb), `mark_scheme` (jsonb), `due_at` | The teacher manages; class members read |
@@ -51,6 +51,7 @@ A trigger, `on_auth_user_created`, runs `handle_new_user()`. It makes a `profile
 | `migrations/002_profile_fields.sql` | Registration fields, username sign-in, `username_available` |
 | `migrations/003_user_progress.sql` | `user_progress` table for per-account badges |
 | `migrations/004_delete_account.sql` | `delete_my_account()` for in-app and web account deletion (Google Play rule). Applied to the live project on 2026-12-05 |
+| `migrations/006_profile_edit.sql` | Edit profile: `profiles.bio` and `avatar_url` (users may update them), `set_my_username()` (checks the format and that the name is free), and the public `avatars` storage bucket (512 KB, JPEG/PNG/WebP) where each user can write only `<their id>/…`. Files are not removed by `delete_my_account()`, so the app and delete-account.html remove the picture first. **Not yet applied** (sent to the owner on 2026-12-06) |
 | `migrations/005_app_feedback_events_programs.sql` | `feedback` (Report a problem), `app_events` (anonymous usage counts) and `user_programs` (phone app programs backed up to the account). Applied to the live project on 2026-12-06 by the owner in the SQL Editor |
 
 ## Auth settings (Supabase dashboard)

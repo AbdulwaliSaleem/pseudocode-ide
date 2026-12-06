@@ -214,6 +214,13 @@ function TeacherHome({ c, userId, onOpen }: { c: Palette; userId: string; onOpen
         <Button label={tx('Create')} kind="accent" busy={busy} onPress={make} />
       </View>
       {!!msg && <Text style={{ color: c.err }} accessibilityLiveRegion="polite">{msg}</Text>}
+      <Pressable onPress={() => router.push('/mark-exam')} accessibilityRole="button" style={[styles.card, styles.row, { borderColor: c.accent, borderStyle: 'dashed', backgroundColor: c.panel }]}>
+        <Text style={{ fontSize: 24 }}>📝</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: c.text, fontWeight: '700', fontSize: 15.5 }}>{tx('Mark an exam')}</Text>
+          <Text style={{ color: c.muted, fontSize: 12.5 }}>{tx("Add a school exam's questions and a student's answers. The buddy marks it, with your mark scheme if you have one.")}</Text>
+        </View>
+      </Pressable>
       <Status c={c} error={error} loading={!data} />
       {data && !data.length && <Text style={[styles.empty, { color: c.text2, borderColor: c.line }]}>{tx('No classes yet. Create your first one above.')}</Text>}
       {data?.map((cls) => (

@@ -9,6 +9,7 @@ import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, Vi
 import { BADGES } from '@/engine/generated/badges';
 import { useProgress } from '@/state/ProgressProvider';
 import { PasswordInput } from '@/components/PasswordInput';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { ThemePicker } from '@/components/ThemePicker';
 import { Button, Card, READABLE, Toggle } from '@/components/ui';
 import { PRIVACY_URL, SITE_URL } from '@/lib/config';
@@ -18,7 +19,7 @@ import { rateApp } from '@/lib/feedback';
 import { setPracticeReminder } from '@/lib/reminders';
 import { useProgramBackup, type BackupState } from '@/state/ProgramBackup';
 import { useSettings, type Settings } from '@/state/SettingsProvider';
-import { useT } from '@/i18n';
+import { useRtlText, useT } from '@/i18n';
 
 function backupLine(state: BackupState, at: number | null, t: (s: string, v?: Record<string, string>) => string): string {
   if (state === 'off') return t('Programs are only on this phone (backup is off in Settings below).');
@@ -35,6 +36,7 @@ export default function AccountScreen() {
   const { available, session, profile, signIn, signOut, deleteAccount, retry, resetPassword } = useAuth();
   const backup = useProgramBackup();
   const t = useT();
+  const rtl = useRtlText();
   const [keyboardBox, keyboardPad] = useKeyboardPad();
   const { progress } = useProgress();
   const earnedCount = BADGES.filter((b) => progress.badges[b.id]).length;
@@ -122,16 +124,24 @@ export default function AccountScreen() {
           )}
           {available && session && (
             <>
-              <Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }}>{profile?.full_name || session.user.email}</Text>
-              <Text style={{ color: c.text2 }}>
-                {profile?.username ? `@${profile.username} · ` : ''}{profile?.role === 'teacher' ? t('Teacher') : t('Student')}
-              </Text>
+              <View style={styles.row}>
+                <ProfileAvatar url={profile?.avatar_url} name={profile?.full_name || profile?.username || session.user.email || '?'} size={56} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }}>{profile?.full_name || session.user.email}</Text>
+                  <Text style={{ color: c.text2 }}>
+                    {profile?.username ? `@${profile.username} · ` : ''}{profile?.role === 'teacher' ? t('Teacher') : t('Student')}
+                  </Text>
+                </View>
+              </View>
+              {!!profile?.bio && <Text style={[{ color: c.text2, lineHeight: 20 }, rtl]}>{profile.bio}</Text>}
               <Text style={{ color: backup.state === 'error' || backup.state === 'tooBig' ? c.err : c.muted, fontSize: 13 }} accessibilityLiveRegion="polite">
                 {backupLine(backup.state, backup.at, t)}
               </Text>
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                 {settings.backup && <Button label={t('Back up now')} onPress={backup.syncNow} small busy={backup.state === 'syncing'}
                   icon={<Ionicons name="cloud-upload-outline" size={15} color={c.text} />} />}
+                <Button label={t('Edit profile')} onPress={() => router.push('/profile')} small
+                  icon={<Ionicons name="person-circle-outline" size={15} color={c.text} />} />
                 <Button label={t('Sign out')} onPress={signOut} small />
               </View>
               <Pressable onPress={confirmDelete} accessibilityRole="button" style={styles.link}>

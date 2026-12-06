@@ -79,6 +79,16 @@ question in the split.
   the current tests and an optional mark scheme. They see a results table and can open each student's answer.
 - **Students** join with a code, press **Start** on a task (the question opens in the split view), and **Hand in**.
   The code is run on the tests and marked by the AI when there is a mark scheme, then saved in `submissions`.
+- **Edit profile** (footer → Edit profile, `renderProfile`; app `mobile/src/app/profile.tsx` + `src/lib/profile.ts`):
+  picture (centre-cropped 256 px JPEG at `avatars/<user id>/avatar.jpg`, public bucket), first and last name, username
+  (through `set_my_username()`), and a bio of up to 200 characters. Both sides edit the same `profiles` row. The picture
+  shows on the account button (`avatarHtml`) and the app's Account card (`ProfileAvatar`).
+- **Mark an exam** (teachers; `renderExam` / `examResultHtml`, app `mobile/src/app/mark-exam.tsx`, entry on the
+  teacher's class list): exam questions, one student's answers and an optional mark scheme, each typed and/or as photos
+  and PDFs (at most 10 files, about 3 MB together; photos are shrunk to 1600 px). `api/buddy.js` mode `exam` marks
+  every part: against the teacher's scheme if given, otherwise it writes Cambridge-style points first (like practice
+  marking). The server recomputes totals so no part gets more than its marks, and lists parts it couldn't read under
+  "Check these by hand". Nothing is stored; the report can be copied, printed or shared.
 - **Per-account progress**: badges are saved in Supabase `user_progress`, so a new account starts from zero.
 - Database: [supabase.md](supabase.md).
 

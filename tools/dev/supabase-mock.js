@@ -62,6 +62,7 @@
     insert(row) { this.op = "insert"; this.row = row; return this; }
     upsert(row) { this.op = "upsert"; this.row = row; return this; }
     delete() { this.op = "delete"; return this; }
+    update(row) { this.op = "update"; this.row = row; return this; }
     maybeSingle() { this.one = true; return this; }
     single() { this.one = true; return this; }
     then(a, b) { return this.run().then(a, b); }
@@ -80,6 +81,10 @@
         return { data: null };
       }
       const rows = T.filter((r) => this.f.every((f) => f(r)) && visible(this.t, r));
+      if (this.op === "update") {
+        if (this.t === "profiles" && rows.some((r) => r.id !== me())) return { error: { message: "permission denied" } };
+        rows.forEach((r) => Object.assign(r, this.row)); return { data: null };
+      }
       if (this.op === "delete") { rows.forEach((r) => T.splice(T.indexOf(r), 1)); return { data: null }; }
       const out = rows.map((r) => embed(this.t, r, this.s));
       return { data: this.one ? out[0] || null : out };
@@ -88,6 +93,14 @@
   window.__sbMock = {
     auth,
     from: (t) => new Q(t),
+    // Profile pictures (migration 006): kept as blob: URLs in memory.
+    storage: {
+      from: () => ({
+        async upload(path, blob) { (window.__files = window.__files || {})[path] = URL.createObjectURL(blob); return { data: { path } }; },
+        getPublicUrl(path) { return { data: { publicUrl: (window.__files || {})[path] || "" } }; },
+        async remove(paths) { paths.forEach((p) => { if (window.__files) delete window.__files[p]; }); return { data: [] }; },
+      }),
+    },
     async rpc(name, args) {
       if (name === "username_available") return { data: /^[a-z0-9_.]{3,20}$/.test(String(args.p_username).trim().toLowerCase()) && !db.profiles.some((p) => p.username === String(args.p_username).trim().toLowerCase()) };
       if (name === "email_for_login") {
@@ -95,6 +108,13 @@
         if (l.includes("@")) return { data: l };
         const p = db.profiles.find((x) => x.username === l.toLowerCase());
         return { data: p && users[p.email] && users[p.email].password === args.p_password ? p.email : null };
+      }
+      if (name === "set_my_username") {
+        const u = String(args.p_username).trim().toLowerCase();
+        if (!/^[a-z0-9_.]{3,20}$/.test(u)) return { error: { message: "Usernames are 3 to 20 letters, numbers, dots or underscores" } };
+        if (db.profiles.some((p) => p.username === u && p.id !== me())) return { error: { message: "That username is taken" } };
+        prof(me()).username = u;
+        return { data: u };
       }
       const c = db.classes.find((x) => x.join_code === String(args.p_code).trim().toUpperCase());
       if (!c) return { error: { message: "No class has that code" } };

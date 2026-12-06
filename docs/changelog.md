@@ -3,6 +3,8 @@
 Newest first. Add a line for every change you push (date, then what changed for the user). Git history has the detail.
 
 ## 2026-12-06
+- Teachers: **Mark an exam** (website classroom and phone app Classes). Add a school exam's questions and one student's answers, typed or as photos/PDFs, and optionally the mark scheme. The buddy marks every part: with the mark scheme when given, otherwise it writes Cambridge-style marking points first, like practice questions. Nothing is saved; copy, print or share the report.
+- **Edit profile** on the website (classroom footer) and in the phone app (Account → Edit profile): profile picture, first and last name, username and a short bio, saved to the same account so both stay in step. Needs migration 006. Deleting an account also removes its picture.
 - Phone app: switched-off options are easy to see in light themes (the off switch now has a grey track and a white knob in every theme).
 - Tests: the phone app's web checks now run the engine in its own browser process, like on a phone, so the endless-loop check passes in headless Chrome and on GitHub.
 - Phone app: more automated tests. The web checks now cover flowcharts, the debugger, Files, tests, notes, Urdu and the tablet layout, and a new check runs sign-in, program backup, classes, hand-in and Report a problem against a fake database. Both run on GitHub for every app change.

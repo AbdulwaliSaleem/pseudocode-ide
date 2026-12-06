@@ -6,6 +6,7 @@
 (() => {
   let host = null, sb = null, cfg = undefined, user = null, profile = null, view = "home", ctx = {}, busy = false;
   const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const store = {
     get: (k, d) => { try { const v = localStorage.getItem("pide." + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
@@ -78,13 +79,19 @@
     const b = $("#btnAccount");
     if (!b) return;
     if (profile) {
-      b.innerHTML = `<span class="acc-av ${isTeacher() ? "t" : "s"}">${esc(initials(profile.full_name || profile.email))}</span>`;
+      b.innerHTML = avatarHtml(profile);
       b.title = `${profile.full_name || profile.email} · ${isTeacher() ? "Teacher" : "Student"} · Classroom`;
     } else {
       b.innerHTML = '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>';
       b.title = "Sign in · Classroom";
     }
     renderTaskBar();
+  }
+  /** The round picture from Edit profile (migration 006), or initials. */
+  function avatarHtml(p, big) {
+    const cls = `acc-av ${big ? "big " : ""}${p && p.role === "teacher" ? "t" : "s"}`;
+    if (p && p.avatar_url && /^(https:\/\/|blob:)/.test(p.avatar_url)) return `<img class="${cls}" src="${esc(p.avatar_url)}" alt="">`;
+    return `<span class="${cls}">${esc(initials((p && (p.full_name || p.email)) || "?"))}</span>`;
   }
   function openModal() { $("#classModal").hidden = false; render(); }
   function closeModal() { $("#classModal").hidden = true; }
@@ -107,6 +114,8 @@
   async function render() {
     if (!user) { closeModal(); showGate("login"); return; }
     if (view === "recover") return renderRecover();
+    if (view === "profile") return renderProfile();
+    if (view === "exam" && isTeacher()) return renderExam();
     if (isTeacher()) {
       if (view === "class") return renderClass();
       if (view === "assign") return renderResults();
@@ -166,7 +175,182 @@
     });
   }
   function footer() {
-    return `<div class="cl-foot"><span>Signed in as <b>${esc(profile.full_name || profile.email)}</b>${profile.username ? ` (@${esc(profile.username)})` : ""} · ${isTeacher() ? "Teacher" : "Student"}</span><button class="cl-link" data-act="signout">Sign out</button></div>`;
+    return `<div class="cl-foot"><span>Signed in as <b>${esc(profile.full_name || profile.email)}</b>${profile.username ? ` (@${esc(profile.username)})` : ""} · ${isTeacher() ? "Teacher" : "Student"}</span><span class="cl-foot-links"><button class="cl-link" data-go="profile">Edit profile</button><button class="cl-link" data-act="signout">Sign out</button></span></div>`;
+  }
+
+  // ------------------------------------------------------------------ edit profile
+  // Same profile row as the phone app (mobile/src/app/profile.tsx). Pictures: avatars/<user id>/avatar.jpg, 256 px.
+  const BIO_MAX = 200;
+  function renderProfile() {
+    setHead("Edit profile", "Changes show in the phone app too.", "home");
+    const p = profile, first = p.first_name ?? (p.full_name || "").split(" ")[0], last = p.last_name ?? (p.full_name || "").split(" ").slice(1).join(" ");
+    $("#classBody").innerHTML = `<form class="cl-auth cl-profile">
+      <div class="cl-pic">${avatarHtml(p, true)}<div><label class="btn sm">${p.avatar_url ? "Change picture" : "Add a picture"}<input type="file" accept="image/png,image/jpeg,image/webp" hidden id="clPic"></label>
+        ${p.avatar_url ? '<button type="button" class="cl-link danger" data-act="rmpic">Remove picture</button>' : ""}
+        <small>Shown on your profile and to your classes. Anyone with its link can see it.</small></div></div>
+      <div class="cl-two"><label class="cl-f"><span>First name</span><input name="first" required maxlength="40" value="${esc(first)}" autocomplete="given-name"></label>
+      <label class="cl-f"><span>Last name</span><input name="last" maxlength="40" value="${esc(last)}" autocomplete="family-name"></label></div>
+      <label class="cl-f"><span>Username</span><input name="username" required maxlength="20" pattern="[a-z0-9_.]{3,20}" value="${esc(p.username || "")}" autocapitalize="off" spellcheck="false"></label>
+      <label class="cl-f"><span>Bio <em id="clBioN">${(p.bio || "").length}/${BIO_MAX}</em></span><textarea name="bio" rows="3" maxlength="${BIO_MAX}" placeholder="A line about you, like your school or favourite topic">${esc(p.bio || "")}</textarea></label>
+      <div class="cl-actions"><span id="clMsg"></span><button class="btn accent" type="submit">Save</button></div>
+    </form>${footer()}`;
+    const f = $(".cl-profile");
+    f.username.addEventListener("input", () => { f.username.value = f.username.value.toLowerCase().replace(/\s/g, ""); });
+    f.bio.addEventListener("input", () => { $("#clBioN").textContent = `${f.bio.value.length}/${BIO_MAX}`; });
+    $("#clPic").addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file || busy) return;
+      busy = true; msg("Saving your picture…");
+      try {
+        const blob = await squareJpeg(file, 256);
+        const path = `${user.id}/avatar.jpg`;
+        const up = await sb.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", upsert: true });
+        if (up.error) throw up.error;
+        const url = `${sb.storage.from("avatars").getPublicUrl(path).data.publicUrl}?v=${Date.now()}`;
+        const { error } = await sb.from("profiles").update({ avatar_url: url }).eq("id", user.id);
+        if (error) throw error;
+        profile.avatar_url = url;
+        busy = false; renderButton(); renderProfile(); host.toast("Picture saved");
+      } catch (err) { busy = false; msg("Couldn't save your picture. " + (err.message || ""), true); }
+    });
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (busy) return;
+      const d = Object.fromEntries(new FormData(f));
+      const fn = d.first.trim(), ln = d.last.trim(), un = d.username.trim().toLowerCase();
+      if (!/^[a-z0-9_.]{3,20}$/.test(un)) { msg("Usernames are 3 to 20 letters, numbers, dots or underscores.", true); return; }
+      busy = true; msg("Saving…");
+      if (un !== (profile.username || "")) {
+        const r = await sb.rpc("set_my_username", { p_username: un });
+        if (r.error) { busy = false; msg(/taken|duplicate|unique/i.test(r.error.message) ? "That username is taken. Try another one." : r.error.message, true); return; }
+        profile.username = r.data || un;
+      }
+      const row = { first_name: fn, last_name: ln, full_name: `${fn} ${ln}`.trim(), bio: d.bio.trim().slice(0, BIO_MAX) || null };
+      const { error } = await sb.from("profiles").update(row).eq("id", user.id);
+      busy = false;
+      if (error) { msg(error.message, true); return; }
+      Object.assign(profile, row);
+      renderButton(); host.toast("Profile saved");
+      view = "home"; render();
+    });
+  }
+  /** Centre square of an image, resized to size×size, as a JPEG blob. */
+  function squareJpeg(file, size) {
+    return new Promise((res, rej) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const side = Math.min(img.naturalWidth, img.naturalHeight), cv = document.createElement("canvas");
+        cv.width = cv.height = size;
+        cv.getContext("2d").drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+        URL.revokeObjectURL(url);
+        cv.toBlob((b) => (b ? res(b) : rej(new Error("Couldn't read that picture."))), "image/jpeg", 0.85);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("Couldn't read that picture.")); };
+      img.src = url;
+    });
+  }
+
+  // ------------------------------------------------------------------ mark an exam (teachers)
+  // api/buddy.js mode "exam". The phone app has the same screen (mobile/src/app/mark-exam.tsx).
+  // Nothing is saved: the files go to the AI once and the result stays on screen to copy or print.
+  const EXAM_PARTS = [
+    ["questions", "Exam questions", "Type or paste the questions, or add photos or PDFs of the paper."],
+    ["answers", "Student's answers", "Type the answers, or add photos of the student's answer sheets."],
+    ["scheme", "Mark scheme (optional)", "Without one, the buddy writes its own Cambridge-style mark scheme, like it does for practice questions."],
+  ];
+  function renderExam() {
+    setHead("Mark an exam", "The buddy marks one student's exam. Check the marks before you use them.", "home");
+    ctx.exam = ctx.exam || { questions: [], answers: [], scheme: [] };
+    const files = (k) => ctx.exam[k].map((f, i) => `<span class="cl-file">${esc(f.name)} <button type="button" class="cl-link danger" data-rmfile="${k}:${i}" title="Remove">✕</button></span>`).join("");
+    $("#classBody").innerHTML = `<form class="cl-new cl-exam">
+      ${EXAM_PARTS.map(([k, label, hint]) => `<div class="cl-f"><span>${label}</span>
+        <textarea name="${k}" rows="${k === "scheme" ? 3 : 5}" maxlength="30000" placeholder="${esc(hint)}">${esc((ctx.examText || {})[k] || "")}</textarea>
+        <div class="cl-files">${files(k)}<label class="btn sm">Add photos or PDFs<input type="file" accept="image/*,application/pdf" multiple hidden data-files="${k}"></label></div></div>`).join("")}
+      <div class="cl-actions"><span id="clMsg"></span><button class="btn accent" type="submit">Mark it</button></div>
+    </form>${ctx.examResult ? examResultHtml(ctx.examResult) : ""}`;
+    const f = $(".cl-exam");
+    const keep = () => { ctx.examText = Object.fromEntries(EXAM_PARTS.map(([k]) => [k, f[k].value])); };
+    f.addEventListener("input", keep);
+    $$("[data-files]", f).forEach((inp) => inp.addEventListener("change", async () => {
+      keep();
+      try {
+        for (const file of inp.files) {
+          if (Object.values(ctx.exam).flat().length >= 10) throw new Error("Use at most 10 photos or PDFs in total.");
+          ctx.exam[inp.dataset.files].push(await examFile(file));
+        }
+      } catch (err) { host.toast(err.message, "err"); }
+      renderExam();
+    }));
+    f.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-rmfile]");
+      if (!b) return;
+      const [k, i] = b.dataset.rmfile.split(":");
+      keep(); ctx.exam[k].splice(+i, 1); renderExam();
+    });
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (busy) return;
+      keep();
+      const sec = (k) => ({ text: ctx.examText[k] || "", files: ctx.exam[k].map(({ mime, data }) => ({ mime, data })) });
+      if (!sec("questions").text.trim() && !ctx.exam.questions.length) { msg("Add the exam questions first.", true); return; }
+      if (!sec("answers").text.trim() && !ctx.exam.answers.length) { msg("Add the student's answers first.", true); return; }
+      busy = true; msg("Marking… this can take up to a minute.");
+      $(".cl-exam [type=submit]").disabled = true;
+      let r, j;
+      try {
+        r = await fetch("/api/buddy", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "exam", questions: sec("questions"), answers: sec("answers"), scheme: sec("scheme") }) });
+        j = await r.json().catch(() => null);
+      } catch { r = null; }
+      busy = false;
+      if (!r) { msg("Can't reach the server. Check your internet connection.", true); $(".cl-exam [type=submit]").disabled = false; return; }
+      if (!r.ok || !j || !j.result) {
+        msg(r.status === 429 ? "Too many requests just now. Wait a few minutes and try again." : r.status === 503 ? "AI marking is switched off at the moment." : (j && j.error) || "Marking failed. Please try again.", true);
+        $(".cl-exam [type=submit]").disabled = false; return;
+      }
+      ctx.examResult = j.result;
+      renderExam();
+      const out = $(".cl-exam-result"); if (out) out.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+  function examReport(x) {
+    const pct = x.outOf ? Math.round(x.score / x.outOf * 100) : 0;
+    return [`${x.title}: ${x.score}/${x.outOf} (${pct}%)`, x.scheme === "given" ? "Marked with your mark scheme." : "No mark scheme was given, so the buddy wrote one.", "",
+      ...x.questions.map((q) => `${q.number}: ${q.awarded}/${q.marks}${q.comment ? ` - ${q.comment}` : ""}`), "", x.summary,
+      ...(x.improve.length ? ["", "To work on:", ...x.improve.map((i) => `- ${i}`)] : [])].join("\n");
+  }
+  function examResultHtml(x) {
+    const pct = x.outOf ? Math.round(x.score / x.outOf * 100) : 0;
+    return `<section class="cl-exam-result">
+      <div class="cl-h">${esc(x.title)} <span class="cl-score">${x.score} / ${x.outOf} · ${pct}%</span></div>
+      <div class="cl-note">${x.scheme === "given" ? "Marked with your mark scheme." : "No mark scheme was given, so the buddy wrote its own Cambridge-style one for each part (shown below)."}
+        ${x.unclear.length ? `<br><b>Check these by hand:</b> ${x.unclear.map(esc).join(", ")} (hard to read or match).` : ""}</div>
+      ${x.questions.map((q) => `<details class="cl-q"><summary><b>${esc(q.number)}</b><span>${esc(q.answer || "")}</span><span class="cl-st ${q.awarded === q.marks ? "ok" : q.awarded ? "part" : "bad"}">${q.awarded}/${q.marks}</span></summary>
+        ${q.points.length ? `<ul>${q.points.map((p) => `<li class="${p.awarded ? "ok" : ""}">${p.awarded ? "✓" : "✗"} [${p.marks}] ${esc(p.point)}</li>`).join("")}</ul>` : ""}
+        ${q.comment ? `<p>${esc(q.comment)}</p>` : ""}</details>`).join("")}
+      ${x.summary ? `<p>${esc(x.summary)}</p>` : ""}
+      ${x.improve.length ? `<div class="cl-h">To work on</div><ul>${x.improve.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>` : ""}
+      <div class="cl-actions"><button class="btn sm" type="button" data-act="examcopy">Copy report</button><button class="btn sm" type="button" data-act="examprint">Print</button><button class="btn sm" type="button" data-act="examnew">Mark another</button></div>
+    </section>`;
+  }
+  /** A photo (shrunk to 1600 px JPEG) or a PDF, as base64 for the AI. */
+  function examFile(file) {
+    if (file.type === "application/pdf") {
+      if (file.size > 2_900_000) return Promise.reject(new Error(`${file.name} is over 3 MB. Use fewer pages or photos instead.`));
+      return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res({ name: file.name, mime: file.type, data: String(r.result).split(",")[1] }); r.onerror = () => rej(new Error("Couldn't read " + file.name)); r.readAsDataURL(file); });
+    }
+    if (!file.type.startsWith("image/")) return Promise.reject(new Error("Use photos or PDFs."));
+    return new Promise((res, rej) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), cv = document.createElement("canvas");
+        cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+        cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url);
+        res({ name: file.name, mime: "image/jpeg", data: cv.toDataURL("image/jpeg", 0.75).split(",")[1] });
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("Couldn't read " + file.name)); };
+      img.src = url;
+    });
   }
 
   // ------------------------------------------------------------------ teacher
@@ -175,6 +359,7 @@
     const { data: classes, error } = await sb.from("classes").select("id, name, join_code, created_at, class_members(count), assignments(count)").order("created_at");
     if (error) return fail(error);
     $("#classBody").innerHTML = `<div class="cl-row-form"><input id="clNewClass" placeholder="New class name, e.g. Year 10 CS" maxlength="80"><button class="btn accent" data-act="newclass">Create class</button></div>
+      <button class="cl-card cl-exam-card" data-go="exam"><div><div class="cl-name">📝 Mark an exam</div><div class="cl-meta">Add a school exam's questions and a student's answers (typed, photos or PDFs). The buddy marks it, with your mark scheme if you have one.</div></div><span class="cl-pill">AI</span></button>
       <div id="clMsg"></div>
       <div class="cl-list">${classes.length ? classes.map((c) => `<button class="cl-card" data-class="${c.id}">
         <div><div class="cl-name">${esc(c.name)}</div><div class="cl-meta">${(c.class_members[0] || {}).count || 0} students · ${(c.assignments[0] || {}).count || 0} tasks</div></div>
@@ -374,6 +559,26 @@
       case "copycode":
         try { await navigator.clipboard.writeText(ctx.cls.join_code); host.toast("Code copied"); } catch { host.toast(ctx.cls.join_code); }
         break;
+      case "rmpic": {
+        busy = true;
+        await sb.storage.from("avatars").remove([`${user.id}/avatar.jpg`]);
+        const { error } = await sb.from("profiles").update({ avatar_url: null }).eq("id", user.id);
+        busy = false;
+        if (error) { host.toast(error.message, "err"); return; }
+        profile.avatar_url = null; renderButton(); render();
+        break;
+      }
+      case "examcopy":
+        try { await navigator.clipboard.writeText(examReport(ctx.examResult)); host.toast("Report copied"); } catch { host.toast("Couldn't copy. Select the text instead.", "err"); }
+        break;
+      case "examprint": {
+        const w = window.open("", "_blank");
+        if (!w) { host.toast("Allow pop-ups to print", "err"); return; }
+        w.document.write(`<title>${esc(ctx.examResult.title)}</title><pre style="font:14px/1.5 system-ui;white-space:pre-wrap">${esc(examReport(ctx.examResult))}</pre>`);
+        w.document.close(); w.print();
+        break;
+      }
+      case "examnew": ctx.exam = null; ctx.examText = null; ctx.examResult = null; render(); break;
       case "newtask": view = "new"; render(); break;
       case "refresh": render(); break;
       case "delclass":

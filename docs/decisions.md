@@ -38,6 +38,13 @@ doesn't ask again or undo it. Put the newest entries at the top of each list, an
   them with each change.
 - **2026-12-05**: The login page gets a light/dark switch with only the two plain themes (Midnight and Daylight), not
   the full theme list.
+- **2026-12-06**: Edit profile on both the website and the app, on the same `profiles` row. Usernames change through a
+  database function so the uniqueness check and the format rule are enforced on the server. Profile pictures are in a
+  public bucket (simple to show everywhere), so the privacy policy says anyone with the link can see one.
+- **2026-12-06**: Mark an exam is for teacher accounts and saves nothing: the files go to Gemini once and the report
+  stays on screen. It uses a stronger model (`GEMINI_EXAM_MODEL`) because reading handwriting and marking a whole paper
+  needs more care than a short answer; without a mark scheme it writes Cambridge-style points first, like practice
+  marking. The API itself does not check the account role (like the other AI modes), so the per-IP rate limit applies.
 - **2026-12-04**: Badges and progress are per account. Every new account starts from zero, and a guest has their own
   progress in the browser.
 - **2026-12-04**: Opening the site goes to a login page first (the owner gave reference designs), with **Skip** to use

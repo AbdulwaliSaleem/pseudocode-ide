@@ -119,10 +119,17 @@ Both are Vercel Node functions (CommonJS `module.exports = handler`). `tools/ser
   - `mode: "convert"` turns the student's own question (text, image or PDF, plus an optional official mark scheme)
     into a task: question, starter code, tests from a hidden model answer, and a mark scheme.
   - `mode: "mark"` marks code against a mark scheme and returns `{ score, outOf, points[], summary, improve[] }`.
+  - `mode: "exam"` (teachers' Mark an exam) takes `{ questions, answers, scheme }`, each `{ text, files: [{ mime, data }] }`
+    (≤ 10 files, ≤ 4 MB of base64 together; scheme optional). It uses `GEMINI_EXAM_MODEL` (default `gemini-flash-latest`)
+    and returns `{ title, score, outOf, questions: [{ number, marks, awarded, answer, points[], comment }], summary,
+    improve[], unclear[], scheme: "given"|"written" }`. Totals are recomputed on the server (`parseExam`).
   - Rate limit: 20 requests per IP every 10 minutes, kept in memory for each function instance.
   - `vercel.json` gives this function up to 60 seconds.
 
 ## Accounts and classrooms (js/classroom.js)
+
+- Views in the classroom modal include `profile` (Edit profile, `renderProfile`) and `exam` (teachers' Mark an exam,
+  `renderExam`). Profile pictures live in the Supabase storage bucket `avatars` at `<user id>/avatar.jpg` (migration 006).
 
 - `config()` fetches `/api/config`. `client()` loads `@supabase/supabase-js@2` from jsDelivr with a dynamic `import()`
   the first time it is needed.

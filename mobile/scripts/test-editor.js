@@ -116,4 +116,14 @@ ok("colours keywords, IO, types, builtins, strings, numbers, comments");
   ok("program backups merge (newest wins, deletions stick)");
 }
 
+// Task due reminders: a day before, else an hour before, else none.
+{
+  const { remindAt } = require(resolveTs("lib/remindAt"));
+  const H = 36e5, now = 1e12;
+  assert.strictEqual(remindAt(now + 30 * H, now), now + 6 * H);
+  assert.strictEqual(remindAt(now + 5 * H, now), now + 4 * H);
+  assert.strictEqual(remindAt(now + H / 2, now), null);
+  ok("task reminders are timed a day or an hour before");
+}
+
 console.log(`Editor tests: ${pass} passed`);

@@ -25,9 +25,14 @@ export type Settings = {
   backup: boolean;
   /** Send anonymous feature counts (src/lib/analytics.ts). */
   analytics: boolean;
+  /** Daily practice reminder (src/lib/reminders.ts) and its hour (0–23). */
+  practiceReminder: boolean;
+  reminderHour: number;
+  /** Remind about class tasks before they are due. */
+  dueReminders: boolean;
 };
 
-export const DEFAULT_SETTINGS: Settings = { theme: 'system', fontSize: 14, strict: false, interactive: true, autoArrow: true, highlight: true, onboarded: false, backup: true, analytics: true };
+export const DEFAULT_SETTINGS: Settings = { theme: 'system', fontSize: 14, strict: false, interactive: true, autoArrow: true, highlight: true, onboarded: false, backup: true, analytics: true, practiceReminder: false, reminderHour: 18, dueReminders: true };
 
 type Ctx = {
   settings: Settings; update: (patch: Partial<Settings>) => void; colors: Palette; loaded: boolean;

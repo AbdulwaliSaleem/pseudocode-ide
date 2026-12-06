@@ -14,6 +14,7 @@ import { EngineProvider } from '@/engine/EngineProvider';
 import { ExamProvider } from '@/exam/ExamProvider';
 import { initMonitoring, wrapRoot } from '@/lib/monitoring';
 import { AuthProvider } from '@/state/AuthProvider';
+import { useNotificationTaps } from '@/lib/useNotificationTaps';
 import { ProgramBackupProvider } from '@/state/ProgramBackup';
 import { ProgramsProvider } from '@/state/ProgramsProvider';
 import { ProgressProvider } from '@/state/ProgressProvider';
@@ -28,6 +29,7 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Pro
 
 function ThemedStack() {
   const { colors: c, settings, loaded, update } = useSettings();
+  useNotificationTaps(loaded);
   useEffect(() => { SystemUI.setBackgroundColorAsync(c.bg).catch(() => {}); }, [c.bg]);
   return (
     <>

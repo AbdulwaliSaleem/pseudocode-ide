@@ -3,6 +3,7 @@
 Newest first. Add a line for every change you push (date, then what changed for the user). Git history has the detail.
 
 ## 2026-12-06
+- Phone app: reminders. A daily practice reminder (Settings, pick 4, 6 or 8 pm) and a reminder a day before a class task is due (or an hour before, if it is due sooner), cancelled when you hand in. Tapping one opens practice or My classes.
 - Phone app: anonymous usage counts (which features get used, once per feature per launch, no account or device id), with an off switch in Settings. Privacy policy and Data safety updated.
 - Phone app: programs are backed up to your account when you are signed in, so they appear on any phone you sign in on (Account shows when they were last backed up; Settings → Back up programs turns it off). Deleting a program on one phone deletes it everywhere.
 - Phone app: Report a problem and Rate the app (Account → About). A report sends your message, an optional email, the app version and the last error to the owner. The buddy is now drawn as each theme's character (the owl and friends), like on the website, and looks thoughtful while it works.

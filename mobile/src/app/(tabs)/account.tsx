@@ -4,7 +4,7 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import * as Linking from 'expo-linking';
 import React, { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { BADGES } from '@/engine/generated/badges';
 import { useProgress } from '@/state/ProgressProvider';
@@ -15,6 +15,7 @@ import { PRIVACY_URL, SITE_URL } from '@/lib/config';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { useAuth } from '@/state/AuthProvider';
 import { rateApp } from '@/lib/feedback';
+import { setPracticeReminder } from '@/lib/reminders';
 import { useProgramBackup, type BackupState } from '@/state/ProgramBackup';
 import { useSettings, type Settings } from '@/state/SettingsProvider';
 
@@ -92,6 +93,17 @@ export default function AccountScreen() {
       <Switch value={!!settings[key]} onValueChange={(v) => update({ [key]: v })} trackColor={{ true: c.accent }} />
     </View>
   );
+
+  const setReminder = async (on: boolean, hour = settings.reminderHour) => {
+    update({ practiceReminder: on, reminderHour: hour });
+    const ok = await setPracticeReminder(on, hour).catch(() => false);
+    if (on && !ok) {
+      update({ practiceReminder: false });
+      Alert.alert('Notifications are off', 'To get reminders, allow notifications for PseudoIDE in your phone settings.');
+    }
+  };
+  const hours = [16, 18, 20];
+  const hourLabel = (h: number) => `${h > 12 ? h - 12 : h} pm`;
 
   return (
     <View ref={keyboardBox} style={{ flex: 1, paddingBottom: keyboardPad }}>
@@ -191,6 +203,27 @@ export default function AccountScreen() {
           {toggle('interactive', 'Ask for input while running', 'When the Input box runs out')}
           {toggle('strict', 'Strict mode', 'Every variable must be DECLAREd')}
           {toggle('backup', 'Back up programs', 'When signed in, keep a copy of your programs in your account')}
+          {Platform.OS !== 'web' && (
+            <>
+              <View style={styles.row}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: c.text, fontSize: 15 }}>Daily practice reminder</Text>
+                  <Text style={{ color: c.muted, fontSize: 12.5, marginTop: 2 }}>A nudge to try a practice question</Text>
+                </View>
+                <Switch value={settings.practiceReminder} onValueChange={(v) => setReminder(v)} trackColor={{ true: c.accent }}
+                  accessibilityLabel="Daily practice reminder" />
+              </View>
+              {settings.practiceReminder && (
+                <View style={[styles.row, { flexWrap: 'wrap' }]} accessibilityRole="radiogroup" accessibilityLabel="Reminder time">
+                  {hours.map((h) => (
+                    <Button key={h} small label={hourLabel(h)} kind={settings.reminderHour === h ? 'accent' : undefined}
+                      onPress={() => setReminder(true, h)} accessibilityLabel={`Remind me at ${hourLabel(h)}`} />
+                  ))}
+                </View>
+              )}
+              {toggle('dueReminders', 'Class task reminders', 'A day before a task from your teacher is due')}
+            </>
+          )}
           {toggle('analytics', 'Share anonymous usage counts', 'Which features get used (like Run or Flowchart). No code, no name, no account')}
         </Card>
 

@@ -14,6 +14,8 @@ import { useProgress } from '@/state/ProgressProvider';
 import { useSettings } from '@/state/SettingsProvider';
 import { normOut } from '@/tests/types';
 
+import { cancelDueReminder } from '@/lib/reminders';
+
 import { handInRow } from './api';
 
 export function useHandIn() {
@@ -46,6 +48,7 @@ export function useHandIn() {
     }
     await handInRow({ assignment_id: t.assignmentId, student_id: session.user.id, code: p.code, passed, total: results.length, results, score, out_of: outOf });
     bump('handins');
+    cancelDueReminder(t.assignmentId);
     return { passed, total: results.length, score, outOf };
   }, [engine, session, files, settings.strict, markPractice, bump]);
 }

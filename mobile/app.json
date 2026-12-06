@@ -59,6 +59,13 @@
           "cameraPermission": "PseudoIDE uses the camera only when you take a photo of an exam question, so the buddy can read it.",
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#7c5cff"
+        }
       ]
     ],
     "experiments": {

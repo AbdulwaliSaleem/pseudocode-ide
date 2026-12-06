@@ -7,6 +7,7 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 import { SITE_URL } from '@/lib/config';
+import { cancelAllDueReminders } from '@/lib/reminders';
 import { getSupabase } from '@/lib/supabase';
 
 export type Profile = {
@@ -107,7 +108,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return error ? error.message : null;
   }, [sb]);
 
-  const signOut = useCallback(async () => { await sb?.auth.signOut(); }, [sb]);
+  const signOut = useCallback(async () => { await sb?.auth.signOut(); cancelAllDueReminders(); }, [sb]);
 
   const deleteAccount = useCallback(async (): Promise<string | null> => {
     if (!sb) return "Can't reach the server. Check your internet connection.";

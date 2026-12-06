@@ -118,6 +118,8 @@ Overview: [mobile.md](mobile.md).
   Supabase `user_programs`).
   Anonymous usage counts (`mobile/src/lib/analytics.ts` `track()`, Supabase `app_events`; called from ProgressProvider
   `run`/`bump`, the buddy and Share; Settings → Share anonymous usage counts).
+  Reminders (`mobile/src/lib/reminders.ts`, local notifications with expo-notifications; scheduled from Settings and
+  the student's My classes; taps handled by `useNotificationTaps.ts`).
   Report a problem (`mobile/src/app/report.tsx`, `mobile/src/lib/feedback.ts`, saved to the `feedback` table) and Rate the app
   (in-app review sheet) on the Account tab. The buddy is drawn per theme (`mobile/src/buddy/BuddyAvatar.tsx`, SVGs generated from
   `js/buddy.js` AVATARS into `mobile/src/engine/generated/avatars.ts`). Not in the app (on purpose): split view and keyboard shortcuts.

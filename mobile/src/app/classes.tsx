@@ -15,6 +15,7 @@ import {
   studentHome, submissionsFor, teacherClasses, when, type Assignment, type ClassRow, type Member, type Submission,
 } from '@/classes/api';
 import { Button } from '@/components/ui';
+import { cancelAllDueReminders, syncDueReminders } from '@/lib/reminders';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { goToCode } from '@/nav/pendingLine';
 import { slugName } from '@/practice/types';
@@ -106,6 +107,13 @@ function StudentHome({ userId, c }: { userId: string; c: Palette }) {
   const load = useCallback(() => studentHome(userId), [userId]);
   const { data, error, refreshing, reload } = useLoad(load);
   const { create } = usePrograms();
+  const { settings } = useSettings();
+  // Reminders before tasks are due (src/lib/reminders.ts), refreshed each time the list loads.
+  useEffect(() => {
+    if (!data) return;
+    if (!settings.dueReminders) { cancelAllDueReminders(); return; }
+    syncDueReminders(data.assignments.map((a) => ({ id: a.id, title: a.title, due_at: a.due_at, done: data.mine.has(a.id) })));
+  }, [data, settings.dueReminders]);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);

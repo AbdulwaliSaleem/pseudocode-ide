@@ -129,6 +129,32 @@ check('the app switches to Urdu', /ترتیبات/.test(await body()));
 await p.getByRole('button', { name: 'English' }).click(); await p.waitForTimeout(600);
 check('and back to English', /settings/i.test(await body()) && !/ترتیبات/.test(await body()));
 
+check('skipping the tour does not also show What\'s new', !/Got it/.test(await body()));
+await p.getByRole('button', { name: "What's new" }).click(); await p.waitForTimeout(600);
+check("Account → What's new lists the new features", /Programs or notes/.test(await body()) && /Show me/.test(await body()));
+if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/app-whatsnew.png` });
+await p.getByRole('button', { name: 'Got it' }).click(); await p.waitForTimeout(400);
+check("What's new closes", !/Got it/.test(await body()));
+
+// Select several programs and delete them together (confirm() is the web build's stand-in for the native alert).
+p.once('dialog', (d) => d.accept());
+await nav('Programs').click(); await p.waitForTimeout(800);
+await p.getByRole('button', { name: 'Select programs' }).click(); await p.waitForTimeout(400);
+const boxes = p.getByRole('checkbox');
+const nBefore = await boxes.count();
+// The oldest two, so the open note stays open for the tablet check below.
+await boxes.nth(nBefore - 1).click(); await boxes.nth(nBefore - 2).click(); await p.waitForTimeout(300);
+check('select mode ticks programs', /2 selected/.test(await body()));
+await p.getByRole('button', { name: 'Delete 2 selected programs' }).click(); await p.waitForTimeout(800);
+check('several programs are deleted together', nBefore >= 3 && !/selected/.test(await body()) &&
+  (await p.getByRole('button', { name: 'Select programs' }).click().then(() => p.waitForTimeout(300)).then(() => boxes.count())) === nBefore - 2);
+await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(300);
+// + asks whether to make a pseudocode program or a Markdown note.
+await p.getByText('New program or note', { exact: true }).last().click(); await p.waitForTimeout(400);
+check('+ offers a program or a note', /Pseudocode program/.test(await body()) && /Markdown note/.test(await body()));
+await p.getByText('Markdown note', { exact: true }).last().click(); await p.waitForTimeout(800);
+check('Markdown note opens a new .md file', /notes(-\d+)?\.md/.test(await body()) || (await p.locator('input[value$=".md"]').count()) > 0);
+
 await p.setViewportSize({ width: 1024, height: 768 }); await p.waitForTimeout(800);
 await nav('Code').click(); await p.waitForTimeout(800);
 await p.getByText('Write', { exact: true }).click(); await p.waitForTimeout(400);

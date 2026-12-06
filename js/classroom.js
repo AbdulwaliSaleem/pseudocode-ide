@@ -16,6 +16,9 @@
   const X = '<svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>';
   const initials = (n) => (String(n || "?").trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("") || "?").toUpperCase();
   const isTeacher = () => profile && profile.role === "teacher";
+  /** "NEW" label until the feature is opened once (js/app.js What's new). */
+  const newPill = (k) => (window.PseudoNew && window.PseudoNew.isNew(k) ? ` <b class="new-pill">NEW</b>` : "");
+  const seen = (k) => { if (window.PseudoNew) window.PseudoNew.seen(k); };
 
   // ------------------------------------------------------------------ setup
   // Local testing: http://localhost:<port>/?mock=supabase swaps Supabase for the in-memory
@@ -175,13 +178,14 @@
     });
   }
   function footer() {
-    return `<div class="cl-foot"><span>Signed in as <b>${esc(profile.full_name || profile.email)}</b>${profile.username ? ` (@${esc(profile.username)})` : ""} · ${isTeacher() ? "Teacher" : "Student"}</span><span class="cl-foot-links"><button class="cl-link" data-go="profile">Edit profile</button><button class="cl-link" data-act="signout">Sign out</button></span></div>`;
+    return `<div class="cl-foot"><span>Signed in as <b>${esc(profile.full_name || profile.email)}</b>${profile.username ? ` (@${esc(profile.username)})` : ""} · ${isTeacher() ? "Teacher" : "Student"}</span><span class="cl-foot-links"><button class="cl-link" data-go="profile">Edit profile${newPill("editProfile")}</button><button class="cl-link" data-act="signout">Sign out</button></span></div>`;
   }
 
   // ------------------------------------------------------------------ edit profile
   // Same profile row as the phone app (mobile/src/app/profile.tsx). Pictures: avatars/<user id>/avatar.jpg, 256 px.
   const BIO_MAX = 200;
   function renderProfile() {
+    seen("editProfile");
     setHead("Edit profile", "Changes show in the phone app too.", "home");
     const p = profile, first = p.first_name ?? (p.full_name || "").split(" ")[0], last = p.last_name ?? (p.full_name || "").split(" ").slice(1).join(" ");
     $("#classBody").innerHTML = `<form class="cl-auth cl-profile">
@@ -259,6 +263,7 @@
     ["scheme", "Mark scheme (optional)", "Without one, the buddy writes its own Cambridge-style mark scheme, like it does for practice questions."],
   ];
   function renderExam() {
+    seen("markExam");
     setHead("Mark an exam", "The buddy marks one student's exam. Check the marks before you use them.", "home");
     ctx.exam = ctx.exam || { questions: [], answers: [], scheme: [] };
     const files = (k) => ctx.exam[k].map((f, i) => `<span class="cl-file">${esc(f.name)} <button type="button" class="cl-link danger" data-rmfile="${k}:${i}" title="Remove">✕</button></span>`).join("");
@@ -359,7 +364,7 @@
     const { data: classes, error } = await sb.from("classes").select("id, name, join_code, created_at, class_members(count), assignments(count)").order("created_at");
     if (error) return fail(error);
     $("#classBody").innerHTML = `<div class="cl-row-form"><input id="clNewClass" placeholder="New class name, e.g. Year 10 CS" maxlength="80"><button class="btn accent" data-act="newclass">Create class</button></div>
-      <button class="cl-card cl-exam-card" data-go="exam"><div><div class="cl-name">📝 Mark an exam</div><div class="cl-meta">Add a school exam's questions and a student's answers (typed, photos or PDFs). The buddy marks it, with your mark scheme if you have one.</div></div><span class="cl-pill">AI</span></button>
+      <button class="cl-card cl-exam-card" data-go="exam"><div><div class="cl-name">📝 Mark an exam${newPill("markExam")}</div><div class="cl-meta">Add a school exam's questions and a student's answers (typed, photos or PDFs). The buddy marks it, with your mark scheme if you have one.</div></div><span class="cl-pill">AI</span></button>
       <div id="clMsg"></div>
       <div class="cl-list">${classes.length ? classes.map((c) => `<button class="cl-card" data-class="${c.id}">
         <div><div class="cl-name">${esc(c.name)}</div><div class="cl-meta">${(c.class_members[0] || {}).count || 0} students · ${(c.assignments[0] || {}).count || 0} tasks</div></div>

@@ -23,6 +23,8 @@ type Ctx = {
   create: (init?: Partial<Pick<Program, 'name' | 'code' | 'input' | 'tests' | 'task'>>) => Program;
   update: (id: string, patch: Partial<Pick<Program, 'name' | 'code' | 'input' | 'tests' | 'task'>>) => void;
   remove: (id: string) => void;
+  /** Deletes several programs at once (Programs tab → Select). */
+  removeMany: (ids: string[]) => void;
   setFiles: (files: Record<string, string>) => void;
   /** id → time, for programs deleted on this phone (so a backup doesn't bring them back). */
   deleted: Record<string, number>;
@@ -84,15 +86,18 @@ export function ProgramsProvider({ children }: { children: React.ReactNode }) {
     setPrograms((list) => list.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: Date.now() } : p)));
   }, []);
 
-  const remove = useCallback((id: string) => {
-    setDeleted((d) => { const n = { ...d, [id]: Date.now() }; saveJSON(DELETED_KEY, n); return n; });
+  const removeMany = useCallback((ids: string[]) => {
+    if (!ids.length) return;
+    const gone = new Set(ids);
+    setDeleted((d) => { const n = { ...d }; const now = Date.now(); ids.forEach((id) => { n[id] = now; }); saveJSON(DELETED_KEY, n); return n; });
     setPrograms((list) => {
-      let next = list.filter((p) => p.id !== id);
+      let next = list.filter((p) => !gone.has(p.id));
       if (!next.length) next = [welcomeProgram()];
-      setCurrentId((cur) => (cur === id || !next.some((p) => p.id === cur) ? next[0].id : cur));
+      setCurrentId((cur) => (!next.some((p) => p.id === cur) ? next[0].id : cur));
       return next;
     });
   }, []);
+  const remove = useCallback((id: string) => removeMany([id]), [removeMany]);
 
   const setFiles = useCallback((f: Record<string, string>) => { setFilesState(f); saveJSON(KEYS.files, f); }, []);
 
@@ -105,9 +110,9 @@ export function ProgramsProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<Ctx>(() => ({
-    loaded, programs, files, open, create, update, remove, setFiles, deleted, replaceAll,
+    loaded, programs, files, open, create, update, remove, removeMany, setFiles, deleted, replaceAll,
     current: programs.find((p) => p.id === currentId) ?? null,
-  }), [loaded, programs, currentId, files, open, create, update, remove, setFiles, deleted, replaceAll]);
+  }), [loaded, programs, currentId, files, open, create, update, remove, removeMany, setFiles, deleted, replaceAll]);
 
   return <ProgramsContext.Provider value={value}>{children}</ProgramsContext.Provider>;
 }

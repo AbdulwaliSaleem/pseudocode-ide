@@ -25,6 +25,7 @@ import { setLastError } from '@/buddy/lastRun';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { useProgress } from '@/state/ProgressProvider';
 import { ActionSheet, type SheetAction } from '@/components/ActionSheet';
+import { NewProgramSheet } from '@/components/NewProgramSheet';
 import { takePendingLine } from '@/nav/pendingLine';
 import { useSettings } from '@/state/SettingsProvider';
 import { MONO } from '@/theme/colors';
@@ -54,6 +55,7 @@ export default function CodeScreen() {
   const { run: noteRun, bump } = useProgress();
   const { exam } = useExam();
   const [menu, setMenu] = useState(false);
+  const [newSheet, setNewSheet] = useState(false);
   const engine = useEngine();
   const editor = useRef<CodeEditorHandle>(null);
 
@@ -438,7 +440,7 @@ export default function CodeScreen() {
           autoCorrect={false}
           accessibilityLabel={t('Program name')}
         />
-        <Pressable accessibilityRole="button" onPress={() => create()} hitSlop={8} accessibilityLabel={t('New program')} style={styles.iconBtn}>
+        <Pressable accessibilityRole="button" onPress={() => setNewSheet(true)} hitSlop={8} accessibilityLabel={t('New program or note')} style={styles.iconBtn}>
           <Ionicons name="add-circle-outline" size={24} color={c.text2} />
         </Pressable>
         <Pressable accessibilityRole="button" onPress={() => setMenu(true)} hitSlop={8} accessibilityLabel={t('More: flowchart, debugger, tests, files and more')} style={styles.iconBtn}>
@@ -478,6 +480,7 @@ export default function CodeScreen() {
         ) : view === 'code' ? codePanel : view === 'input' ? inputPanel : view === 'debug' ? debugPanel : outputPanel}
       </View>
       <ActionSheet visible={menu} onClose={() => setMenu(false)} title={current.name} actions={moreActions} />
+      <NewProgramSheet visible={newSheet} onClose={() => setNewSheet(false)} onCreated={() => { setPreview(false); show('code'); }} />
     </SafeAreaView>
   );
 }

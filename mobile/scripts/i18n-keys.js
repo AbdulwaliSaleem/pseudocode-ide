@@ -11,6 +11,8 @@ for (const f of files) {
   for (const m of s.matchAll(re)) keys.add(ev(m[1]));
   for (const m of s.matchAll(re2)) { keys.add(ev(m[1])); keys.add(ev(m[2])); }
   for (const m of s.matchAll(/toggle\('\w+', ('(?:[^'\\]|\\.)*'), ('(?:[^'\\]|\\.)*')\)/g)) { keys.add(ev(m[1])); keys.add(ev(m[2])); }
+  // The welcome tour and What's new keep their text in lists (title: / body:) and translate it when drawing.
+  if (/WelcomeTour|whatsNew/.test(f)) for (const m of s.matchAll(/\b(?:title|body): ('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")/g)) keys.add(ev(m[1]));
 }
 module.exports = [...keys].sort();
 if (require.main === module) console.log(JSON.stringify(module.exports, null, 1));

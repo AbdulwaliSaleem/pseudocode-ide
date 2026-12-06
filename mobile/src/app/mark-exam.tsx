@@ -5,9 +5,10 @@
  * Nothing is saved; the result stays on screen to share. Website version: js/classroom.js renderExam.
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { ReportButton } from '@/components/ReportButton';
 import { ActionSheet } from '@/components/ActionSheet';
 import { Button, Card, READABLE } from '@/components/ui';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
@@ -21,7 +22,9 @@ type Key = 'questions' | 'answers' | 'scheme';
 const MAX_FILES = 10;
 
 export default function MarkExamScreen() {
-  const { colors: c } = useSettings();
+  const { colors: c, settings, update } = useSettings();
+  // Opening it once removes its "New" label (src/lib/whatsNew.ts).
+  useEffect(() => { if (!settings.seenNew.includes('markExam')) update({ seenNew: [...settings.seenNew, 'markExam'] }); }, [settings.seenNew, update]);
   const t = useT();
   const rtl = useRtlText();
   const { profile } = useAuth();
@@ -151,6 +154,7 @@ export default function MarkExamScreen() {
                 {result.improve.map((x, i) => <Text key={i} style={{ color: c.text2 }}>• {x}</Text>)}
               </Card>
             )}
+            <ReportButton kind="ai" content={examReport(result)} label={t('Report this marking')} />
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
               <Button label={t('Share report')} kind="accent" onPress={() => Share.share({ message: examReport(result) }).catch(() => {})}
                 icon={<Ionicons name="share-outline" size={15} color={c.onAccent} />} />

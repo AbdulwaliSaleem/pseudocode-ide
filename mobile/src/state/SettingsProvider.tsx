@@ -34,9 +34,13 @@ export type Settings = {
   dueReminders: boolean;
   /** 'system' follows the phone (Urdu if the phone is in Urdu), or 'en' / 'ur' (src/i18n). */
   language: 'system' | 'en' | 'ur';
+  /** The "What's new" id last shown (src/lib/whatsNew.ts). */
+  whatsNewSeen: string;
+  /** Features opened at least once, so their "New" label goes away. */
+  seenNew: string[];
 };
 
-export const DEFAULT_SETTINGS: Settings = { theme: 'system', fontSize: 14, strict: false, interactive: true, autoArrow: true, highlight: true, onboarded: false, backup: true, analytics: true, practiceReminder: false, reminderHour: 18, dueReminders: true, language: 'system' };
+export const DEFAULT_SETTINGS: Settings = { theme: 'system', fontSize: 14, strict: false, interactive: true, autoArrow: true, highlight: true, onboarded: false, backup: true, analytics: true, practiceReminder: false, reminderHour: 18, dueReminders: true, language: 'system', whatsNewSeen: '', seenNew: [] };
 
 type Ctx = {
   settings: Settings; update: (patch: Partial<Settings>) => void; colors: Palette; loaded: boolean;

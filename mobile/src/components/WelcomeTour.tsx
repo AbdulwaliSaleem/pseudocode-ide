@@ -1,5 +1,5 @@
 /**
- * First-run welcome tour (4 short pages). Shown over the app until finished or skipped, then
+ * First-run welcome tour (7 short pages: the basics, then where to find the bigger features). Shown over the app until finished or skipped, then
  * settings.onboarded = true. "Show the welcome tour" in Account turns it back on.
  * Rendered by src/app/_layout.tsx as an overlay (not a route), so it can't race navigation on startup.
  */
@@ -21,6 +21,13 @@ type Page = { title: string; body: string; art: (c: Palette, t: (s: string) => s
 const Chip = ({ label, c, kw }: { label: string; c: Palette; kw?: boolean }) => (
   <View style={[styles.chip, { backgroundColor: c.panel2, borderColor: c.line2 }]}>
     <Text style={{ fontFamily: MONO, fontWeight: '600', fontSize: 15, color: kw ? c.syntax.kw : c.text }}>{label}</Text>
+  </View>
+);
+
+const Feature = ({ c, icon, label }: { c: Palette; icon: React.ComponentProps<typeof Ionicons>['name']; label: string }) => (
+  <View style={[styles.feature, { backgroundColor: c.panel2, borderColor: c.line2 }]}>
+    <Ionicons name={icon} size={22} color={c.accent} />
+    <Text style={{ color: c.text, fontWeight: '600', fontSize: 15 }}>{label}</Text>
   </View>
 );
 
@@ -64,6 +71,40 @@ const PAGES: Page[] = [
         <Text style={{ color: c.err, fontWeight: '700', fontSize: 12.5, letterSpacing: 0.5 }}>RUNTIME ERROR · LINE 4</Text>
         <Text style={{ color: c.text, fontSize: 14.5 }}>Index 6 is out of range for array A[1:5]</Text>
         <Text style={{ color: c.accent, fontWeight: '700' }}>Show line 4 →</Text>
+      </View>
+    ),
+  },
+  {
+    title: 'Programs and notes',
+    body: 'Tap + to start a pseudocode program or a Markdown note. Everything you make is on the Programs tab. Press and hold one to select several and delete them together.',
+    art: (c, t) => (
+      <View style={{ gap: 8, width: 260 }}>
+        <Feature c={c} icon="code-slash-outline" label={t('Pseudocode program')} />
+        <Feature c={c} icon="document-text-outline" label={t('Markdown note')} />
+        <Feature c={c} icon="checkmark-circle-outline" label={t('Select programs')} />
+      </View>
+    ),
+  },
+  {
+    title: 'See how it works',
+    body: 'Tap ⋯ on the Code tab for a flowchart of your program, the debugger with a trace table, and tests. In the Buddy tab, get practice questions and have your answers marked.',
+    art: (c, t) => (
+      <View style={{ gap: 8, width: 260 }}>
+        <Feature c={c} icon="git-network-outline" label={t('Flowchart')} />
+        <Feature c={c} icon="bug-outline" label={t('Debugger')} />
+        <Feature c={c} icon="checkmark-done-outline" label={t('Tests')} />
+        <Feature c={c} icon="bulb-outline" label={t('Practice question')} />
+      </View>
+    ),
+  },
+  {
+    title: 'Your account',
+    body: 'Sign in on the Account tab to back up your programs, join your class, earn badges and edit your profile. Teachers can set tasks and have the buddy mark a whole exam.',
+    art: (c, t) => (
+      <View style={{ gap: 8, width: 260 }}>
+        <Feature c={c} icon="person-circle-outline" label={t('Edit profile')} />
+        <Feature c={c} icon="people-outline" label={t('My classes')} />
+        <Feature c={c} icon="school-outline" label={t('Mark an exam')} />
       </View>
     ),
   },
@@ -123,6 +164,7 @@ export function WelcomeTour({ onDone }: { onDone: () => void }) {
 }
 
 const styles = StyleSheet.create({
+  feature: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, minHeight: 42 },
   top: { height: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12 },
   langs: { flexDirection: 'row', gap: 6 },
   lang: { minHeight: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

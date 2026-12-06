@@ -74,6 +74,7 @@
           <div class="dropdown" role="menu">
             <button data-action="new"><span>New tab</span><kbd>Alt N</kbd></button>
             <button data-action="close"><span>Close tab</span><kbd>Alt W</kbd></button>
+            <button data-action="closemany"><span>Close several tabs…</span><b class="new-pill" data-new="closeMany">NEW</b></button>
             <button data-action="open"><span>Open from computer…</span><kbd>Ctrl O</kbd></button>
             <button data-action="download"><span>Download code (.txt)</span></button>
             <div class="sep"></div>
@@ -83,6 +84,7 @@
             <button data-action="badges"><span>Badges</span></button>
             <button data-action="install" hidden><span>Install app</span></button>
             <button data-action="classroom"><span>Classroom</span></button>
+            <button data-action="whatsnew"><span>What's new</span></button>
             <button data-action="viewjs"><span>View compiled JavaScript</span></button>
             <button data-action="format"><span>Format code</span><kbd>Shift Alt F</kbd></button>
             <button data-action="mdpreview"><span>Markdown preview</span><kbd>Ctrl Shift V</kbd></button>
@@ -384,6 +386,21 @@
         <button class="btn icon" data-close title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </div>
       <div class="modal-body"><div id="jsView" class="editor-host"></div></div>
+    </div>
+  </div>
+
+  <div class="modal" id="manyModal" hidden>
+    <div class="modal-card many-card">
+      <div class="modal-head">
+        <div>
+          <div class="modal-title">Close several tabs</div>
+          <div class="modal-sub">Tick the programs to close. Closed tabs are deleted from this browser.</div>
+        </div>
+        <button class="btn icon" data-close title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div class="many-bar"><label class="many-all"><input type="checkbox" id="manyAll"> Select all</label><span id="manyCount">0 selected</span></div>
+      <div class="many-list" id="manyList"></div>
+      <div class="many-foot"><button class="btn" data-close>Cancel</button><button class="btn danger" id="manyGo" disabled>Close selected</button></div>
     </div>
   </div>
 

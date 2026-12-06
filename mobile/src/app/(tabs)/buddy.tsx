@@ -3,6 +3,7 @@
  * theme, like on the website (src/engine/generated/personas.ts, copied from js/buddy.js). Questions go to the
  * website's /api/buddy with the open program's code and its last run error (src/buddy/api.ts).
  */
+import { ReportButton } from '@/components/ReportButton';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useNavigation } from 'expo-router';
 import React, { useLayoutEffect, useRef, useState } from 'react';
@@ -120,7 +121,7 @@ export default function BuddyScreen() {
         </Bubble>
         {msgs.map((m, i) => (
           <Bubble key={i} who={m.who} mood={i === msgs.length - 1 ? mood : 'happy'}>
-            {m.who === 'buddy' ? <Markdown text={m.text} color={c.text} /> : <Text selectable style={[styles.p, { color: c.onAccent }]}>{m.text}</Text>}
+            {m.who === 'buddy' ? <><Markdown text={m.text} color={c.text} /><ReportButton kind="ai" content={m.text} /></> : <Text selectable style={[styles.p, { color: c.onAccent }]}>{m.text}</Text>}
           </Bubble>
         ))}
         {busy && (

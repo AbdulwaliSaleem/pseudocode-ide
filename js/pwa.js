@@ -118,11 +118,17 @@
       { art: '<span class="tour-run">▶ Run</span><pre class="tour-code">1\n4\n9\n16\n25</pre>', title: "Run it",
         body: "Press Run at the top to see the output. Put INPUT values in Input &amp; tests, one per line, or type them while the program runs." },
       { art: '<pre class="tour-code tour-err">Line 2: Expected THEN after the IF condition</pre>', title: "Fix mistakes fast",
-        body: "Errors tell you the line and what went wrong, in plain English. Examples and the syntax guide are one tap away, and the buddy helps when you're stuck." }
+        body: "Errors tell you the line and what went wrong, in plain English. Examples and the syntax guide are one tap away, and the buddy helps when you're stuck." },
+      { art: '<div class="tour-feats"><span>＋ New tab</span><span>📝 notes.md</span><span>🗂️ Close several tabs</span></div>', title: "Programs and notes",
+        body: "Each program is a tab. Press + for a new one, and name it .md for a Markdown note. File → Close several tabs… deletes many at once." },
+      { art: '<div class="tour-feats"><span>🔀 Flowchart</span><span>🐞 Debugger and trace table</span><span>✅ Tests</span><span>💡 Practice questions</span></div>', title: "See how it works",
+        body: "Draw your program as a flowchart, step through it with the debugger and its trace table, and check it with tests. The buddy writes practice questions and marks your answers." },
+      { art: '<div class="tour-feats"><span>👤 Edit profile</span><span>🏫 Classes</span><span>📝 Mark an exam</span></div>', title: "Your account",
+        body: "Sign in with the person button to join your class, earn badges and edit your profile. Teachers can set tasks and have the buddy mark a whole exam." }
     ];
     var i = 0, wrap = null;
     function done() {
-      try { localStorage.setItem(KEY, "1"); } catch (e) { /* ignore */ }
+      try { localStorage.setItem(KEY, "1"); localStorage.setItem("pide.whatsNew", JSON.stringify("2026-12")); } catch (e) { /* ignore */ }
       if (wrap) { wrap.remove(); wrap = null; }
     }
     function render() {

@@ -24,10 +24,10 @@ CAPTIONS = [
     ("01-code", "Cambridge pseudocode,", "in your pocket"),
     ("02-output", "Run it and answer", "INPUT as you go"),
     ("03-error", "Errors in plain English,", "with the exact line"),
-    ("04-examples", "Examples for every", "exam topic"),
-    ("05-guide", "The whole syntax guide,", "one tap to insert"),
-    ("06-light", "Light or dark,", "your choice"),
-    ("07-buddy", "Stuck? Ask your", "compiler buddy"),
+    ("04-debugger", "Step through it with", "a live trace table"),
+    ("05-flowchart", "See your program", "as a flowchart"),
+    ("06-buddy", "Stuck? Ask your", "compiler buddy"),
+    ("07-exam", "Teachers: the buddy", "marks whole exams"),
     ("08-themes", "16 themes,", "each with its own buddy"),
 ]
 
@@ -87,6 +87,13 @@ def frames():
         print("wrote screenshots/" + name + ".png")
 
 
+def tablets():
+    """Tablet screenshots (1920x1080) are used as taken, without a caption frame."""
+    for n in sorted(os.listdir(RAW)):
+        if n.startswith("tablet-"):
+            Image.open(os.path.join(RAW, n)).convert("RGB").save(os.path.join(STORE, "screenshots", n))
+
+
 def feature_graphic():
     W, H = 1024, 500
     c = Image.new("RGBA", (W, H), BG + (255,))
@@ -133,5 +140,6 @@ def icons():
 
 if __name__ == "__main__":
     frames()
+    tablets()
     feature_graphic()
     icons()

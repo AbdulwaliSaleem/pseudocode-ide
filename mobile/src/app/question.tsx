@@ -3,6 +3,7 @@
  * (runs the tests, then AI marking against the mark scheme), the model answer, and the last marking.
  * On the website these are a question tab and a "-marked.md" tab (js/app.js openPractice, gradeAnswer).
  */
+import { ReportButton } from '@/components/ReportButton';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useNavigation } from 'expo-router';
 import React, { useLayoutEffect, useState } from 'react';
@@ -76,6 +77,7 @@ export default function QuestionScreen() {
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={[{ padding: 14, gap: 14, paddingBottom: 40 }, READABLE]}>
       <View style={[styles.card, { backgroundColor: c.panel, borderColor: c.line }]}>
         <Markdown color={c.text} text={`# ${task.title}${task.marks ? ` (${task.marks} marks)` : ''}\n\n${task.question.trim()}`} />
+        {!task.assignmentId && <ReportButton kind="ai" content={`${task.title}\n${task.question}`} label={tx('Report this question')} />}
       </View>
       <Text style={{ color: c.text2, fontSize: 13.5, lineHeight: 20 }}>
         Write your answer in <Text style={{ fontWeight: '700' }}>{current.name}</Text> on the Code tab.
@@ -111,6 +113,7 @@ export default function QuestionScreen() {
       {!!task.lastMark && (
         <View style={[styles.card, { backgroundColor: c.panel, borderColor: c.accent }]}>
           <Markdown color={c.text} text={task.lastMark} />
+          <ReportButton kind="ai" content={task.lastMark} label={tx('Report this marking')} />
         </View>
       )}
       {!!task.solution && !task.exam && (

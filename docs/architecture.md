@@ -128,6 +128,11 @@ Both are Vercel Node functions (CommonJS `module.exports = handler`). `tools/ser
 
 ## Accounts and classrooms (js/classroom.js)
 
+- Storage keys `pide.whatsNew` (the What's new ID last shown) and `pide.seenNew` (features opened once, for the NEW
+  labels, `data-new` on elements). `#whatsNewModal` is built by `WhatsNew.open()` in js/app.js; `window.PseudoNew`
+  lets js/classroom.js read and clear NEW labels.
+- `#manyModal` (index.html) is the "Close several tabs" checklist; `closedTabs` entries can be a `{ batch }` so Undo
+  reopens all of them.
 - Views in the classroom modal include `profile` (Edit profile, `renderProfile`) and `exam` (teachers' Mark an exam,
   `renderExam`). Profile pictures live in the Supabase storage bucket `avatars` at `<user id>/avatar.jpg` (migration 006).
 

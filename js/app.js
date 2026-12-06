@@ -410,9 +410,62 @@
     saveState();
     toast(`Closed ${t.name}`, null, { label: "Undo", fn: reopenTab });
   }
+  /** Close (delete) several tabs at once: File → Close several tabs…, a checklist with Select all and a confirm. */
+  function openCloseMany() {
+    syncActiveTab();
+    const modal = $("#manyModal"), list = $("#manyList");
+    list.innerHTML = fileTabs.map((t) => `<label class="many-row"><input type="checkbox" value="${t.id}"><span class="many-name">${esc(t.name)}</span>`
+      + `<small>${esc((t.code.split("\n").map((l) => l.trim()).find((l) => l && !l.startsWith("//")) || "Empty").slice(0, 60))}</small></label>`).join("");
+    const boxes = () => $$("#manyList input");
+    const sync = () => {
+      const n = boxes().filter((b) => b.checked).length;
+      $("#manyCount").textContent = `${n} selected`;
+      $("#manyAll").checked = n === fileTabs.length; $("#manyAll").indeterminate = n > 0 && n < fileTabs.length;
+      $("#manyGo").disabled = !n;
+      $("#manyGo").textContent = n ? `Close ${n} tab${n === 1 ? "" : "s"}` : "Close selected";
+    };
+    list.onchange = sync;
+    $("#manyAll").onchange = () => { boxes().forEach((b) => { b.checked = $("#manyAll").checked; }); sync(); };
+    $("#manyGo").onclick = () => {
+      const ids = new Set(boxes().filter((b) => b.checked).map((b) => b.value));
+      const n = ids.size;
+      if (!n || !confirm(`Close and delete ${n} tab${n === 1 ? "" : "s"}? You can bring them back with Undo straight after.`)) return;
+      modal.hidden = true;
+      closeTabs(fileTabs.filter((t) => ids.has(t.id)));
+    };
+    modal.onclick = (e) => { if (e.target === modal || e.target.closest("[data-close]")) modal.hidden = true; };
+    sync();
+    modal.hidden = false;
+  }
+  function closeTabs(list) {
+    if (!list.length) return;
+    const batch = [];
+    list.forEach((t) => {
+      const i = fileTabs.indexOf(t);
+      if (i < 0) return;
+      batch.push({ name: t.name, code: t.code, index: i });
+      fileTabs.splice(i, 1);
+      if (t.model) t.model.dispose();
+    });
+    closedTabs.push({ batch: batch.reverse() });
+    if (closedTabs.length > 20) closedTabs.shift();
+    if (!fileTabs.length) fileTabs.push(makeTab("untitled.pseudo", "// New program\n\n"));
+    const keep = fileTabs.includes(activeTab);
+    if (!keep) activeTab = null;
+    activateTab(keep ? activeTab : fileTabs[0], false);
+    renderTabs();
+    saveState();
+    toast(`Closed ${batch.length} tab${batch.length === 1 ? "" : "s"}`, null, { label: "Undo", fn: reopenTab });
+  }
   function reopenTab() {
     const c = closedTabs.pop();
     if (!c) return;
+    if (c.batch) {
+      let t;
+      c.batch.slice().reverse().forEach((b) => { t = makeTab(uniqueName(b.name), b.code); fileTabs.splice(Math.min(b.index, fileTabs.length), 0, t); });
+      activateTab(t); renderTabs(); saveState();
+      return;
+    }
     const t = makeTab(uniqueName(c.name), c.code);
     fileTabs.splice(Math.min(c.index, fileTabs.length), 0, t);
     activateTab(t);
@@ -3029,6 +3082,63 @@
     }
   }
 
+  // -------------------------------------------------------------- what's new
+  // Shown once to returning visitors after an update that adds features (new visitors get the phone tour or
+  // simply start). File → What's new opens it again. Small "NEW" labels (data-new) go away once a feature is used.
+  // The phone app has the same idea in mobile/src/lib/whatsNew.ts. To announce the next batch, change ID and ITEMS.
+  function isNew(k) { const s = store.get("seenNew", []); return !(Array.isArray(s) && s.includes(k)); }
+  function seenNew(k) {
+    const s = store.get("seenNew", []);
+    if (Array.isArray(s) && !s.includes(k)) store.set("seenNew", [...s, k]);
+    $$(`[data-new="${k}"]`).forEach((el) => el.remove());
+  }
+  window.PseudoNew = { isNew, seen: seenNew };
+  const WhatsNew = (() => {
+    const ID = "2026-12";
+    const ITEMS = [
+      { icon: "👤", title: "Edit profile", body: "Add a profile picture and a short bio, and change your name or username. Open the person button, then Edit profile at the bottom.", go: () => Classroom.open("profile") },
+      { icon: "🗂️", title: "Close several tabs at once", body: "File → Close several tabs… lets you tick programs and delete them together. Undo brings them back.", go: () => { seenNew("closeMany"); openCloseMany(); } },
+      { icon: "📝", title: "Mark an exam (teachers)", body: "Add a school exam's questions and a student's answers, typed or as photos or PDFs. The buddy marks every part, with your mark scheme or its own.", go: () => Classroom.open("exam") },
+      { icon: "📱", title: "In the phone app too", body: "The PseudoIDE app now asks whether + makes a pseudocode program or a Markdown note, and shows the same new features.", go: null },
+    ];
+    const returning = Object.keys(localStorage).some((k) => k.startsWith("pide.") && k !== "pide.whatsNew");
+    function open() {
+      store.set("whatsNew", ID);
+      let m = $("#whatsNewModal");
+      if (!m) {
+        m = document.createElement("div");
+        m.className = "modal"; m.id = "whatsNewModal";
+        m.innerHTML = `<div class="modal-card wn-card" role="dialog" aria-modal="true" aria-labelledby="wnTitle">
+          <div class="modal-head"><div><div class="modal-title" id="wnTitle">✨ What's new</div><div class="modal-sub">New in PseudoIDE for Cambridge O Level 2210 and IGCSE 0478.</div></div>
+          <button class="btn icon" data-close title="Close (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+          <div class="wn-list">${ITEMS.map((it, i) => `<div class="wn-row"><span class="wn-ico">${it.icon}</span><div><b>${esc(it.title)}</b><p>${esc(it.body)}</p>
+            ${it.go ? `<button class="cl-link" data-wn="${i}">Show me →</button>` : ""}</div></div>`).join("")}</div>
+          <div class="many-foot"><button class="btn accent" data-close>Got it</button></div></div>`;
+        m.addEventListener("click", (e) => {
+          const b = e.target.closest("[data-wn]");
+          if (b) { m.hidden = true; ITEMS[+b.dataset.wn].go(); return; }
+          if (e.target === m || e.target.closest("[data-close]")) m.hidden = true;
+        });
+        document.body.appendChild(m);
+      }
+      m.hidden = false;
+      const ok = m.querySelector(".btn.accent"); if (ok) ok.focus();
+    }
+    function maybeShow() {
+      if (store.get("whatsNew", "") === ID) return;
+      if (!returning) { store.set("whatsNew", ID); return; }
+      let tries = 0;
+      const wait = () => {
+        // Not over the login page, the phone tour or another open window.
+        const busy = document.body.classList.contains("gated") || document.querySelector(".tour") || $$(".modal").some((x) => !x.hidden);
+        if (!busy) { if (store.get("whatsNew", "") !== ID) open(); return; }
+        if (++tries < 120) setTimeout(wait, 1000);
+      };
+      setTimeout(wait, 1500);
+    }
+    return { open, maybeShow, ID };
+  })();
+
   // -------------------------------------------------------------------- start
   async function start(m) {
     monaco = m;
@@ -3036,6 +3146,8 @@
     applyTheme();
 
     const firstVisit = store.get("tabs", null) === null && store.get("code", null) === null;
+    WhatsNew.maybeShow();
+    $$("[data-new]").forEach((el) => { if (!isNew(el.dataset.new)) el.remove(); });
     const welcome = window.PSEUDO_EXAMPLES[0];
     let savedTabs = store.get("tabs", null);
     if (!Array.isArray(savedTabs) || !savedTabs.length) {
@@ -3136,6 +3248,8 @@
       if (a === "new") newProgram();
       else if (a === "open") $("#openFile").click();
       else if (a === "close") closeTab(activeTab);
+      else if (a === "closemany") { seenNew("closeMany"); openCloseMany(); }
+      else if (a === "whatsnew") WhatsNew.open();
       else if (a === "mdpreview") toggleMdPreview();
       else if (a === "download") download(isMdTab() ? activeTab.name : activeTab.name.replace(/\.pseudo$/, "") + ".txt", editor.getValue());
       else if (a === "share") share();

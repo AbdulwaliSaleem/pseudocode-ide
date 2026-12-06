@@ -58,7 +58,8 @@ in the same layout as the USACO IDE.
   server (`api/buddy.js`, a Vercel function) and is never sent to the browser. Each visitor gets up to 20 AI answers
   every 10 minutes, and answers are kept short. Without a key, or if the AI is busy, the buddy uses its built-in rules.
   To switch it on, add `GEMINI_API_KEY` in Vercel (Project → Settings → Environment Variables) and redeploy.
-  Optionally set `GEMINI_MODEL` (default `gemini-flash-lite-latest`). Locally, run
+  Optionally set `GEMINI_MODEL` (default `gemini-flash-lite-latest`) and `GEMINI_EXAM_MODEL` for exam marking
+  (default `gemini-flash-latest`). Locally, run
   `GEMINI_API_KEY=... node tools/serve.js 5791`.
 - **Debugger and trace table.** Press **Debug** to step through a program line by line. Click just left of a line
   number (or press F9) to add a breakpoint, then use Continue (F8), Step (F11), Step over (F10), Step out (Shift+F11)
@@ -98,6 +99,11 @@ in the same layout as the USACO IDE.
 - **Login page.** When accounts are switched on, visitors who aren't signed in first see a login page (email or
   username and password, forgot password, registration with name, username, email, country and Student or Teacher).
   **Skip** goes straight to the IDE for that visit.
+- **Edit profile.** Change your profile picture, name, username and bio on the website or in the phone app; both use
+  the same account.
+- **Mark an exam (teachers).** Add a school exam's questions and a student's answers (typed, photos or PDFs), plus the
+  mark scheme if you have one. The buddy marks every part and explains each mark. Without a mark scheme it writes
+  Cambridge-style marking points itself.
 - **Accounts and classrooms.** The person button in the top bar signs you in (Supabase). Teachers create a class and
   share its join code, then set tasks: the question open in a Markdown tab, starter code, the tests in the Tests tab
   and an optional mark scheme. Students join with the code, press **Start** on a task (the question opens beside their

@@ -22,6 +22,8 @@ const server = http.createServer((q, r) => {
 }).listen(5812);
 const browser = await chromium.launch({ ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chromium' }), args: ['--enable-features=IsolateSandboxedIframes'] });
 let failed = 0;
+// A 4×3 red PNG for the profile picture upload.
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGP8z4AATAy4OAAmdgEF5PO41QAAAABJRU5ErkJggg==';
 const check = (name, ok) => { console.log(`${ok ? '  ✓' : '  ✗'} ${name}`); if (!ok) failed++; };
 
 async function open(role) {
@@ -54,6 +56,27 @@ async function open(role) {
   await p.getByRole('button', { name: 'Hand in to your teacher' }).click(); await p.waitForTimeout(4000);
   check('hand-in runs the tests and saves', db.submissions.some((s) => s.passed === 2 && s.total === 2));
 
+  // Edit profile (migration 006)
+  await p.goto('http://localhost:5812/account'); await p.waitForTimeout(2500);
+  await p.getByRole('button', { name: 'Edit profile' }).click(); await p.waitForTimeout(1000);
+  await p.getByLabel('Username').fill('taken'); await p.getByRole('button', { name: 'Save' }).click(); await p.waitForTimeout(800);
+  check('a taken username is refused', /That username is taken/.test(await body()));
+  await p.getByLabel('Username').fill('ali.r'); await p.getByLabel('Bio').fill('Year 10, likes loops');
+  await p.getByLabel('Last name').fill('Raza Khan');
+  await p.getByRole('button', { name: 'Save' }).click(); await p.waitForTimeout(2500);
+  const me = db.profiles.find((x) => x.id === 's-1');
+  check('Edit profile saves name, username and bio', me.username === 'ali.r' && me.bio === 'Year 10, likes loops' && me.full_name === 'Ali Raza Khan');
+  check('the Account tab shows the new bio and username', /likes loops/.test(await body()) && /@ali\.r/.test(await body()));
+  await p.getByRole('button', { name: 'Edit profile' }).click(); await p.waitForTimeout(800);
+  await p.getByRole('button', { name: 'Add a picture' }).click(); await p.waitForTimeout(500);
+  const chooser = p.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null);
+  await p.getByRole('button', { name: 'Choose a photo' }).click();
+  const fc = await chooser;
+  if (fc) await fc.setFiles({ name: 'me.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
+  await p.waitForTimeout(2500);
+  if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/app-profile.png` });
+  check('a profile picture uploads', !!fc && !!db.avatars?.['s-1/avatar.jpg'] && /avatars\/s-1\/avatar\.jpg\?v=/.test(me.avatar_url || ''));
+
   await p.goto('http://localhost:5812/report'); await p.waitForTimeout(1500);
   await p.getByLabel('What went wrong').fill('The Run button is too small'); await p.getByRole('button', { name: 'Send' }).click(); await p.waitForTimeout(1500);
   check('Report a problem sends the message', db.feedback.some((f) => /too small/.test(f.message)));
@@ -72,6 +95,26 @@ async function open(role) {
   await p.getByText('Year 10 CS').click(); await p.waitForTimeout(1500);
   await p.getByText('Double it').click(); await p.waitForTimeout(1500);
   check('teacher sees each student’s test results', /Ali Raza/.test(await body()) && /1\/2 tests/.test(await body()));
+  // Mark an exam (api/buddy.js mode "exam", faked here)
+  let examBody = null;
+  await p.route('**/api/buddy', async (r) => {
+    examBody = JSON.parse(r.request().postData() || '{}');
+    await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ result: { title: 'Mock Paper 2', score: 4, outOf: 6, scheme: 'written', unclear: [], summary: 'A fair attempt.', improve: ['Set totals to 0'],
+      questions: [{ number: '1(a)', marks: 2, awarded: 2, answer: 'Range check', points: [{ point: 'Names a check', marks: 1, awarded: 1 }, { point: 'Explains it', marks: 1, awarded: 1 }], comment: 'Good.' },
+        { number: '1(b)', marks: 4, awarded: 2, answer: 'Loop without a total', points: [], comment: 'Total never set to 0.' }] } }) });
+  });
+  await p.goto('http://localhost:5812/classes'); await p.waitForTimeout(2500);
+  await p.getByRole('button', { name: /Mark an exam/ }).click(); await p.waitForTimeout(1000);
+  await p.getByRole('button', { name: 'Mark it' }).click(); await p.waitForTimeout(300);
+  check('exam marking asks for the questions first', /Add the exam questions first/.test(await body()));
+  await p.getByLabel('Exam questions').fill('1(a) Name a validation check [2]\n1(b) Total 30 marks [4]');
+  await p.getByLabel("Student's answers").fill('1(a) range check\n1(b) FOR I <- 1 TO 30 ...');
+  await p.getByRole('button', { name: 'Mark it' }).click(); await p.waitForTimeout(1500);
+  check('the exam is sent without a mark scheme', examBody?.mode === 'exam' && /validation/.test(examBody.questions.text) && !examBody.scheme.text);
+  check('the teacher sees the total and each question', /4 \/ 6 · 67%/.test(await body()) && /1\(b\)/.test(await body()) && /2\/4/.test(await body()));
+  await p.getByRole('button', { name: /Question 1\(a\)/ }).click(); await p.waitForTimeout(300);
+  check('a question opens to show its marking points', /Names a check/.test(await body()));
+  if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/app-exam.png` });
   check('no page errors (teacher)', errors.length === 0);
   await ctx.close();
 }

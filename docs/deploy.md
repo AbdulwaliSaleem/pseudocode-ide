@@ -20,6 +20,7 @@
 | --- | --- | --- |
 | `GEMINI_API_KEY` | AI buddy answers, practice questions, exam mode, marking | Secret. Only here, never in the repo or chat. Without it the buddy falls back to built-in rules, and the AI features are hidden or disabled |
 | `GEMINI_MODEL` | Optional | Default `gemini-flash-lite-latest` |
+| `GEMINI_EXAM_MODEL` | Optional | Model for teachers' Mark an exam (`api/buddy.js` mode `exam`). Default `gemini-flash-latest`, which reads handwriting and marks more carefully. Falls back to `GEMINI_MODEL` if it fails quickly |
 | `SUPABASE_URL` | Accounts, classrooms, per-account progress | Public |
 | `SUPABASE_ANON_KEY` | Same | Public by design (RLS protects the data) |
 

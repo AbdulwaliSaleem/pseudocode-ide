@@ -1,6 +1,6 @@
 /** Small shared UI pieces styled from the theme. Prefer these over one-off styles in screens. */
 import React from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useTheme } from '@/state/SettingsProvider';
 
@@ -85,3 +85,17 @@ const styles = StyleSheet.create({
 
 /** Keeps forms and lists a readable width on tablets (centred, at most 760 wide). Add to contentContainerStyle. */
 export const READABLE = { width: '100%', maxWidth: 760, alignSelf: 'center' } as const;
+
+/**
+ * On/off switch in the theme's colours. The off track uses `muted`, so a switched-off option is easy to see in light
+ * themes too (Android's default off track is almost white on a white card). Use this instead of a plain Switch.
+ */
+export function Toggle({ value, onValueChange, accessibilityLabel, accessibilityHint }: {
+  value: boolean; onValueChange: (v: boolean) => void; accessibilityLabel: string; accessibilityHint?: string;
+}) {
+  const c = useTheme();
+  return (
+    <Switch value={value} onValueChange={onValueChange} accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint}
+      trackColor={{ false: c.muted, true: c.accent }} ios_backgroundColor={c.muted} thumbColor="#ffffff" />
+  );
+}

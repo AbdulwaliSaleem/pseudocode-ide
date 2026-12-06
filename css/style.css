@@ -1114,6 +1114,24 @@ table.trace tr.err td { background: var(--err-soft); }
 .acc-av { width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11px; font-weight: 700; flex: none;
   background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--on-accent, #fff); }
 .acc-av.t { background: linear-gradient(135deg, #e9c25b, #c48a2c); color: #1a1306; }
+img.acc-av { object-fit: cover; background: var(--panel-2); }
+.acc-av.big { width: 84px; height: 84px; font-size: 30px; }
+.cl-pic { display: flex; align-items: center; gap: 14px; }
+.cl-pic > div { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.cl-pic small { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.cl-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cl-files { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-weight: 400; }
+.cl-file { font-size: 12px; padding: 4px 8px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text-2); }
+.cl-exam-card { border-style: dashed; }
+.cl-exam-result { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; color: var(--text); font-size: 13.5px; line-height: 1.5; }
+.cl-score { margin-left: auto; font-weight: 800; color: var(--accent); }
+.cl-q { border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); padding: 8px 10px; }
+.cl-q summary { display: flex; gap: 10px; align-items: center; cursor: pointer; }
+.cl-q summary span:not(.cl-st) { flex: 1; color: var(--text-2); font-size: 12.5px; }
+.cl-q ul { margin: 6px 0 0; padding-left: 0; list-style: none; color: var(--text-2); }
+.cl-q li.ok { color: var(--ok, var(--text)); }
+.cl-q p { margin: 6px 0 0; color: var(--text-2); }
+.cl-f em { font-style: normal; font-weight: 400; float: right; }
 .class-modal { width: min(900px, 100%); max-height: min(760px, 100%); }
 .class-body { flex: 1; min-height: 0; overflow: auto; padding: 6px 20px 18px; display: flex; flex-direction: column; gap: 12px; }
 #classTitle { display: flex; align-items: center; gap: 6px; }
@@ -1167,6 +1185,7 @@ table.trace tr.err td { background: var(--err-soft); }
 .cl-person small { color: var(--muted); font-size: 11.5px; display: block; overflow: hidden; text-overflow: ellipsis; }
 .cl-link { background: none; border: 0; padding: 0; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--accent); cursor: pointer; }
 .cl-link.danger { color: var(--muted); }
+.cl-foot-links { display: inline-flex; gap: 14px; }
 .cl-link.danger:hover { color: var(--err); }
 .cl-foot { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--muted); }
 .cl-st { font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; background: var(--line); color: var(--text-2); }

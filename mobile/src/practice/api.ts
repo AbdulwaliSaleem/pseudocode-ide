@@ -40,3 +40,30 @@ export async function requestMark(o: { question: string; markScheme: MarkPoint[]
   if (status === 200 && j?.result) return j.result;
   throw new Error(status === 429 ? tr('Too many requests just now. Wait a few minutes and try again.') : why(status, j?.error, tr('Marking failed. Please try again.')));
 }
+
+/** One marked question part from mode "exam" (a teacher marking a whole school exam). */
+export type ExamQuestion = { number: string; marks: number; awarded: number; answer: string; points: { point: string; marks: number; awarded: number }[]; comment: string };
+export type ExamResult = { title: string; score: number; outOf: number; questions: ExamQuestion[]; summary: string; improve: string[]; unclear: string[]; scheme: 'given' | 'written' };
+export type ExamSection = { text: string; files: { mime: string; data: string }[] };
+
+/** Marks one student's exam: the questions, their answers and an optional mark scheme (api/buddy.js mode "exam"). */
+export async function requestExamMark(o: { questions: ExamSection; answers: ExamSection; scheme: ExamSection }): Promise<ExamResult> {
+  const { status, j } = await post<{ result?: ExamResult; error?: string }>({ mode: 'exam', ...o }, 70000);
+  if (status === 200 && j?.result) return j.result;
+  throw new Error(status === 429 ? tr('Too many requests just now. Wait a few minutes and try again.')
+    : status === 503 ? tr('AI marking is switched off at the moment.') : why(status, j?.error, tr('Marking failed. Please try again.')));
+}
+
+/** Plain-text report to share or copy (same wording as the website's "Copy report"). */
+export function examReport(x: ExamResult): string {
+  const pct = x.outOf ? Math.round((x.score / x.outOf) * 100) : 0;
+  return [
+    `${x.title}: ${x.score}/${x.outOf} (${pct}%)`,
+    x.scheme === 'given' ? tr('Marked with your mark scheme.') : tr('No mark scheme was given, so the buddy wrote one.'),
+    '',
+    ...x.questions.map((q) => `${q.number}: ${q.awarded}/${q.marks}${q.comment ? ` - ${q.comment}` : ''}`),
+    '',
+    x.summary,
+    ...(x.improve.length ? ['', tr('To work on:'), ...x.improve.map((i) => `- ${i}`)] : []),
+  ].join('\n');
+}

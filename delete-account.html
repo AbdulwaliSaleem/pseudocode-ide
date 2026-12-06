@@ -80,6 +80,9 @@
   $("#del").addEventListener("click", async () => {
     const msg = $("#msg2"), btn = $("#del");
     btn.disabled = true; say(msg, "Deleting…", true);
+    // Files aren't deleted with the account's rows, so remove the profile picture (migration 006) first.
+    const { data: me } = await sb.auth.getUser();
+    if (me && me.user) await sb.storage.from("avatars").remove([`${me.user.id}/avatar.jpg`]).catch(() => {});
     const { error } = await sb.rpc("delete_my_account");
     if (error) { say(msg, "Something went wrong: " + error.message); btn.disabled = false; return; }
     await sb.auth.signOut().catch(() => {});

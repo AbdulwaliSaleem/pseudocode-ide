@@ -16,6 +16,7 @@ Opening `index.html` straight from disk also works, but then there are no `api/`
 
 - **Fake AI**: `--mock-ai` loads `tools/dev/gemini-mock.js`, which patches `fetch` for Google's API. It returns:
   - a fixed marking result (4 out of 6) for marking prompts;
+  - a fixed two-part exam result ("Year 10 mock, Paper 2", 4 out of 6) for Mark an exam;
   - a fixed practice question ("Club fees") for practice and convert prompts;
   - "mock chat answer" for everything else.
 
@@ -23,7 +24,8 @@ Opening `index.html` straight from disk also works, but then there are no `api/`
 - **Fake Supabase**: open `http://localhost:5791/?mock=supabase`. This works on localhost only, and never on the live
   site. `js/classroom.js` then loads `tools/dev/supabase-mock.js` instead of the real client. It is an in-memory
   database (it resets on reload) with sign-up, sign-in, `join_class`, `email_for_login`, `username_available` and the
-  table queries the app uses.
+  table queries the app uses. It also fakes profile updates, `set_my_username` and the `avatars` storage bucket
+  (pictures are kept as blob URLs).
   - From the browser console: `window.__sbMock` is the client, `window.__db` holds the tables, and
     `window.__users` holds the accounts.
   - A quick teacher and student run:

@@ -8,12 +8,12 @@ import { router } from 'expo-router';
 import * as Linking from 'expo-linking';
 import React, { useMemo, useState } from 'react';
 import {
-  FlatList, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
+  FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type TextInputProps,
 } from 'react-native';
 
 import { PasswordInput } from '@/components/PasswordInput';
-import { Button, Card, Segmented, READABLE } from '@/components/ui';
+import { Button, Card, Segmented, READABLE, Toggle } from '@/components/ui';
 import { COUNTRIES } from '@/engine/generated/countries';
 import { PRIVACY_URL } from '@/lib/config';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
@@ -113,7 +113,7 @@ export default function SignUpScreen() {
           {field(tx('Password'), f.password, set('password'), { autoComplete: 'new-password', textContentType: 'newPassword', placeholder: tx('At least 6 characters') }, true)}
           {field(tx('Confirm password'), confirm, setConfirm, { autoComplete: 'new-password', textContentType: 'newPassword' }, true)}
           <View style={styles.agree}>
-            <Switch value={agree} onValueChange={setAgree} trackColor={{ true: c.accent }} accessibilityLabel={tx('I am 13 or older and agree to the privacy policy')} />
+            <Toggle value={agree} onValueChange={setAgree} accessibilityLabel={tx('I am 13 or older and agree to the privacy policy')} />
             <Text style={{ color: c.text2, flex: 1, fontSize: 14.5, lineHeight: 20 }}>
               {"I'm 13 or older and I agree to the "}
               <Text style={{ color: c.accent, fontWeight: '600' }} onPress={() => Linking.openURL(PRIVACY_URL)}>{tx('privacy policy')}</Text>

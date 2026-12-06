@@ -160,7 +160,7 @@ function Trace({ s, c, onShowLine }: { s: DebugState; c: Palette; onShowLine: (l
   const cellStyle = [styles.td, { borderColor: c.line }];
   return (
     <View style={{ flex: 1 }}>
-      {s.rows.length > MAX_ROWS && <Text style={[styles.status, { color: c.muted }]}>Showing the last {MAX_ROWS} of {s.rows.length} rows</Text>}
+      {s.rows.length > MAX_ROWS && <Text style={[styles.status, { color: c.muted }]}>{tx('Showing the last {n} of {total} rows', { n: MAX_ROWS, total: s.rows.length })}</Text>}
       <ScrollView horizontal style={{ flex: 1 }}>
         <View>
           <View style={[styles.tr, { backgroundColor: c.panel2 }]}>
@@ -171,7 +171,7 @@ function Trace({ s, c, onShowLine }: { s: DebugState; c: Palette; onShowLine: (l
           <ScrollView ref={vRef} style={{ flex: 1 }} onContentSizeChange={() => vRef.current?.scrollToEnd({ animated: false })}>
             {shown.map((r, i) => (
               <View key={i} style={[styles.tr, r.err && { backgroundColor: c.errSoft }]}>
-                <Pressable onPress={() => r.line > 0 && onShowLine(r.line)} accessibilityRole="link" accessibilityLabel={`Line ${r.line}, show in code`}
+                <Pressable onPress={() => r.line > 0 && onShowLine(r.line)} accessibilityRole="link" accessibilityLabel={tx('Line {n}, show in code', { n: r.line })}
                   style={[cellStyle, { width: LINE_W, justifyContent: 'center' }]}>
                   <Text style={{ color: c.accent, fontFamily: MONO, fontSize: 12.5, textDecorationLine: 'underline' }}>{r.line > 0 ? r.line : ''}</Text>
                 </Pressable>

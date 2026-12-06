@@ -47,7 +47,7 @@ export default function BuddyScreen() {
         <Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }} accessibilityRole="header">{persona.name}</Text>
       </View>
     ), headerRight: msgs.length ? () => (
-      <Pressable onPress={() => setMsgs([])} hitSlop={10} style={{ marginRight: 14, minHeight: 44, justifyContent: 'center' }} accessibilityLabel={t('Clear the chat')}>
+      <Pressable accessibilityRole="button" onPress={() => setMsgs([])} hitSlop={10} style={{ marginRight: 14, minHeight: 44, justifyContent: 'center' }} accessibilityLabel={t('Clear the chat')}>
         <Ionicons name="refresh" size={22} color={c.text2} />
       </Pressable>
     ) : undefined });

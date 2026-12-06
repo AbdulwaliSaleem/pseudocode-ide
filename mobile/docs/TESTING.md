@@ -6,7 +6,7 @@
 | --- | --- |
 | `npm run check-engine` | `src/engine/generated/` matches `../js/engine.js` and `../js/examples.js` |
 | `npm run test:bridge` | The WebView bridge script with the real engine (run, input, errors, check, format, files) |
-| `npm run test:editor` | Syntax colouring (tokens rebuild every example exactly) and undo/redo history |
+| `npm run test:editor` | Syntax colouring (tokens rebuild every example exactly), undo/redo history, share links, program backup merging, reminder times, Urdu covering every app string, and screen reader labels on every screen |
 | `npm run typecheck`, `npm run lint` | TypeScript strict and Expo's lint rules (incl. React Compiler rules) |
 
 ## In a desktop browser (agents can do this)

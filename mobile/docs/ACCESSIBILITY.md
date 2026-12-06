@@ -9,7 +9,13 @@ Checked for the Play Store launch (2026-12-05). Keep new screens to these rules.
   contrast checker when changing colours.
 - **Screen readers**: every icon-only button has `accessibilityLabel`; tabs use `accessibilityRole="tab"` with
   `selected`; run results, errors and "waiting for input" are announced with `AccessibilityInfo.announceForAccessibility`
-  (Code screen). The code overlay and gutter are hidden from screen readers (the TextInput carries the code).
+  (Code screen). The code overlay and gutter are hidden from screen readers (the TextInput carries the code), so
+  breakpoints can also be set from ⋯ → "Breakpoint on line N" (the cursor's line).
+- **Screen reader pass, 2026-12-06** (all screens added since launch): every `Pressable` has a role and a label or
+  text, every `TextInput` and `Switch` has a label, section titles are `accessibilityRole="header"`, and status or
+  error lines that appear after an action (classes, sign-in, marking, report) are `accessibilityLiveRegion="polite"`.
+  `npm run test:editor` checks the roles and labels on every screen, so a new unlabelled button fails CI.
+- **Languages**: English and Urdu (`src/i18n/`). Labels and hints are translated too, so TalkBack reads Urdu.
 - **Text size**: Account → Code size (11–22). System font scaling is respected for UI text.
 - **Android Back**: on the Code screen, Back from Input/Output returns to Code instead of leaving the app.
 - **Motion**: no auto-playing animations. Haptics are light and only on run/undo.

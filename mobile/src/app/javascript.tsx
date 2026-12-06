@@ -52,7 +52,7 @@ export default function JavaScriptScreen() {
       {res === null && <Text style={[styles.note, { color: c.err }]}>{tx('Couldn\'t compile right now. Stop any running program and try again.')}</Text>}
       {res?.error && (
         <Pressable onPress={() => { if (res.error?.line) goToCodeLine(res.error.line); }} style={[styles.err, { backgroundColor: c.errSoft }]} accessibilityRole="button">
-          <Text style={{ color: c.err, fontWeight: '700' }}>Fix the errors first{res.error.line ? ` (line ${res.error.line})` : ''}</Text>
+          <Text style={{ color: c.err, fontWeight: '700' }}>{tx('Fix the errors first')}{res.error.line ? ` (${tx('line')} ${res.error.line})` : ''}</Text>
           <Text style={{ color: c.text }}>{res.error.message}</Text>
         </Pressable>
       )}

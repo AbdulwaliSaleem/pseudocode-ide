@@ -105,7 +105,7 @@ export default function QuestionScreen() {
         )}
       </View>
       {!!handMsg && <Text style={{ color: busy ? c.text2 : c.ok, fontWeight: '600' }} accessibilityLiveRegion="polite">{handMsg}</Text>}
-      {busy && !task.assignmentId && <Text style={{ color: c.text2 }}>Running your answer on the tests, then marking it against the {task.msOfficial ? 'official ' : ''}mark scheme. This can take up to a minute.</Text>}
+      {busy && !task.assignmentId && <Text style={{ color: c.text2 }} accessibilityLiveRegion="polite">{tx(task.msOfficial ? 'Running your answer on the tests, then marking it against the official mark scheme. This can take up to a minute.' : 'Running your answer on the tests, then marking it against the mark scheme. This can take up to a minute.')}</Text>}
       {!!error && <Text style={{ color: c.err, fontWeight: '600' }} accessibilityLiveRegion="polite">{error}</Text>}
       </>)}
       {!!task.lastMark && (

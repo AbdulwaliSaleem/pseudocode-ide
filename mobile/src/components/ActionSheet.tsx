@@ -18,7 +18,7 @@ export function ActionSheet({ visible, onClose, title, actions }: { visible: boo
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={t('Close menu')}>
+      <Pressable accessibilityRole="button" style={styles.backdrop} onPress={onClose} accessibilityLabel={t('Close menu')}>
         <Pressable style={[styles.sheet, { backgroundColor: c.panel, borderColor: c.line, paddingBottom: insets.bottom + 8 }]} onPress={() => {}}>
           <View style={[styles.grip, { backgroundColor: c.line2 }]} />
           <Text style={[styles.title, { color: c.muted }]}>{title}</Text>

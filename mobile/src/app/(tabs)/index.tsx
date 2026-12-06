@@ -285,6 +285,7 @@ export default function CodeScreen() {
   const moreActions: SheetAction[] = [
     ...(isMd ? [] : [
     { icon: 'bug-outline', label: t('Debug and trace table'), hint: t('Step through line by line and watch the variables'), onPress: startDebug },
+    { icon: 'radio-button-on-outline', label: bps.includes(cursorLine) ? t('Remove the breakpoint on line {n}', { n: cursorLine }) : t('Breakpoint on line {n}', { n: cursorLine }), hint: t('The debugger pauses here. You can also tap a line number'), onPress: () => toggleBp(cursorLine) },
     { icon: 'checkmark-done-outline', label: `${t('Tests')}${current.tests?.length ? ` (${current.tests.length})` : ''}`, hint: t('Check the output for set inputs, or make tests from your code'), onPress: () => router.push('/tests') },
     { icon: 'git-network-outline', label: t('Flowchart'), hint: t('Draw this program with Cambridge symbols'), onPress: () => router.push('/flowchart') },
     ] as SheetAction[]),
@@ -374,7 +375,7 @@ export default function CodeScreen() {
       />
       <View style={[styles.switchRow, { borderTopColor: c.line }]}>
         <Text style={{ color: c.text, flex: 1 }}>{t('Ask me when the input runs out')}</Text>
-        <Switch value={settings.interactive} onValueChange={(v) => updateSettings({ interactive: v })} trackColor={{ true: c.accent }} />
+        <Switch value={settings.interactive} onValueChange={(v) => updateSettings({ interactive: v })} trackColor={{ true: c.accent }} accessibilityLabel={t('Ask me when the input runs out')} />
       </View>
     </View>
   );
@@ -437,10 +438,10 @@ export default function CodeScreen() {
           autoCorrect={false}
           accessibilityLabel={t('Program name')}
         />
-        <Pressable onPress={() => create()} hitSlop={8} accessibilityLabel={t('New program')} style={styles.iconBtn}>
+        <Pressable accessibilityRole="button" onPress={() => create()} hitSlop={8} accessibilityLabel={t('New program')} style={styles.iconBtn}>
           <Ionicons name="add-circle-outline" size={24} color={c.text2} />
         </Pressable>
-        <Pressable onPress={() => setMenu(true)} hitSlop={8} accessibilityLabel={t('More: flowchart, debugger, tests, files and more')} style={styles.iconBtn}>
+        <Pressable accessibilityRole="button" onPress={() => setMenu(true)} hitSlop={8} accessibilityLabel={t('More: flowchart, debugger, tests, files and more')} style={styles.iconBtn}>
           <Ionicons name="ellipsis-horizontal-circle-outline" size={25} color={c.text2} />
         </Pressable>
         <Button

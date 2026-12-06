@@ -39,7 +39,7 @@ export default function ExamplesScreen() {
       sections={sections}
       keyExtractor={(e) => e.id}
       ListHeaderComponent={
-        <Pressable onPress={() => router.push('/reference')} style={[styles.card, styles.guide, { backgroundColor: c.accentSoft, borderColor: c.accent }]}>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/reference')} style={[styles.card, styles.guide, { backgroundColor: c.accentSoft, borderColor: c.accent }]}>
           <Ionicons name="school-outline" size={22} color={c.accent} />
           <View style={{ flex: 1 }}>
             <Text style={[styles.title, { color: c.text }]}>{t('Syntax guide')}</Text>

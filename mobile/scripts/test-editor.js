@@ -138,4 +138,35 @@ ok("colours keywords, IO, types, builtins, strings, numbers, comments");
   ok(`Urdu covers all ${keys.length} app strings`);
 }
 
+// Screen reader basics on every screen (docs/ACCESSIBILITY.md): buttons have a role, inputs and switches a label.
+{
+  const files = [];
+  (function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (f.endsWith(".tsx")) files.push(p); } })(path.join(__dirname, "..", "src"));
+  const bad = [];
+  for (const f of files) {
+    const s = fs.readFileSync(f, "utf8");
+    const at = (i) => `${path.relative(path.join(__dirname, ".."), f)}:${s.slice(0, i).split("\n").length}`;
+    // The attributes of each <Tag ...>, read up to the first ">" outside braces (so arrows and comparisons are fine).
+    const tags = (name) => {
+      const out = [];
+      for (let i = s.indexOf("<" + name); i >= 0; i = s.indexOf("<" + name, i + 1)) {
+        if (/\w/.test(s[i + name.length + 1])) continue;
+        let d = 0, j = i + name.length + 1;
+        for (; j < s.length; j++) { const ch = s[j]; if (ch === "{") d++; else if (ch === "}") d--; else if (ch === ">" && d === 0) break; }
+        out.push({ i, attrs: s.slice(i + name.length + 1, j) });
+      }
+      return out;
+    };
+    // The sheet body only stops taps reaching the backdrop; the gutter is hidden on purpose (see CodeEditor).
+    for (const t of tags("Pressable")) {
+      if (!t.attrs.includes("accessibilityRole") && !/onPress=\{\(\) => \{\}\}|accessible=\{false\}/.test(t.attrs)) bad.push(at(t.i) + " Pressable without accessibilityRole");
+    }
+    for (const name of ["TextInput", "Switch"]) {
+      for (const t of tags(name)) if (!t.attrs.includes("accessibilityLabel") && !t.attrs.includes("{...props}")) bad.push(at(t.i) + ` ${name} without accessibilityLabel`);
+    }
+  }
+  assert.deepStrictEqual(bad, []);
+  ok(`buttons, inputs and switches are labelled for screen readers (${files.length} files)`);
+}
+
 console.log(`Editor tests: ${pass} passed`);

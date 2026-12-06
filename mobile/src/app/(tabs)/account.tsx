@@ -93,7 +93,7 @@ export default function AccountScreen() {
         <Text style={{ color: c.text, fontSize: 15 }}>{t(title)}</Text>
         <Text style={{ color: c.muted, fontSize: 12.5, marginTop: 2 }}>{t(sub)}</Text>
       </View>
-      <Switch value={!!settings[key]} onValueChange={(v) => update({ [key]: v })} trackColor={{ true: c.accent }} />
+      <Switch value={!!settings[key]} onValueChange={(v) => update({ [key]: v })} trackColor={{ true: c.accent }} accessibilityLabel={t(title)} accessibilityHint={t(sub)} />
     </View>
   );
 
@@ -111,7 +111,7 @@ export default function AccountScreen() {
   return (
     <View ref={keyboardBox} style={{ flex: 1, paddingBottom: keyboardPad }}>
       <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={[styles.page, READABLE]} keyboardShouldPersistTaps="handled">
-        <Text style={[styles.h, { color: c.muted }]}>{t('Account')}</Text>
+        <Text accessibilityRole="header" style={[styles.h, { color: c.muted }]}>{t('Account')}</Text>
         <Card>
           {available === null && <Text style={{ color: c.text2 }}>{t('Connecting…')}</Text>}
           {available === false && (
@@ -143,12 +143,12 @@ export default function AccountScreen() {
             <>
               <Text style={{ color: c.text2 }}>{t('Sign in with your PseudoIDE account (the same one as the website).')}</Text>
               <Text style={label}>{t('Email or username')}</Text>
-              <TextInput value={login} onChangeText={setLogin} style={field} autoCapitalize="none" autoCorrect={false}
+              <TextInput value={login} onChangeText={setLogin} style={field} accessibilityLabel={t('Email or username')} autoCapitalize="none" autoCorrect={false}
                 autoComplete="username" textContentType="username" placeholder="you@example.com" placeholderTextColor={c.muted} />
               <Text style={label}>{t('Password')}</Text>
-              <PasswordInput value={password} onChangeText={setPassword} style={field} autoComplete="current-password"
+              <PasswordInput value={password} onChangeText={setPassword} style={field} accessibilityLabel={t('Password')} autoComplete="current-password"
                 textContentType="password" onSubmitEditing={doSignIn} returnKeyType="go" placeholder={t('Password')} placeholderTextColor={c.muted} />
-              {!!msg && <Text style={{ color: c.err }}>{msg}</Text>}
+              {!!msg && <Text style={{ color: c.err }} accessibilityLiveRegion="polite">{msg}</Text>}
               <Button label={t('Sign in')} kind="accent" onPress={doSignIn} busy={busy} />
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Pressable onPress={() => router.push('/signup')} style={styles.link} accessibilityRole="button">
@@ -163,7 +163,7 @@ export default function AccountScreen() {
           )}
         </Card>
 
-        <Text style={[styles.h, { color: c.muted }]}>{t('Classes')}</Text>
+        <Text accessibilityRole="header" style={[styles.h, { color: c.muted }]}>{t('Classes')}</Text>
         <Pressable onPress={() => router.push('/classes')} accessibilityRole="button">
           <Card>
             <View style={styles.row}>
@@ -177,7 +177,7 @@ export default function AccountScreen() {
           </Card>
         </Pressable>
 
-        <Text style={[styles.h, { color: c.muted }]}>{t('Badges')}</Text>
+        <Text accessibilityRole="header" style={[styles.h, { color: c.muted }]}>{t('Badges')}</Text>
         <Pressable onPress={() => router.push('/badges')} accessibilityRole="button" accessibilityLabel={t('{n} of {total} badges earned', { n: earnedCount, total: BADGES.length })}>
           <Card>
             <View style={styles.row}>
@@ -191,7 +191,7 @@ export default function AccountScreen() {
           </Card>
         </Pressable>
 
-        <Text style={[styles.h, { color: c.muted }]}>{t('Settings')}</Text>
+        <Text accessibilityRole="header" style={[styles.h, { color: c.muted }]}>{t('Settings')}</Text>
         <Card>
           <Text style={{ color: c.text, fontSize: 15 }}>{t('Language')}</Text>
           <View style={[styles.row, { flexWrap: 'wrap' }]} accessibilityRole="radiogroup" accessibilityLabel={t('Language')}>
@@ -236,7 +236,7 @@ export default function AccountScreen() {
           {toggle('analytics', 'Share anonymous usage counts', 'Which features get used (like Run or Flowchart). No code, no name, no account')}
         </Card>
 
-        <Text style={[styles.h, { color: c.muted }]}>{t('About')}</Text>
+        <Text accessibilityRole="header" style={[styles.h, { color: c.muted }]}>{t('About')}</Text>
         <Card>
           <Text style={{ color: c.text2 }}>
             {`PseudoIDE ${Constants.expoConfig?.version ?? ''} · `}{t('Cambridge O Level 2210 and IGCSE 0478 pseudocode.')}{' '}

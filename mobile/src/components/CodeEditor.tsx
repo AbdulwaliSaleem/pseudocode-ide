@@ -22,6 +22,7 @@ import {
 import { tokenizeLine } from '@/editor/highlight';
 import { useSettings } from '@/state/SettingsProvider';
 import { MONO, type Palette } from '@/theme/colors';
+import { useT } from '@/i18n';
 
 export type CodeEditorHandle = {
   insert: (text: string) => void;
@@ -63,6 +64,7 @@ const colAt = (text: string, pos: number) => pos - (text.lastIndexOf('\n', pos -
 export const CodeEditor = forwardRef<CodeEditorHandle, Props>(function CodeEditor(
   { value, onChange, onCursorLine, errorLine, placeholder, breakpoints, onToggleBreakpoint, debugLine, plain }, ref) {
   const { settings, colors: c } = useSettings();
+  const t = useT();
   const { fontSize } = settings;
   const autoArrow = settings.autoArrow && !plain;
   const highlight = settings.highlight && !plain;
@@ -265,7 +267,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, Props>(function CodeEdito
                 placeholderTextColor={c.muted}
                 selectionColor={Platform.OS === 'ios' ? c.accent : c.accentSoft}
                 cursorColor={c.accent}
-                accessibilityLabel="Code editor"
+                accessibilityLabel={t('Code editor')}
                 accessibilityHint="Your pseudocode. Use the key row below for arrows and keywords."
                 style={[
                   text,

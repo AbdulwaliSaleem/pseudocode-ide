@@ -284,7 +284,7 @@ function TestCard({ t, i, r, c, fontSize, open, disabled, onToggle, onPatch, onR
 
           {r?.verdict === 'wa' && (
             <View style={[styles.diff, { backgroundColor: c.errSoft }]}>
-              <Text style={{ color: c.text, fontWeight: '700' }}>First difference on output line {r.diffLine}</Text>
+              <Text style={{ color: c.text, fontWeight: '700' }}>{tx('First difference on output line {n}', { n: r.diffLine ?? '' })}</Text>
               <Text style={{ color: c.text2, fontSize: 12.5 }}>{tx('Expected:')}</Text>
               <Text style={[styles.code, { color: c.ok }]}>{r.expLine === null ? '(no more output)' : r.expLine || '(empty line)'}</Text>
               <Text style={{ color: c.text2, fontSize: 12.5 }}>{tx('Your program printed:')}</Text>
@@ -301,7 +301,7 @@ function TestCard({ t, i, r, c, fontSize, open, disabled, onToggle, onPatch, onR
           )}
           {r?.verdict === 'tle' && (
             <View style={[styles.diff, { backgroundColor: c.errSoft }]}>
-              <Text style={{ color: c.text, fontWeight: '700' }}>Stopped after {fmtMs(r.ms ?? 0)}</Text>
+              <Text style={{ color: c.text, fontWeight: '700' }}>{tx('Stopped after {time}', { time: fmtMs(r.ms ?? 0) })}</Text>
               <Text style={{ color: c.text2 }}>{tx('The program took too long. Is a loop never ending, or is it waiting for more input than the test gives?')}</Text>
             </View>
           )}

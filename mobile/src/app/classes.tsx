@@ -41,7 +41,7 @@ export default function ClassesScreen() {
     navigation.setOptions({
       title,
       headerLeft: view.v === 'home' ? undefined : () => (
-        <Pressable onPress={() => setView(view.v === 'class' ? { v: 'home' } : { v: 'class', cls: view.cls })} hitSlop={8} accessibilityLabel={tx('Back')}
+        <Pressable accessibilityRole="button" onPress={() => setView(view.v === 'class' ? { v: 'home' } : { v: 'class', cls: view.cls })} hitSlop={8} accessibilityLabel={tx('Back')}
           style={{ minWidth: 44, minHeight: 44, justifyContent: 'center' }}>
           <Ionicons name="arrow-back" size={24} color={c.text} />
         </Pressable>
@@ -94,7 +94,8 @@ function Wrap({ c, refreshing, onRefresh, children }: { c: Palette; refreshing: 
 }
 
 function Status({ c, error, loading }: { c: Palette; error: string; loading: boolean }) {
-  if (error) return <Text style={{ color: c.err, fontWeight: '600' }}>Something went wrong: {error}</Text>;
+  const tx = useT();
+  if (error) return <Text style={{ color: c.err, fontWeight: '600' }}>{tx('Something went wrong: {error}', { error })}</Text>;
   if (loading) return <ActivityIndicator color={c.accent} style={{ marginTop: 20 }} />;
   return null;
 }
@@ -150,7 +151,7 @@ function StudentHome({ userId, c }: { userId: string; c: Palette }) {
           style={[styles.input, { color: c.text, borderColor: c.line2, backgroundColor: c.panel, fontFamily: MONO }]} />
         <Button label={tx('Join')} kind="accent" busy={busy} onPress={join} />
       </View>
-      {msg && <Text style={{ color: msg.bad ? c.err : c.ok, fontWeight: '600' }}>{msg.text}</Text>}
+      {msg && <Text style={{ color: msg.bad ? c.err : c.ok, fontWeight: '600' }} accessibilityLiveRegion="polite">{msg.text}</Text>}
       <Status c={c} error={error} loading={!data} />
       {data && !data.classes.length && <Text style={[styles.empty, { color: c.text2, borderColor: c.line }]}>{tx('You haven\'t joined a class yet. Ask your teacher for the class code.')}</Text>}
       {data?.classes.map((cls) => {
@@ -212,7 +213,7 @@ function TeacherHome({ c, userId, onOpen }: { c: Palette; userId: string; onOpen
           onSubmitEditing={make} accessibilityLabel={tx('New class name')} style={[styles.input, { color: c.text, borderColor: c.line2, backgroundColor: c.panel }]} />
         <Button label={tx('Create')} kind="accent" busy={busy} onPress={make} />
       </View>
-      {!!msg && <Text style={{ color: c.err }}>{msg}</Text>}
+      {!!msg && <Text style={{ color: c.err }} accessibilityLiveRegion="polite">{msg}</Text>}
       <Status c={c} error={error} loading={!data} />
       {data && !data.length && <Text style={[styles.empty, { color: c.text2, borderColor: c.line }]}>{tx('No classes yet. Create your first one above.')}</Text>}
       {data?.map((cls) => (
@@ -250,7 +251,7 @@ function ClassView({ c, cls, onNew, onAssign, onDeleted }: { c: Palette; cls: Cl
         <Button small label={copied ? 'Copied' : 'Copy'} onPress={() => { Clipboard.setStringAsync(cls.join_code ?? ''); setCopied(true); }} />
       </View>
       <View style={styles.row}>
-        <Text style={[styles.h, { color: c.text, flex: 1 }]}>{tx('Tasks')}</Text>
+        <Text accessibilityRole="header" style={[styles.h, { color: c.text, flex: 1 }]}>{tx('Tasks')}</Text>
         <Button small kind="accent" label={tx('New task')} icon={<Ionicons name="add" size={16} color={c.onAccent} />} onPress={onNew} />
       </View>
       <Status c={c} error={error} loading={!data} />
@@ -262,8 +263,8 @@ function ClassView({ c, cls, onNew, onAssign, onDeleted }: { c: Palette; cls: Cl
           <View style={{ alignItems: 'flex-start', marginTop: 6 }}><Pill c={c} tone={a.handed && a.handed === n ? 'ok' : a.handed ? 'part' : 'none'} text={`${a.handed ?? 0} / ${n} handed in`} /></View>
         </Pressable>
       ))}
-      <Text style={[styles.h, { color: c.text }]}>Students ({n})</Text>
-      {data && !n && <Text style={{ color: c.text2 }}>No students yet. Give them the code {cls.join_code}.</Text>}
+      <Text accessibilityRole="header" style={[styles.h, { color: c.text }]}>{tx('Students ({n})', { n })}</Text>
+      {data && !n && <Text style={{ color: c.text2 }}>{tx('No students yet. Give them the code {code}.', { code: cls.join_code ?? '' })}</Text>}
       {data?.members.map((m) => (
         <View key={m.student_id} style={[styles.card, styles.row, { borderColor: c.line, backgroundColor: c.panel }]}>
           <View style={{ flex: 1 }}>
@@ -341,7 +342,7 @@ function NewTask({ c, cls, onDone }: { c: Palette; cls: ClassRow; onDone: () => 
           </Pressable>
         ))}
       </View>
-      {!!msg && <Text style={{ color: c.err, fontWeight: '600' }}>{msg}</Text>}
+      {!!msg && <Text style={{ color: c.err, fontWeight: '600' }} accessibilityLiveRegion="polite">{msg}</Text>}
       <Button label={tx('Set the task')} kind="accent" busy={busy} onPress={save} />
     </Wrap>
   );

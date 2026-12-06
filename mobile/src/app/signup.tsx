@@ -148,7 +148,7 @@ function CountryPicker({ visible, onClose, onPick }: { visible: boolean; onClose
             style={[styles.input, { flex: 1, color: c.text, backgroundColor: c.panel2, borderColor: c.line2 }]}
             accessibilityLabel={tx('Search countries')}
           />
-          <Pressable onPress={onClose} hitSlop={8} style={styles.close} accessibilityLabel={tx('Close')}>
+          <Pressable accessibilityRole="button" onPress={onClose} hitSlop={8} style={styles.close} accessibilityLabel={tx('Close')}>
             <Text style={{ color: c.accent, fontSize: 16, fontWeight: '600' }}>{tx('Close')}</Text>
           </Pressable>
         </View>
@@ -157,7 +157,7 @@ function CountryPicker({ visible, onClose, onPick }: { visible: boolean; onClose
           keyExtractor={(x) => x}
           keyboardShouldPersistTaps="handled"
           renderItem={({ item }) => (
-            <Pressable onPress={() => onPick(item)} style={({ pressed }) => [styles.row, { borderBottomColor: c.line, backgroundColor: pressed ? c.panel2 : 'transparent' }]}>
+            <Pressable accessibilityRole="button" onPress={() => onPick(item)} style={({ pressed }) => [styles.row, { borderBottomColor: c.line, backgroundColor: pressed ? c.panel2 : 'transparent' }]}>
               <Text style={{ color: c.text, fontSize: 16 }}>{item}</Text>
             </Pressable>
           )}

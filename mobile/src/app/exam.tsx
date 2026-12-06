@@ -35,7 +35,7 @@ export default function ExamStartScreen() {
   if (exam) {
     return (
       <View style={{ flex: 1, backgroundColor: c.bg, padding: 16, gap: 12 }}>
-        <Text style={{ color: c.text, lineHeight: 21 }}>An exam is already running: {exam.title}. Submit or quit it first.</Text>
+        <Text style={{ color: c.text, lineHeight: 21 }}>{tx('An exam is already running: {title}. Submit or quit it first.', { title: exam.title })}</Text>
         <Button label={tx('Open the question')} kind="accent" onPress={() => router.replace('/question')} />
       </View>
     );
@@ -47,7 +47,7 @@ export default function ExamStartScreen() {
         A new Paper 2 style question for O Level (2210) and IGCSE (0478), against the clock. You can run your code, but the tests stay hidden
         and the buddy can&apos;t help until you submit. Then your answer is run on the tests and marked against a mark scheme.
       </Text>
-      <Text style={[styles.h, { color: c.text }]}>{tx('Topic')}</Text>
+      <Text accessibilityRole="header" style={[styles.h, { color: c.text }]}>{tx('Topic')}</Text>
       <View style={styles.chips}>
         {PRACTICE_TOPICS.map(([v, l]) => {
           const on = v === topic;
@@ -59,7 +59,7 @@ export default function ExamStartScreen() {
           );
         })}
       </View>
-      <Text style={[styles.h, { color: c.text }]}>{tx('Length')}</Text>
+      <Text accessibilityRole="header" style={[styles.h, { color: c.text }]}>{tx('Length')}</Text>
       {(Object.keys(LENGTHS) as ExamSize[]).map((k) => {
         const on = k === size;
         return (

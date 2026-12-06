@@ -60,7 +60,7 @@ export default function PracticeScreen() {
         <Segmented value={mode} onChange={setMode} options={[{ value: 'new', label: tx('New question') }, { value: 'mine', label: tx('Use my question') }]} />
         {mode === 'new' ? (
           <>
-            <Text style={[styles.h, { color: c.text }]}>{tx('Topic')}</Text>
+            <Text accessibilityRole="header" style={[styles.h, { color: c.text }]}>{tx('Topic')}</Text>
             <View style={styles.chips}>
               {PRACTICE_TOPICS.map(([v, l]) => {
                 const on = v === topic;
@@ -72,7 +72,7 @@ export default function PracticeScreen() {
                 );
               })}
             </View>
-            <Text style={[styles.h, { color: c.text }]}>{tx('Size')}</Text>
+            <Text accessibilityRole="header" style={[styles.h, { color: c.text }]}>{tx('Size')}</Text>
             <Segmented value={size} onChange={setSize} options={[{ value: 'short', label: tx('Short (4–6 marks)') }, { value: 'long', label: tx('Long (15 marks)') }]} />
             <Text style={{ color: c.text2, lineHeight: 20 }}>
               You get an original Paper 2 style question for O Level (2210) and IGCSE (0478), starter code, tests, and a mark scheme to mark your answer against.
@@ -80,11 +80,11 @@ export default function PracticeScreen() {
           </>
         ) : (
           <>
-            <Text style={[styles.h, { color: c.text }]}>{tx('The question')}</Text>
+            <Text accessibilityRole="header" style={[styles.h, { color: c.text }]}>{tx('The question')}</Text>
             <TextInput value={text} onChangeText={setText} multiline maxLength={10000} textAlignVertical="top" placeholder={tx('Paste the question text here, or add a photo or PDF below…')}
               placeholderTextColor={c.muted} accessibilityLabel={tx('The question')} style={[styles.box, { color: c.text, borderColor: c.line2, backgroundColor: c.panel }]} />
             <Attach c={c} what="question" value={file} onChange={setFile} onError={setError} />
-            <Text style={[styles.h, { color: c.text }]}>{tx('Mark scheme (optional)')}</Text>
+            <Text accessibilityRole="header" style={[styles.h, { color: c.text }]}>{tx('Mark scheme (optional)')}</Text>
             <TextInput value={ms} onChangeText={setMs} multiline maxLength={10000} textAlignVertical="top" placeholder={tx('Paste the mark scheme for this question…')}
               placeholderTextColor={c.muted} accessibilityLabel={tx('Mark scheme')} style={[styles.box, { minHeight: 100, color: c.text, borderColor: c.line2, backgroundColor: c.panel }]} />
             <Attach c={c} what="mark scheme" value={msFile} onChange={setMsFile} onError={setError} />

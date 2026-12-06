@@ -36,7 +36,7 @@ export default function FlowchartScreen() {
     navigation.setOptions({
       title: `Flowchart · ${current?.name ?? ''}`,
       headerRight: ready ? () => (
-        <Pressable onPress={() => view.current?.injectJavaScript('makePng()')} hitSlop={8} style={styles.headBtn} accessibilityLabel={tx('Share the flowchart as a picture')}>
+        <Pressable accessibilityRole="button" onPress={() => view.current?.injectJavaScript('makePng()')} hitSlop={8} style={styles.headBtn} accessibilityLabel={tx('Share the flowchart as a picture')}>
           <Ionicons name="share-outline" size={22} color={c.accent} />
         </Pressable>
       ) : undefined,
@@ -69,7 +69,7 @@ export default function FlowchartScreen() {
     return (
       <View style={[styles.center, { backgroundColor: c.bg }]}>
         <Ionicons name="git-network-outline" size={40} color={c.muted} />
-        <Text style={[styles.h, { color: c.text }]}>{tx('Fix the errors first')}</Text>
+        <Text accessibilityRole="header" style={[styles.h, { color: c.text }]}>{tx('Fix the errors first')}</Text>
         <Text style={{ color: c.text2, textAlign: 'center', fontSize: 15, lineHeight: 22 }}>
           {`${error.line ? `Line ${error.line}: ` : ''}${error.message}`}
         </Text>
@@ -83,13 +83,13 @@ export default function FlowchartScreen() {
       <HtmlView ref={view} html={html} onMessage={onMessage} backgroundColor={c.bg} />
       <View style={[styles.tools, { backgroundColor: c.panel, borderTopColor: c.line }]}>
         <Text style={{ color: c.muted, fontSize: 13, flex: 1 }}>{tx('Pinch to zoom · tap a shape to see its line')}</Text>
-        <Pressable onPress={() => view.current?.injectJavaScript('zoomBy(0.8)')} style={[styles.tool, { borderColor: c.line2 }]} accessibilityLabel={tx('Zoom out')}>
+        <Pressable accessibilityRole="button" onPress={() => view.current?.injectJavaScript('zoomBy(0.8)')} style={[styles.tool, { borderColor: c.line2 }]} accessibilityLabel={tx('Zoom out')}>
           <Ionicons name="remove" size={20} color={c.text} />
         </Pressable>
-        <Pressable onPress={() => view.current?.injectJavaScript('fit()')} style={[styles.tool, { borderColor: c.line2 }]} accessibilityLabel={tx('Fit to screen')}>
+        <Pressable accessibilityRole="button" onPress={() => view.current?.injectJavaScript('fit()')} style={[styles.tool, { borderColor: c.line2 }]} accessibilityLabel={tx('Fit to screen')}>
           <Ionicons name="scan-outline" size={19} color={c.text} />
         </Pressable>
-        <Pressable onPress={() => view.current?.injectJavaScript('zoomBy(1.25)')} style={[styles.tool, { borderColor: c.line2 }]} accessibilityLabel={tx('Zoom in')}>
+        <Pressable accessibilityRole="button" onPress={() => view.current?.injectJavaScript('zoomBy(1.25)')} style={[styles.tool, { borderColor: c.line2 }]} accessibilityLabel={tx('Zoom in')}>
           <Ionicons name="add" size={20} color={c.text} />
         </Pressable>
       </View>

@@ -31,7 +31,7 @@ export default function ProgramsScreen() {
   useLayoutEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        <Pressable onPress={() => { create(); router.navigate('/'); }} hitSlop={10} style={{ marginRight: 14 }} accessibilityLabel={t('New program')}>
+        <Pressable accessibilityRole="button" onPress={() => { create(); router.navigate('/'); }} hitSlop={10} style={{ marginRight: 14 }} accessibilityLabel={t('New program')}>
           <Ionicons name="add-circle-outline" size={26} color={c.accent} />
         </Pressable>
       ),
@@ -62,7 +62,7 @@ export default function ProgramsScreen() {
       renderItem={({ item }) => {
         const active = item.id === current?.id;
         return (
-          <Pressable
+          <Pressable accessibilityRole="button"
             onPress={() => { open(item.id); router.navigate('/'); }}
             style={({ pressed }) => [styles.card, { backgroundColor: pressed ? c.panel2 : c.panel, borderColor: active ? c.accent : c.line }]}>
             <View style={{ flex: 1 }}>
@@ -70,7 +70,7 @@ export default function ProgramsScreen() {
               <Text style={[styles.preview, { color: c.text2 }]} numberOfLines={1}>{preview(item.code)}</Text>
               <Text style={[styles.meta, { color: c.muted }]}>{active ? `${t('Open now')} · ` : ''}{when(item.updatedAt)}</Text>
             </View>
-            <Pressable onPress={() => confirmDelete(item)} hitSlop={10} accessibilityLabel={t('Delete {name}', { name: item.name })}>
+            <Pressable accessibilityRole="button" onPress={() => confirmDelete(item)} hitSlop={10} accessibilityLabel={t('Delete {name}', { name: item.name })}>
               <Ionicons name="trash-outline" size={20} color={c.muted} />
             </Pressable>
           </Pressable>

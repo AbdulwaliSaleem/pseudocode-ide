@@ -3,6 +3,7 @@
 Newest first. Add a line for every change you push (date, then what changed for the user). Git history has the detail.
 
 ## 2026-12-06
+- Phone app: the + button (Code tab and Programs tab) asks whether to make a pseudocode program or a Markdown note. The website is unchanged (the file name decides).
 - Delete several programs at once. Phone app: Programs tab → the tick button (or a long press), tick programs or Select all, then Delete, with a confirmation. Website: File → Close several tabs…, with Select all, a confirmation and Undo.
 - Teachers: **Mark an exam** (website classroom and phone app Classes). Add a school exam's questions and one student's answers, typed or as photos/PDFs, and optionally the mark scheme. The buddy marks every part: with the mark scheme when given, otherwise it writes Cambridge-style marking points first, like practice questions. Nothing is saved; copy, print or share the report.
 - **Edit profile** on the website (classroom footer) and in the phone app (Account → Edit profile): profile picture, first and last name, username and a short bio, saved to the same account so both stay in step. Needs migration 006. Deleting an account also removes its picture.

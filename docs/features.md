@@ -28,6 +28,8 @@ Each feature has a short description of what the user sees, then the code that d
 
 - **Close several tabs at once** (File → Close several tabs…, `openCloseMany` / `closeTabs` in js/app.js): a checklist
   of the open tabs with Select all; closing asks first, and Undo in the toast brings the whole batch back.
+- **Phone app: new program or note** (`mobile/src/components/NewProgramSheet.tsx`): + on the Code tab and the
+  Programs tab opens a sheet: Pseudocode program or Markdown note (`notes.md`). App only, by the owner's choice.
 - **Phone app: delete several programs** (`mobile/src/app/(tabs)/programs.tsx`, `removeMany` in ProgramsProvider):
   the tick button in the header or a long press turns on select mode; tick programs or Select all, then Delete
   (with a confirmation). Deleted programs are also removed from the account backup.

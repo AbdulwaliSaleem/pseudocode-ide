@@ -11,6 +11,7 @@ import { usePrograms, type Program } from '@/state/ProgramsProvider';
 import { useTheme } from '@/state/SettingsProvider';
 import { MONO } from '@/theme/colors';
 import { Button, READABLE } from '@/components/ui';
+import { NewProgramSheet } from '@/components/NewProgramSheet';
 import { tr, useT } from '@/i18n';
 
 const preview = (code: string) =>
@@ -33,11 +34,12 @@ const when = (t: number) => {
 export default function ProgramsScreen() {
   const t = useT();
   const c = useTheme();
-  const { programs, current, open, create, remove, removeMany } = usePrograms();
+  const { programs, current, open, remove, removeMany } = usePrograms();
   const navigation = useNavigation();
   const sorted = useMemo(() => [...programs].sort((a, b) => b.updatedAt - a.updatedAt), [programs]);
   /** Select mode: null when off, otherwise the ticked program ids. */
   const [picked, setPicked] = useState<Set<string> | null>(null);
+  const [newSheet, setNewSheet] = useState(false);
   const selecting = picked !== null;
   const toggle = (id: string) => setPicked((s) => { const n = new Set(s ?? []); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const allPicked = selecting && picked.size === programs.length;
@@ -53,13 +55,13 @@ export default function ProgramsScreen() {
           <Pressable accessibilityRole="button" onPress={() => setPicked(new Set())} hitSlop={8} style={styles.headBtn} accessibilityLabel={t('Select programs')}>
             <Ionicons name="checkmark-circle-outline" size={25} color={c.accent} />
           </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => { create(); router.navigate('/'); }} hitSlop={8} style={styles.headBtn} accessibilityLabel={t('New program')}>
+          <Pressable accessibilityRole="button" onPress={() => setNewSheet(true)} hitSlop={8} style={styles.headBtn} accessibilityLabel={t('New program or note')}>
             <Ionicons name="add-circle-outline" size={26} color={c.accent} />
           </Pressable>
         </View>
       ),
     });
-  }, [navigation, c.accent, create, t, selecting]);
+  }, [navigation, c.accent, t, selecting]);
 
   const confirmDelete = (p: Program) =>
     confirmThen(t('Delete program?'), t('"{name}" will be removed from this phone.', { name: p.name }), t('Delete'), t('Cancel'), () => remove(p.id));
@@ -71,6 +73,8 @@ export default function ProgramsScreen() {
   };
 
   return (
+    <>
+    <NewProgramSheet visible={newSheet} onClose={() => setNewSheet(false)} onCreated={() => router.navigate('/')} />
     <FlatList
       style={{ backgroundColor: c.bg }}
       contentContainerStyle={[styles.list, READABLE]}
@@ -85,11 +89,11 @@ export default function ProgramsScreen() {
         </View>
       ) : (
         <Pressable
-          onPress={() => { create(); router.navigate('/'); }}
+          onPress={() => setNewSheet(true)}
           accessibilityRole="button"
           style={({ pressed }) => [styles.card, styles.newCard, { backgroundColor: pressed ? c.panel2 : c.panel, borderColor: c.accent }]}>
           <Ionicons name="add" size={22} color={c.accent} />
-          <Text style={[styles.newText, { color: c.accent }]}>{t('New program')}</Text>
+          <Text style={[styles.newText, { color: c.accent }]}>{t('New program or note')}</Text>
         </Pressable>
       )}
       renderItem={({ item }) => {
@@ -116,6 +120,7 @@ export default function ProgramsScreen() {
         );
       }}
     />
+    </>
   );
 }
 

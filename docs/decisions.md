@@ -38,6 +38,8 @@ doesn't ask again or undo it. Put the newest entries at the top of each list, an
   them with each change.
 - **2026-12-05**: The login page gets a light/dark switch with only the two plain themes (Midnight and Daylight), not
   the full theme list.
+- **2026-12-06**: The "program or note" choice on + is only in the phone app. On the website the file name already
+  decides (.pseudo or .md) and the owner said that is enough there.
 - **2026-12-06**: Edit profile on both the website and the app, on the same `profiles` row. Usernames change through a
   database function so the uniqueness check and the format rule are enforced on the server. Profile pictures are in a
   public bucket (simple to show everywhere), so the privacy policy says anyone with the link can see one.

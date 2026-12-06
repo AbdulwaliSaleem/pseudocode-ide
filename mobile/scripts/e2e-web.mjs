@@ -142,6 +142,11 @@ await p.getByRole('button', { name: 'Delete 2 selected programs' }).click(); awa
 check('several programs are deleted together', nBefore >= 3 && !/selected/.test(await body()) &&
   (await p.getByRole('button', { name: 'Select programs' }).click().then(() => p.waitForTimeout(300)).then(() => boxes.count())) === nBefore - 2);
 await p.getByRole('button', { name: 'Done' }).click(); await p.waitForTimeout(300);
+// + asks whether to make a pseudocode program or a Markdown note.
+await p.getByText('New program or note', { exact: true }).last().click(); await p.waitForTimeout(400);
+check('+ offers a program or a note', /Pseudocode program/.test(await body()) && /Markdown note/.test(await body()));
+await p.getByText('Markdown note', { exact: true }).last().click(); await p.waitForTimeout(800);
+check('Markdown note opens a new .md file', /notes(-\d+)?\.md/.test(await body()) || (await p.locator('input[value$=".md"]').count()) > 0);
 
 await p.setViewportSize({ width: 1024, height: 768 }); await p.waitForTimeout(800);
 await nav('Code').click(); await p.waitForTimeout(800);

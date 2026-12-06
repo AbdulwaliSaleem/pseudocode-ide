@@ -547,4 +547,8 @@ export const UR: Record<string, string> = {
   "Select programs": "پروگرام منتخب کریں",
   "They will be removed from this phone (and from your account's backup). This can't be undone.": "یہ اس فون سے (اور آپ کے اکاؤنٹ کے بیک اپ سے) ہٹا دیے جائیں گے۔ یہ واپس نہیں ہو سکتا۔",
   "{n} selected": "{n} منتخب",
+  "Create new": "نیا بنائیں",
+  "New program or note": "نیا پروگرام یا نوٹ",
+  "Pseudocode program": "سوڈوکوڈ پروگرام",
+  "Write and run Cambridge 2210 / 0478 pseudocode": "کیمبرج 2210 / 0478 سوڈوکوڈ لکھیں اور چلائیں",
 };

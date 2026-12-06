@@ -129,6 +129,13 @@ check('the app switches to Urdu', /ترتیبات/.test(await body()));
 await p.getByRole('button', { name: 'English' }).click(); await p.waitForTimeout(600);
 check('and back to English', /settings/i.test(await body()) && !/ترتیبات/.test(await body()));
 
+check('skipping the tour does not also show What\'s new', !/Got it/.test(await body()));
+await p.getByRole('button', { name: "What's new" }).click(); await p.waitForTimeout(600);
+check("Account → What's new lists the new features", /Programs or notes/.test(await body()) && /Show me/.test(await body()));
+if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/app-whatsnew.png` });
+await p.getByRole('button', { name: 'Got it' }).click(); await p.waitForTimeout(400);
+check("What's new closes", !/Got it/.test(await body()));
+
 // Select several programs and delete them together (confirm() is the web build's stand-in for the native alert).
 p.once('dialog', (d) => d.accept());
 await nav('Programs').click(); await p.waitForTimeout(800);

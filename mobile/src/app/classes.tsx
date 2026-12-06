@@ -15,6 +15,7 @@ import {
   studentHome, submissionsFor, teacherClasses, when, type Assignment, type ClassRow, type Member, type Submission,
 } from '@/classes/api';
 import { Button, READABLE } from '@/components/ui';
+import { NewPill } from '@/components/WhatsNew';
 import { cancelAllDueReminders, syncDueReminders } from '@/lib/reminders';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { goToCode } from '@/nav/pendingLine';
@@ -195,6 +196,7 @@ function StudentHome({ userId, c }: { userId: string; c: Palette }) {
 // ------------------------------------------------------------------ teacher
 function TeacherHome({ c, userId, onOpen }: { c: Palette; userId: string; onOpen: (cls: ClassRow) => void }) {
   const tx = useT();
+  const { seenNew } = useSettings().settings;
   const { data, error, refreshing, reload } = useLoad(teacherClasses);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -217,7 +219,10 @@ function TeacherHome({ c, userId, onOpen }: { c: Palette; userId: string; onOpen
       <Pressable onPress={() => router.push('/mark-exam')} accessibilityRole="button" style={[styles.card, styles.row, { borderColor: c.accent, borderStyle: 'dashed', backgroundColor: c.panel }]}>
         <Text style={{ fontSize: 24 }}>📝</Text>
         <View style={{ flex: 1 }}>
-          <Text style={{ color: c.text, fontWeight: '700', fontSize: 15.5 }}>{tx('Mark an exam')}</Text>
+          <View style={styles.row}>
+            <Text style={{ color: c.text, fontWeight: '700', fontSize: 15.5 }}>{tx('Mark an exam')}</Text>
+            {!seenNew.includes('markExam') && <NewPill />}
+          </View>
           <Text style={{ color: c.muted, fontSize: 12.5 }}>{tx("Add a school exam's questions and a student's answers. The buddy marks it, with your mark scheme if you have one.")}</Text>
         </View>
       </Pressable>

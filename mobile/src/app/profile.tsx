@@ -4,7 +4,7 @@
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ActionSheet, type SheetAction } from '@/components/ActionSheet';
@@ -17,7 +17,9 @@ import { useSettings } from '@/state/SettingsProvider';
 import { useRtlText, useT } from '@/i18n';
 
 export default function ProfileScreen() {
-  const { colors: c } = useSettings();
+  const { colors: c, settings, update } = useSettings();
+  // Opening it once removes its "New" label (src/lib/whatsNew.ts).
+  useEffect(() => { if (!settings.seenNew.includes('editProfile')) update({ seenNew: [...settings.seenNew, 'editProfile'] }); }, [settings.seenNew, update]);
   const t = useT();
   const rtl = useRtlText();
   const { session, profile, refreshProfile } = useAuth();

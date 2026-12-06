@@ -5,7 +5,7 @@
  * Nothing is saved; the result stays on screen to share. Website version: js/classroom.js renderExam.
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ActionSheet } from '@/components/ActionSheet';
@@ -21,7 +21,9 @@ type Key = 'questions' | 'answers' | 'scheme';
 const MAX_FILES = 10;
 
 export default function MarkExamScreen() {
-  const { colors: c } = useSettings();
+  const { colors: c, settings, update } = useSettings();
+  // Opening it once removes its "New" label (src/lib/whatsNew.ts).
+  useEffect(() => { if (!settings.seenNew.includes('markExam')) update({ seenNew: [...settings.seenNew, 'markExam'] }); }, [settings.seenNew, update]);
   const t = useT();
   const rtl = useRtlText();
   const { profile } = useAuth();

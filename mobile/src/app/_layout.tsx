@@ -10,6 +10,8 @@ import React, { useEffect } from 'react';
 import { CrashScreen } from '@/components/CrashScreen';
 import { BadgeBanner } from '@/components/BadgeBanner';
 import { WelcomeTour } from '@/components/WelcomeTour';
+import { WhatsNew } from '@/components/WhatsNew';
+import { WHATS_NEW_ID } from '@/lib/whatsNew';
 import { EngineProvider } from '@/engine/EngineProvider';
 import { ExamProvider } from '@/exam/ExamProvider';
 import { initMonitoring, wrapRoot } from '@/lib/monitoring';
@@ -60,7 +62,8 @@ function ThemedStack() {
         <Stack.Screen name="mark-exam" options={{ title: t('Mark an exam') }} />
       </Stack>
       <BadgeBanner />
-      {loaded && !settings.onboarded && <WelcomeTour onDone={() => update({ onboarded: true })} />}
+      {loaded && !settings.onboarded && <WelcomeTour onDone={() => update({ onboarded: true, whatsNewSeen: WHATS_NEW_ID })} />}
+      {loaded && settings.onboarded && settings.whatsNewSeen !== WHATS_NEW_ID && <WhatsNew onDone={() => update({ whatsNewSeen: WHATS_NEW_ID })} />}
     </>
   );
 }

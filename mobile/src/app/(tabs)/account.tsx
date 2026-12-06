@@ -10,6 +10,7 @@ import { BADGES } from '@/engine/generated/badges';
 import { useProgress } from '@/state/ProgressProvider';
 import { PasswordInput } from '@/components/PasswordInput';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
+import { NewPill } from '@/components/WhatsNew';
 import { ThemePicker } from '@/components/ThemePicker';
 import { Button, Card, READABLE, Toggle } from '@/components/ui';
 import { PRIVACY_URL, SITE_URL } from '@/lib/config';
@@ -125,7 +126,9 @@ export default function AccountScreen() {
           {available && session && (
             <>
               <View style={styles.row}>
-                <ProfileAvatar url={profile?.avatar_url} name={profile?.full_name || profile?.username || session.user.email || '?'} size={56} />
+                <Pressable onPress={() => router.push('/profile')} accessibilityRole="button" accessibilityLabel={t('Profile picture')} accessibilityHint={t('Edit profile')}>
+                  <ProfileAvatar url={profile?.avatar_url} name={profile?.full_name || profile?.username || session.user.email || '?'} size={56} />
+                </Pressable>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={{ color: c.text, fontSize: 17, fontWeight: '700' }}>{profile?.full_name || session.user.email}</Text>
                   <Text style={{ color: c.text2 }}>
@@ -140,8 +143,11 @@ export default function AccountScreen() {
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                 {settings.backup && <Button label={t('Back up now')} onPress={backup.syncNow} small busy={backup.state === 'syncing'}
                   icon={<Ionicons name="cloud-upload-outline" size={15} color={c.text} />} />}
-                <Button label={t('Edit profile')} onPress={() => router.push('/profile')} small
-                  icon={<Ionicons name="person-circle-outline" size={15} color={c.text} />} />
+                <View style={styles.row}>
+                  <Button label={t('Edit profile')} onPress={() => router.push('/profile')} small
+                    icon={<Ionicons name="person-circle-outline" size={15} color={c.text} />} />
+                  {!settings.seenNew.includes('editProfile') && <NewPill />}
+                </View>
                 <Button label={t('Sign out')} onPress={signOut} small />
               </View>
               <Pressable onPress={confirmDelete} accessibilityRole="button" style={styles.link}>
@@ -256,6 +262,7 @@ export default function AccountScreen() {
             <Button label={t('Open the website')} small onPress={() => Linking.openURL(SITE_URL)} />
             <Button label={t('Privacy policy')} small onPress={() => Linking.openURL(PRIVACY_URL)} />
             <Button label={t('Welcome tour')} small onPress={() => update({ onboarded: false })} />
+            <Button label={t("What's new")} small onPress={() => update({ whatsNewSeen: '' })} icon={<Ionicons name="sparkles-outline" size={15} color={c.text} />} />
           </View>
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
             <Button label={t('Report a problem')} small icon={<Ionicons name="bug-outline" size={15} color={c.text} />} onPress={() => router.push('/report')} />

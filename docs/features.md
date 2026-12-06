@@ -34,6 +34,14 @@ Each feature has a short description of what the user sees, then the code that d
   the tick button in the header or a long press turns on select mode; tick programs or Select all, then Delete
   (with a confirmation). Deleted programs are also removed from the account backup.
 
+- **What's new and NEW labels** (website `WhatsNew` / `isNew` / `seenNew` in js/app.js; app `src/lib/whatsNew.ts`,
+  `src/components/WhatsNew.tsx`): a one-time list of new features with "Show me" buttons, for returning users only
+  (new users get the tour, which marks it as seen). Reopen it from File → What's new / Account → What's new. Small NEW
+  labels sit on new entry points until the feature is opened once. **When you ship a new user-facing feature, add it
+  to both lists, change the ID, and give its entry point a NEW label.**
+- **Welcome tours**: website (phones only, js/pwa.js `initTour`) and app (`WelcomeTour.tsx`), 7 pages: the basics,
+  then programs and notes, flowchart / debugger / tests / practice, and the account (profile, classes, Mark an exam).
+
 ## Tests
 
 | Feature | Code |

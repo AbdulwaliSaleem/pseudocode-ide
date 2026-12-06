@@ -38,6 +38,10 @@ doesn't ask again or undo it. Put the newest entries at the top of each list, an
   them with each change.
 - **2026-12-05**: The login page gets a light/dark switch with only the two plain themes (Midnight and Daylight), not
   the full theme list.
+- **2026-12-06**: Making features easier to find (owner asked; Claude chose): longer welcome tours, a one-time
+  "What's new" for returning users after an update (never for brand-new users, who get the tour), and NEW labels on
+  the new entry points until first use. Rejected: tooltips that pop up over the editor, which get in the way while
+  typing on a phone. The website tour stays phones-only, as before; desktop visitors get What's new instead.
 - **2026-12-06**: The "program or note" choice on + is only in the phone app. On the website the file name already
   decides (.pseudo or .md) and the owner said that is enough there.
 - **2026-12-06**: Edit profile on both the website and the app, on the same `profiles` row. Usernames change through a

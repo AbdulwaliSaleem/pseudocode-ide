@@ -8,7 +8,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Button, Segmented } from '@/components/ui';
+import { Button, Segmented, READABLE } from '@/components/ui';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { requestTask } from '@/practice/api';
 import { MAX_B64, pickDocument, pickPhoto, type Picked } from '@/practice/pickFile';
@@ -54,7 +54,7 @@ export default function PracticeScreen() {
 
   return (
     <View ref={keyboardBox} style={{ flex: 1, backgroundColor: c.bg, paddingBottom: keyboardPad }}>
-      <ScrollView contentContainerStyle={{ padding: 14, gap: 14, paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[{ padding: 14, gap: 14, paddingBottom: 30 }, READABLE]} keyboardShouldPersistTaps="handled">
         <Segmented value={mode} onChange={setMode} options={[{ value: 'new', label: 'New question' }, { value: 'mine', label: 'Use my question' }]} />
         {mode === 'new' ? (
           <>

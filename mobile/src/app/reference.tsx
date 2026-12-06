@@ -5,7 +5,7 @@ import React from 'react';
 import { SectionList, StyleSheet, Text, View } from 'react-native';
 
 import { CodeText } from '@/components/CodeText';
-import { Button } from '@/components/ui';
+import { Button, READABLE } from '@/components/ui';
 import { REFERENCE } from '@/engine/generated/examples';
 import { insertBus } from '@/lib/insertBus';
 import { useTheme } from '@/state/SettingsProvider';
@@ -16,7 +16,7 @@ export default function ReferenceScreen() {
   return (
     <SectionList
       style={{ backgroundColor: c.bg }}
-      contentContainerStyle={styles.list}
+      contentContainerStyle={[styles.list, READABLE]}
       sections={sections}
       keyExtractor={(item, i) => item.label + i}
       stickySectionHeadersEnabled={false}

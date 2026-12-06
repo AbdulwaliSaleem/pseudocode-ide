@@ -9,6 +9,7 @@ import { badgeValue, useProgress, WEB_ONLY } from '@/state/ProgressProvider';
 import { useAuth } from '@/state/AuthProvider';
 import { useSettings } from '@/state/SettingsProvider';
 import { THEMES } from '@/theme/colors';
+import { READABLE } from '@/components/ui';
 
 export default function BadgesScreen() {
   const { colors: c, update } = useSettings();
@@ -17,7 +18,7 @@ export default function BadgesScreen() {
   const got = BADGES.filter((b) => progress.badges[b.id]).length;
 
   return (
-    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={styles.page}>
+    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={[styles.page, READABLE]}>
       <View style={[styles.head, { backgroundColor: c.panel, borderColor: c.line }]}>
         <Text style={{ color: c.text, fontSize: 20, fontWeight: '800' }}>{`${got} of ${BADGES.length} earned`}</Text>
         <View style={[styles.bar, { backgroundColor: c.panel2 }]}>

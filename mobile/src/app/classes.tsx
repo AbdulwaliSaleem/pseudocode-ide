@@ -14,7 +14,7 @@ import {
   classDetail, createAssignment, createClass, deleteAssignment, deleteClass, joinClass, leaveClass, removeStudent,
   studentHome, submissionsFor, teacherClasses, when, type Assignment, type ClassRow, type Member, type Submission,
 } from '@/classes/api';
-import { Button } from '@/components/ui';
+import { Button, READABLE } from '@/components/ui';
 import { cancelAllDueReminders, syncDueReminders } from '@/lib/reminders';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { goToCode } from '@/nav/pendingLine';
@@ -83,7 +83,7 @@ function Wrap({ c, refreshing, onRefresh, children }: { c: Palette; refreshing: 
   const [keyboardBox, keyboardPad] = useKeyboardPad();
   return (
     <View ref={keyboardBox} style={{ flex: 1, backgroundColor: c.bg, paddingBottom: keyboardPad }}>
-      <ScrollView contentContainerStyle={{ padding: 12, gap: 12, paddingBottom: 40 }} keyboardShouldPersistTaps="handled"
+      <ScrollView contentContainerStyle={[{ padding: 12, gap: 12, paddingBottom: 40 }, READABLE]} keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.accent} />}>
         {children}
       </ScrollView>

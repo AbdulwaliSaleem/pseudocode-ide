@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 
 import { PasswordInput } from '@/components/PasswordInput';
-import { Button, Card, Segmented } from '@/components/ui';
+import { Button, Card, Segmented, READABLE } from '@/components/ui';
 import { COUNTRIES } from '@/engine/generated/countries';
 import { PRIVACY_URL } from '@/lib/config';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
@@ -83,7 +83,7 @@ export default function SignUpScreen() {
 
   return (
     <View ref={keyboardBox} style={{ flex: 1, paddingBottom: keyboardPad }}>
-      <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.page, READABLE]} keyboardShouldPersistTaps="handled">
         <Card>
           <Text style={[styles.label, { color: c.text2 }]}>I am a</Text>
           <Segmented

@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Button } from '@/components/ui';
+import { Button, READABLE } from '@/components/ui';
 import { LENGTHS, useExam, type ExamSize } from '@/exam/ExamProvider';
 import { PRACTICE_TOPICS } from '@/practice/types';
 import { useSettings } from '@/state/SettingsProvider';
@@ -40,7 +40,7 @@ export default function ExamStartScreen() {
   }
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ padding: 14, gap: 14, paddingBottom: 30 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={[{ padding: 14, gap: 14, paddingBottom: 30 }, READABLE]}>
       <Text style={{ color: c.text2, lineHeight: 21 }}>
         A new Paper 2 style question for O Level (2210) and IGCSE (0478), against the clock. You can run your code, but the tests stay hidden
         and the buddy can&apos;t help until you submit. Then your answer is run on the tests and marked against a mark scheme.

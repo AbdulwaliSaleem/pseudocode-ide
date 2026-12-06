@@ -8,6 +8,7 @@ import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo, Alert, BackHandler, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -55,6 +56,11 @@ export default function CodeScreen() {
   const editor = useRef<CodeEditorHandle>(null);
 
   const [view, setView] = useState<View3>('code');
+  // Tablets and wide windows: code on the left, Input / Output / Debug on the right (`side`).
+  const { width } = useWindowDimensions();
+  const wide = width >= 760;
+  const [side, setSide] = useState<Exclude<View3, 'code'>>('output');
+  const show = useCallback((v: View3) => { setView(v); if (v !== 'code') setSide(v); }, []);
   const [segments, setSegments] = useState<Segment[]>([]);
   const [unseen, setUnseen] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -67,7 +73,11 @@ export default function CodeScreen() {
   const [dbg, setDbg] = useState<DebugState>(emptyDebug);
   const [bpMap, setBpMap] = useState<Record<string, number[]>>({});
   const viewRef = useRef(view);
-  useEffect(() => { viewRef.current = view; }, [view]);
+  const outShown = useRef(false);
+  useEffect(() => {
+    viewRef.current = wide ? 'code' : view; // Back leaves the app when the code is always on screen
+    outShown.current = wide ? side === 'output' : view === 'output';
+  }, [view, wide, side]);
   const { check, ready } = engine;
 
   const code = current?.code ?? '';
@@ -110,18 +120,18 @@ export default function CodeScreen() {
   // A line asked for by another screen (flowchart, debugger, tests…): show it when we come back.
   useFocusEffect(useCallback(() => {
     const l = takePendingLine();
-    if (l) { setView('code'); setTimeout(() => editor.current?.goToLine(l), 120); }
-  }, []));
+    if (l) { show('code'); setTimeout(() => editor.current?.goToLine(l), 120); }
+  }, [show]));
 
   // Android Back: from Input or Output, go back to Code instead of leaving the app.
   useFocusEffect(useCallback(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (viewRef.current === 'code') return false;
-      setView('code');
+      show('code');
       return true;
     });
     return () => sub.remove();
-  }, []));
+  }, [show]));
 
   // Live error checking, like the website's red underlines: re-check 600 ms after typing stops.
   useEffect(() => {
@@ -131,7 +141,7 @@ export default function CodeScreen() {
   }, [code, settings.strict, ready, check, isMd]);
 
   // Snippets inserted from the syntax guide.
-  useEffect(() => insertBus.subscribe((text) => { setView('code'); setTimeout(() => editor.current?.insert(text), 50); }), []);
+  useEffect(() => insertBus.subscribe((text) => { show('code'); setTimeout(() => editor.current?.insert(text), 50); }), [show]);
 
   const append = useCallback((seg: Segment) => {
     setSegments((list) => {
@@ -150,7 +160,7 @@ export default function CodeScreen() {
       }
       return next;
     });
-    if (viewRef.current !== 'output') setUnseen(true);
+    if (!outShown.current) setUnseen(true);
   }, []);
 
   // Program output is collected here and shown at most every OUTPUT_FLUSH_MS.
@@ -187,7 +197,7 @@ export default function CodeScreen() {
     const stdin = input === '' ? [] : input.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n');
     outBuf.current = '';
     setSegments([{ kind: 'sys', text: `▶ Running ${current.name}${stdin.length ? ` with ${stdin.length} input line${stdin.length > 1 ? 's' : ''}` : ''}`, tone: 'muted' }]);
-    if (debug) setView('debug'); else { setView('output'); setUnseen(false); }
+    if (debug) show('debug'); else { show('output'); setUnseen(false); }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     const r = await engine.run(
       { code, stdin, files, strict: settings.strict, interactive: settings.interactive, debug: debugOpt },
@@ -199,7 +209,7 @@ export default function CodeScreen() {
           editor.current?.revealLine(p.line);
           AccessibilityInfo.announceForAccessibility(`Paused on line ${p.line}`);
         },
-        onInputRequest: () => { flushOut(); setAsking(true); setView('output'); AccessibilityInfo.announceForAccessibility('The program is waiting for input'); },
+        onInputRequest: () => { flushOut(); setAsking(true); show('output'); AccessibilityInfo.announceForAccessibility('The program is waiting for input'); },
       }
     );
     flushOut();
@@ -231,7 +241,7 @@ export default function CodeScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
     }
     if (r.files && JSON.stringify(r.files) !== JSON.stringify(files)) setFiles(r.files);
-  }, [current, engine, input, code, files, settings.strict, settings.interactive, append, setFiles, queueOut, flushOut, noteRun, bps, isMd]);
+  }, [current, engine, input, code, files, settings.strict, settings.interactive, append, setFiles, queueOut, flushOut, noteRun, bps, isMd, show]);
 
   const dbgCmd = (cmd: 'run' | 'step' | 'over' | 'out') => {
     if (!dbg.active || !dbg.line) return;
@@ -260,7 +270,7 @@ export default function CodeScreen() {
     Share.share({ message: `${current.name} on PseudoIDE: ${url}` }).catch(() => {});
   };
 
-  const showLine = (line: number) => { setView('code'); setTimeout(() => editor.current?.goToLine(line), 80); };
+  const showLine = (line: number) => { show('code'); setTimeout(() => editor.current?.goToLine(line), 80); };
 
   if (!current) return <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} />;
 
@@ -283,9 +293,135 @@ export default function CodeScreen() {
       { icon: 'logo-javascript', label: 'View JavaScript', hint: 'See what your pseudocode turns into', onPress: () => router.push('/javascript') },
     ] as SheetAction[]),
     { icon: 'timer-outline', label: exam ? 'Exam: open the question' : 'Exam mode', hint: exam ? exam.title : 'A timed Paper 2 question, marked when you submit', onPress: () => router.push(exam ? '/question' : '/exam') },
-    { icon: 'document-text-outline', label: 'New note', hint: 'A Markdown file for your own notes', onPress: () => { create({ name: 'notes.md', code: '# My notes\n\n' }); setPreview(false); setView('code'); } },
+    { icon: 'document-text-outline', label: 'New note', hint: 'A Markdown file for your own notes', onPress: () => { create({ name: 'notes.md', code: '# My notes\n\n' }); setPreview(false); show('code'); } },
     { icon: 'help-circle-outline', label: 'Syntax guide', hint: 'Every keyword, with examples to insert', onPress: () => router.push('/reference') },
   ];
+
+  const codePanel = (
+    <View style={[styles.panel, { borderColor: c.line }]}>
+      {current.task && (
+        <Pressable onPress={() => router.push('/question')} accessibilityRole="button" accessibilityLabel={`Practice question: ${current.task.title}. Open the question`}
+          style={[styles.problems, { backgroundColor: c.accentSoft, borderBottomColor: c.line }]}>
+          <Ionicons name="document-text-outline" size={16} color={c.accent} />
+          <Text numberOfLines={1} style={{ flex: 1, color: c.text, fontSize: 13, fontWeight: '600' }}>{current.task.title}{current.task.marks ? ` (${current.task.marks} marks)` : ''}</Text>
+          <Text style={{ color: c.accent, fontSize: 12.5, fontWeight: '700' }}>{current.task.assignmentId ? 'Class task · hand in' : current.task.lastMark ? 'Marked · view' : 'Question'}</Text>
+        </Pressable>
+      )}
+      {isMd ? (
+        <View style={[styles.problems, { backgroundColor: c.panel, borderBottomColor: c.line }]}>
+          <Ionicons name="document-text-outline" size={15} color={c.accent2} />
+          <Text style={{ flex: 1, color: c.text2, fontSize: 12.5 }}>Markdown note</Text>
+          <Segmented value={preview ? 'preview' : 'write'} onChange={(v) => setPreview(v === 'preview')} style={{ width: 170 }}
+            options={[{ value: 'write', label: 'Write' }, { value: 'preview', label: 'Preview' }]} />
+        </View>
+      ) : (
+      <Pressable
+        onPress={() => { const l = err?.line || warn?.line; if (l) showLine(l); }}
+        style={[styles.problems, { backgroundColor: err ? c.errSoft : c.panel, borderBottomColor: c.line }]}
+        accessibilityRole={err || warn ? 'button' : undefined}>
+        <View style={[styles.dot, { backgroundColor: err ? c.err : warn && !warn.info ? c.warn : warn ? c.accent2 : c.ok }]} />
+        <Text numberOfLines={2} style={{ flex: 1, color: err ? c.err : c.text2, fontSize: 12.5 }}>
+          {err ? `Line ${err.line}: ${err.message}` : warn ? `${warn.info ? 'Tip' : 'Line'} ${warn.info ? `(line ${warn.line})` : warn.line}: ${warn.msg}` : problems ? 'No problems' : 'Checking…'}
+        </Text>
+        <Text style={{ color: c.muted, fontSize: 12, fontFamily: MONO }}>Ln {cursorLine}</Text>
+      </Pressable>
+      )}
+      {isMd && preview ? (
+        <ScrollView style={{ flex: 1, backgroundColor: c.codeBg }} contentContainerStyle={{ padding: 14, paddingBottom: 40 }}>
+          {code.trim() ? <Markdown text={code} color={c.text} /> : <Text style={{ color: c.muted }}>Nothing to preview yet. Tap Write and add some notes.</Text>}
+        </ScrollView>
+      ) : (
+      <CodeEditor
+        ref={editor}
+        value={code}
+        onChange={changeCode}
+        errorLine={err?.line || runErrorLine}
+        breakpoints={bps}
+        onToggleBreakpoint={isMd ? undefined : toggleBp}
+        debugLine={dbg.active ? dbg.line || undefined : undefined}
+        onCursorLine={setCursorLine}
+        placeholder={isMd ? '# My notes\n\nWrite in Markdown: # headings, - lists, **bold**' : '// Write your pseudocode here'}
+        plain={isMd}
+      />
+      )}
+      <SymbolBar
+        onInsert={(t) => editor.current?.insert(t)}
+        onUndo={() => step('undo')}
+        onRedo={() => step('redo')}
+        canUndo={hist.canUndo}
+        canRedo={hist.canRedo}
+      />
+    </View>
+  );
+  const inputPanel = (
+    <View style={[styles.panel, { borderColor: c.line, backgroundColor: c.codeBg }]}>
+      <Text style={[styles.hint, { color: c.text2 }]}>
+        One value per line. Each INPUT reads the next line.
+      </Text>
+      <TextInput
+        value={input}
+        onChangeText={(v) => update(current.id, { input: v })}
+        multiline
+        textAlignVertical="top"
+        autoCapitalize="none"
+        autoCorrect={false}
+        placeholder={'e.g.\nAda\n15'}
+        placeholderTextColor={c.muted}
+        accessibilityLabel="Program input"
+        style={[styles.inputBox, { color: c.text, fontSize: settings.fontSize }]}
+      />
+      <View style={[styles.switchRow, { borderTopColor: c.line }]}>
+        <Text style={{ color: c.text, flex: 1 }}>Ask me when the input runs out</Text>
+        <Switch value={settings.interactive} onValueChange={(v) => updateSettings({ interactive: v })} trackColor={{ true: c.accent }} />
+      </View>
+    </View>
+  );
+  const debugPanel = (
+    <View style={[styles.panel, { borderColor: c.line }]}>
+      <DebugPanel s={dbg} onShowLine={showLine} onStart={startDebug} />
+    </View>
+  );
+  const outputPanel = (
+    <View style={[styles.panel, { borderColor: c.line }]}>
+      <Console
+        segments={segments}
+        onShowLine={showLine}
+      />
+      {asking && (
+        <View style={[styles.ask, { borderTopColor: c.line, backgroundColor: c.panel }]}>
+          <TextInput
+            autoFocus
+            value={answer}
+            onChangeText={setAnswer}
+            onSubmitEditing={sendAnswer}
+            submitBehavior="submit"
+            returnKeyType="send"
+            autoCapitalize="none"
+            autoCorrect={false}
+            placeholder="Type a value for INPUT"
+            placeholderTextColor={c.muted}
+            accessibilityLabel="Answer for INPUT"
+            style={[styles.askInput, { color: c.text, borderColor: c.accent, backgroundColor: c.codeBg }]}
+          />
+          <Button label="Send" kind="accent" onPress={sendAnswer} />
+        </View>
+      )}
+    </View>
+  );
+
+  const segBar = (
+    <Segmented
+      style={wide ? [styles.seg, { marginTop: 0, marginHorizontal: 8 }] : styles.seg}
+      value={wide ? side : view}
+      onChange={(v) => { show(v); if (v === 'output') setUnseen(false); }}
+      options={[
+        ...(wide ? [] : [{ value: 'code' as const, label: 'Code' }]),
+        { value: 'input', label: 'Input' },
+        { value: 'output', label: asking ? 'Output •' : 'Output', dot: unseen || asking },
+        { value: 'debug', label: 'Debug', dot: dbg.active && dbg.line > 0 },
+      ]}
+    />
+  );
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: c.bg }}>
@@ -315,19 +451,9 @@ export default function CodeScreen() {
       </View>
 
       <ExamBar />
-      <Segmented
-        style={styles.seg}
-        value={view}
-        onChange={(v) => { setView(v); if (v === 'output') setUnseen(false); }}
-        options={[
-          { value: 'code', label: 'Code' },
-          { value: 'input', label: 'Input' },
-          { value: 'output', label: asking ? 'Output •' : 'Output', dot: unseen || asking },
-          { value: 'debug', label: 'Debug', dot: dbg.active && dbg.line > 0 },
-        ]}
-      />
+      {!wide && segBar}
 
-      {dbg.active && (view === 'code' || view === 'debug') && (
+      {dbg.active && (wide || view === 'code' || view === 'debug') && (
         <DebugBar
           text={dbg.line ? `Paused on line ${dbg.line}${dbg.view.stack.length ? ` in ${dbg.view.stack[dbg.view.stack.length - 1]}` : ''}` : asking ? 'Waiting for input (see Output)' : 'Running…'}
           canStep={dbg.line > 0}
@@ -338,120 +464,15 @@ export default function CodeScreen() {
 
       {/* Keeps the code, key row and answer box above the keyboard (see src/lib/useKeyboardPad.ts). */}
       <View ref={keyboardBox} style={{ flex: 1, paddingBottom: keyboardPad }}>
-        {view === 'code' && (
-          <View style={[styles.panel, { borderColor: c.line }]}>
-            {current.task && (
-              <Pressable onPress={() => router.push('/question')} accessibilityRole="button" accessibilityLabel={`Practice question: ${current.task.title}. Open the question`}
-                style={[styles.problems, { backgroundColor: c.accentSoft, borderBottomColor: c.line }]}>
-                <Ionicons name="document-text-outline" size={16} color={c.accent} />
-                <Text numberOfLines={1} style={{ flex: 1, color: c.text, fontSize: 13, fontWeight: '600' }}>{current.task.title}{current.task.marks ? ` (${current.task.marks} marks)` : ''}</Text>
-                <Text style={{ color: c.accent, fontSize: 12.5, fontWeight: '700' }}>{current.task.assignmentId ? 'Class task · hand in' : current.task.lastMark ? 'Marked · view' : 'Question'}</Text>
-              </Pressable>
-            )}
-            {isMd ? (
-              <View style={[styles.problems, { backgroundColor: c.panel, borderBottomColor: c.line }]}>
-                <Ionicons name="document-text-outline" size={15} color={c.accent2} />
-                <Text style={{ flex: 1, color: c.text2, fontSize: 12.5 }}>Markdown note</Text>
-                <Segmented value={preview ? 'preview' : 'write'} onChange={(v) => setPreview(v === 'preview')} style={{ width: 170 }}
-                  options={[{ value: 'write', label: 'Write' }, { value: 'preview', label: 'Preview' }]} />
-              </View>
-            ) : (
-            <Pressable
-              onPress={() => { const l = err?.line || warn?.line; if (l) showLine(l); }}
-              style={[styles.problems, { backgroundColor: err ? c.errSoft : c.panel, borderBottomColor: c.line }]}
-              accessibilityRole={err || warn ? 'button' : undefined}>
-              <View style={[styles.dot, { backgroundColor: err ? c.err : warn && !warn.info ? c.warn : warn ? c.accent2 : c.ok }]} />
-              <Text numberOfLines={2} style={{ flex: 1, color: err ? c.err : c.text2, fontSize: 12.5 }}>
-                {err ? `Line ${err.line}: ${err.message}` : warn ? `${warn.info ? 'Tip' : 'Line'} ${warn.info ? `(line ${warn.line})` : warn.line}: ${warn.msg}` : problems ? 'No problems' : 'Checking…'}
-              </Text>
-              <Text style={{ color: c.muted, fontSize: 12, fontFamily: MONO }}>Ln {cursorLine}</Text>
-            </Pressable>
-            )}
-            {isMd && preview ? (
-              <ScrollView style={{ flex: 1, backgroundColor: c.codeBg }} contentContainerStyle={{ padding: 14, paddingBottom: 40 }}>
-                {code.trim() ? <Markdown text={code} color={c.text} /> : <Text style={{ color: c.muted }}>Nothing to preview yet. Tap Write and add some notes.</Text>}
-              </ScrollView>
-            ) : (
-            <CodeEditor
-              ref={editor}
-              value={code}
-              onChange={changeCode}
-              errorLine={err?.line || runErrorLine}
-              breakpoints={bps}
-              onToggleBreakpoint={isMd ? undefined : toggleBp}
-              debugLine={dbg.active ? dbg.line || undefined : undefined}
-              onCursorLine={setCursorLine}
-              placeholder={isMd ? '# My notes\n\nWrite in Markdown: # headings, - lists, **bold**' : '// Write your pseudocode here'}
-              plain={isMd}
-            />
-            )}
-            <SymbolBar
-              onInsert={(t) => editor.current?.insert(t)}
-              onUndo={() => step('undo')}
-              onRedo={() => step('redo')}
-              canUndo={hist.canUndo}
-              canRedo={hist.canRedo}
-            />
-          </View>
-        )}
-
-        {view === 'input' && (
-          <View style={[styles.panel, { borderColor: c.line, backgroundColor: c.codeBg }]}>
-            <Text style={[styles.hint, { color: c.text2 }]}>
-              One value per line. Each INPUT reads the next line.
-            </Text>
-            <TextInput
-              value={input}
-              onChangeText={(v) => update(current.id, { input: v })}
-              multiline
-              textAlignVertical="top"
-              autoCapitalize="none"
-              autoCorrect={false}
-              placeholder={'e.g.\nAda\n15'}
-              placeholderTextColor={c.muted}
-              accessibilityLabel="Program input"
-              style={[styles.inputBox, { color: c.text, fontSize: settings.fontSize }]}
-            />
-            <View style={[styles.switchRow, { borderTopColor: c.line }]}>
-              <Text style={{ color: c.text, flex: 1 }}>Ask me when the input runs out</Text>
-              <Switch value={settings.interactive} onValueChange={(v) => updateSettings({ interactive: v })} trackColor={{ true: c.accent }} />
+        {wide ? (
+          <View style={{ flex: 1, flexDirection: 'row', paddingTop: 8 }}>
+            <View style={{ flex: 1.35 }}>{codePanel}</View>
+            <View style={{ flex: 1 }}>
+              {segBar}
+              {side === 'input' ? inputPanel : side === 'debug' ? debugPanel : outputPanel}
             </View>
           </View>
-        )}
-
-        {view === 'debug' && (
-          <View style={[styles.panel, { borderColor: c.line }]}>
-            <DebugPanel s={dbg} onShowLine={showLine} onStart={startDebug} />
-          </View>
-        )}
-
-        {view === 'output' && (
-          <View style={[styles.panel, { borderColor: c.line }]}>
-            <Console
-              segments={segments}
-              onShowLine={showLine}
-            />
-            {asking && (
-              <View style={[styles.ask, { borderTopColor: c.line, backgroundColor: c.panel }]}>
-                <TextInput
-                  autoFocus
-                  value={answer}
-                  onChangeText={setAnswer}
-                  onSubmitEditing={sendAnswer}
-                  submitBehavior="submit"
-                  returnKeyType="send"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  placeholder="Type a value for INPUT"
-                  placeholderTextColor={c.muted}
-                  accessibilityLabel="Answer for INPUT"
-                  style={[styles.askInput, { color: c.text, borderColor: c.accent, backgroundColor: c.codeBg }]}
-                />
-                <Button label="Send" kind="accent" onPress={sendAnswer} />
-              </View>
-            )}
-          </View>
-        )}
+        ) : view === 'code' ? codePanel : view === 'input' ? inputPanel : view === 'debug' ? debugPanel : outputPanel}
       </View>
       <ActionSheet visible={menu} onClose={() => setMenu(false)} title={current.name} actions={moreActions} />
     </SafeAreaView>

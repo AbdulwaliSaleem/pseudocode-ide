@@ -4,7 +4,7 @@ import { ScrollView, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 
 import { peekLastError } from '@/buddy/lastRun';
-import { Button } from '@/components/ui';
+import { Button, READABLE } from '@/components/ui';
 import { appVersion, platformInfo, sendReport } from '@/lib/feedback';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { useSettings } from '@/state/SettingsProvider';
@@ -35,7 +35,7 @@ export default function ReportScreen() {
 
   return (
     <View ref={keyboardBox} style={{ flex: 1, backgroundColor: c.bg, paddingBottom: keyboardPad }}>
-      <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[{ padding: 14, gap: 12 }, READABLE]} keyboardShouldPersistTaps="handled">
         <Text style={{ color: c.text2, lineHeight: 21 }}>
           Tell us what went wrong or what could be better. If it&apos;s about a program, say what you did and what you expected.
         </Text>

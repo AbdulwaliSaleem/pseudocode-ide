@@ -170,6 +170,7 @@ the box stays above the keyboard on edge-to-edge Android.
 
 ## Change log
 
+- 2026-12-06: Tablet layout: the Code tab builds `codePanel`/`inputPanel`/`outputPanel`/`debugPanel` and shows code + `side` pane when `wide` (width ≥ 760). Use `show(v)` (not `setView`) to switch panes. New screens: add `READABLE` to the ScrollView/FlatList `contentContainerStyle`. `orientation` stays portrait, but Android 16 ignores that on tablets, so the wide layout covers landscape.
 - 2026-12-06: Reminders: `src/lib/reminders.ts` (expo-notifications, local only; ids `practice-daily` and `due-<assignmentId>`), `remindAt.ts` (tested), `useNotificationTaps.ts` (+ `.web.ts` no-op) opens `data.url`. Settings: `practiceReminder`, `reminderHour`, `dueReminders`. `app.json` expo-notifications plugin with `assets/notification-icon.png` (white on transparent). New native module: needs a new store build.
 - 2026-12-06: Anonymous usage counts: `src/lib/analytics.ts` (`track(name)`, once per name per launch, to Supabase `app_events`), switched by `settings.analytics` in SettingsProvider. New feature? Call `track('name')` (lower case and _ only) or `bump()`, which tracks too. Update DATA-SAFETY.md if what is sent changes.
 - 2026-12-06: Programs backed up to the account: `src/state/ProgramBackup.tsx` (provider inside AuthProvider), `src/lib/programMerge.ts` (tested in `test:editor`), `ProgramsProvider` gained `deleted` tombstones and `replaceAll`; Settings → Back up programs (`settings.backup`); Account shows the backup status and Back up now.

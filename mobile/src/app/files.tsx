@@ -9,7 +9,7 @@ import * as Sharing from 'expo-sharing';
 import React, { useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Button } from '@/components/ui';
+import { Button, READABLE } from '@/components/ui';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { usePrograms } from '@/state/ProgramsProvider';
 import { useSettings } from '@/state/SettingsProvider';
@@ -63,7 +63,7 @@ export default function FilesScreen() {
 
   return (
     <View ref={keyboardBox} style={{ flex: 1, backgroundColor: c.bg, paddingBottom: keyboardPad }}>
-      <ScrollView contentContainerStyle={{ padding: 10, gap: 10, paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[{ padding: 10, gap: 10, paddingBottom: 30 }, READABLE]} keyboardShouldPersistTaps="handled">
         <Text style={{ color: c.text2, lineHeight: 20 }}>
           Text files your programs can use with OPENFILE, READFILE and WRITEFILE. Every program shares the same files.
         </Text>

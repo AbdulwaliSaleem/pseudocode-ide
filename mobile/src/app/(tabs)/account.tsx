@@ -10,7 +10,7 @@ import { BADGES } from '@/engine/generated/badges';
 import { useProgress } from '@/state/ProgressProvider';
 import { PasswordInput } from '@/components/PasswordInput';
 import { ThemePicker } from '@/components/ThemePicker';
-import { Button, Card } from '@/components/ui';
+import { Button, Card, READABLE } from '@/components/ui';
 import { PRIVACY_URL, SITE_URL } from '@/lib/config';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { useAuth } from '@/state/AuthProvider';
@@ -107,7 +107,7 @@ export default function AccountScreen() {
 
   return (
     <View ref={keyboardBox} style={{ flex: 1, paddingBottom: keyboardPad }}>
-      <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+      <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={[styles.page, READABLE]} keyboardShouldPersistTaps="handled">
         <Text style={[styles.h, { color: c.muted }]}>Account</Text>
         <Card>
           {available === null && <Text style={{ color: c.text2 }}>Connecting…</Text>}

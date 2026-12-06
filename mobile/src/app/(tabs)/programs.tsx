@@ -7,6 +7,7 @@ import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native
 import { usePrograms, type Program } from '@/state/ProgramsProvider';
 import { useTheme } from '@/state/SettingsProvider';
 import { MONO } from '@/theme/colors';
+import { READABLE } from '@/components/ui';
 
 const preview = (code: string) =>
   code.split('\n').map((l) => l.trim()).find((l) => l && !l.startsWith('//')) ?? 'Empty program';
@@ -44,7 +45,7 @@ export default function ProgramsScreen() {
   return (
     <FlatList
       style={{ backgroundColor: c.bg }}
-      contentContainerStyle={styles.list}
+      contentContainerStyle={[styles.list, READABLE]}
       data={sorted}
       keyExtractor={(p) => p.id}
       ListHeaderComponent={

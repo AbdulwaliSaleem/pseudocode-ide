@@ -10,7 +10,7 @@ import { useNavigation } from 'expo-router';
 import React, { useLayoutEffect, useState } from 'react';
 import { AccessibilityInfo, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Button } from '@/components/ui';
+import { Button, READABLE } from '@/components/ui';
 import { useEngine } from '@/engine/EngineProvider';
 import { runCase, splitInput, type CaseRun } from '@/engine/runCase';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
@@ -212,7 +212,7 @@ export default function TestsScreen() {
         )}
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 10, gap: 10, paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[{ padding: 10, gap: 10, paddingBottom: 30 }, READABLE]} keyboardShouldPersistTaps="handled">
         {!tests.length && (
           <View style={[styles.card, { borderColor: c.line, backgroundColor: c.panel, padding: 16, gap: 10 }]}>
             <Text style={{ color: c.text, fontWeight: '700', fontSize: 15 }}>No tests yet</Text>

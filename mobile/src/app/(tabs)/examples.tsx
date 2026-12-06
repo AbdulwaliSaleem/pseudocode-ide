@@ -9,6 +9,7 @@ import type { Example } from '@/engine/types';
 import { usePrograms } from '@/state/ProgramsProvider';
 import { tid } from '@/tests/types';
 import { useTheme } from '@/state/SettingsProvider';
+import { READABLE } from '@/components/ui';
 
 export default function ExamplesScreen() {
   const c = useTheme();
@@ -32,7 +33,7 @@ export default function ExamplesScreen() {
   return (
     <SectionList
       style={{ backgroundColor: c.bg }}
-      contentContainerStyle={styles.list}
+      contentContainerStyle={[styles.list, READABLE]}
       sections={sections}
       keyExtractor={(e) => e.id}
       ListHeaderComponent={

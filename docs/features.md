@@ -120,6 +120,8 @@ Overview: [mobile.md](mobile.md).
   `run`/`bump`, the buddy and Share; Settings → Share anonymous usage counts).
   Reminders (`mobile/src/lib/reminders.ts`, local notifications with expo-notifications; scheduled from Settings and
   the student's My classes; taps handled by `useNotificationTaps.ts`).
+  Tablet layout (Code tab: `wide` = width ≥ 760 shows code and a side pane together; `READABLE` in `mobile/src/components/ui.tsx`
+  caps forms and lists at 760 wide).
   Report a problem (`mobile/src/app/report.tsx`, `mobile/src/lib/feedback.ts`, saved to the `feedback` table) and Rate the app
   (in-app review sheet) on the Account tab. The buddy is drawn per theme (`mobile/src/buddy/BuddyAvatar.tsx`, SVGs generated from
   `js/buddy.js` AVATARS into `mobile/src/engine/generated/avatars.ts`). Not in the app (on purpose): split view and keyboard shortcuts.

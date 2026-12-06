@@ -9,7 +9,7 @@ import React, { useLayoutEffect, useState } from 'react';
 import { AccessibilityInfo, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Markdown } from '@/buddy/Markdown';
-import { Button } from '@/components/ui';
+import { Button, READABLE } from '@/components/ui';
 import { goToCode } from '@/nav/pendingLine';
 import { usePractice } from '@/practice/usePractice';
 import { useHandIn } from '@/classes/useHandIn';
@@ -71,7 +71,7 @@ export default function QuestionScreen() {
 
   const testCount = current.tests?.length ?? 0;
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ padding: 14, gap: 14, paddingBottom: 40 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={[{ padding: 14, gap: 14, paddingBottom: 40 }, READABLE]}>
       <View style={[styles.card, { backgroundColor: c.panel, borderColor: c.line }]}>
         <Markdown color={c.text} text={`# ${task.title}${task.marks ? ` (${task.marks} marks)` : ''}\n\n${task.question.trim()}`} />
       </View>

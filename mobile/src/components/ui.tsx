@@ -82,3 +82,6 @@ const styles = StyleSheet.create({
   dot: { width: 7, height: 7, borderRadius: 4 },
   card: { borderWidth: 1, borderRadius: 14, padding: 14, gap: 10 },
 });
+
+/** Keeps forms and lists a readable width on tablets (centred, at most 760 wide). Add to contentContainerStyle. */
+export const READABLE = { width: '100%', maxWidth: 760, alignSelf: 'center' } as const;

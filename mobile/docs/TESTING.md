@@ -26,7 +26,8 @@ tests (all 10 pass), a Markdown note, switching to Urdu and back, and the tablet
 `scripts/e2e-accounts.mjs` uses a fake Supabase (`scripts/dev/fake-supabase.mjs`, so the build must point at
 `http://fake-sb.local`): sign-in, programs backed up to the account, a student joining a class and handing in, a
 teacher's results, and Report a problem. Both run in CI (`web-e2e` in `.github/workflows/mobile.yml`).
-Both launch Chromium with `--enable-features=IsolateSandboxedIframes`: without it headless Chromium runs the engine's
+Both launch full Chromium (`channel: 'chromium'`, not Playwright's headless shell) with
+`--enable-features=IsolateSandboxedIframes`: otherwise headless Chromium runs the engine's
 sandboxed iframe in the page's own process, so the endless-loop check freezes the page (a phone runs the engine in its
 own WebView, so the app itself is fine).
 Neither can check native-only things (keyboard, Back button, real fonts, notifications, camera).

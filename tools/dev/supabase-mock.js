@@ -4,7 +4,7 @@
 // rules only roughly, and it can't reproduce PostgREST errors (such as ambiguous embeds), so
 // check real queries against the live REST API too (see docs/development.md).
 (() => {
-  const db = window.__db = { profiles: [], classes: [], class_members: [], assignments: [], submissions: [], user_progress: [] };
+  const db = window.__db = { profiles: [], classes: [], class_members: [], assignments: [], submissions: [], user_progress: [], feedback: [] };
   const users = window.__users = {};
   let session = null;
   const listeners = [];
@@ -116,8 +116,28 @@
         prof(me()).username = u;
         return { data: u };
       }
+      // Public profiles (migration 007 section 4): public fields only, never email.
+      const pub = (x) => x && { id: x.id, full_name: x.full_name, username: x.username || null, avatar_url: x.avatar_url || null, bio: x.bio || null, role: x.role };
+      const inCls = (cid, id) => db.classes.some((c) => c.id === cid && c.teacher_id === id) || db.class_members.some((m) => m.class_id === cid && m.student_id === id);
+      if (name === "class_people") {
+        if (!inCls(args.p_class, me())) return { error: { message: "You are not in this class." } };
+        const c = db.classes.find((x) => x.id === args.p_class);
+        return { data: [pub(prof(c.teacher_id)), ...db.class_members.filter((m) => m.class_id === c.id).map((m) => pub(prof(m.student_id)))] };
+      }
+      if (name === "public_profile") {
+        const shared = db.classes.filter((c) => inCls(c.id, me()) && inCls(c.id, args.p_user)).map((c) => c.name);
+        if (args.p_user !== me() && !shared.length) return { data: null };
+        return { data: Object.assign(pub(prof(args.p_user)), { classes: shared }) };
+      }
+      if (name === "new_join_code") {
+        const k = db.classes.find((x) => x.id === args.p_class && x.teacher_id === me());
+        if (!k) return { error: { message: "Only the teacher of this class can change its code." } };
+        k.join_code = uid().slice(0, 6).toUpperCase();
+        return { data: k.join_code };
+      }
       const c = db.classes.find((x) => x.join_code === String(args.p_code).trim().toUpperCase());
       if (!c) return { error: { message: "No class has that code" } };
+      if (c.archived) return { error: { message: "This class is closed. Ask your teacher." } };
       if (!db.class_members.some((m) => m.class_id === c.id && m.student_id === me())) db.class_members.push({ class_id: c.id, student_id: me(), joined_at: now() });
       return { data: { id: c.id, name: c.name } };
     },

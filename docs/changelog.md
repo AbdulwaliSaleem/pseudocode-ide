@@ -3,6 +3,14 @@
 Newest first. Add a line for every change you push (date, then what changed for the user). Git history has the detail.
 
 ## 2026-12-07
+- See other people's profiles. Tap a name in a task's results or a class's student list (teachers), or your teacher's
+  name or a classmate (students, under **Classmates** in each class), to see their picture, username, bio and the
+  classes you share. Never their email, and only people you share a class with. Each profile has a Report link. On the
+  website and in the app (new Profile screen). Part of migration 007.
+- More ways for teachers to manage classes, on the website and in the app. **Class settings** (in each class) rename
+  it, add a short description students see, make a new join code, archive a finished class (hidden from students, no
+  new joins, everything kept) or delete it. A task can now be **edited** after it is set (title, question, starter code,
+  mark scheme, due date) and **copied to another class**. Needs migration 007.
 - Teachers can have the buddy write a class task. New task now starts with **Write it with AI**: pick a topic and a
   size like a practice question, add your own idea if you like, and the buddy writes the question, starter code, tests
   (checked by running its model answer) and a mark scheme. Everything stays editable before you press Set the task, and

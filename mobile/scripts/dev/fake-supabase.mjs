@@ -21,6 +21,11 @@ export async function mockSupabase(p, role) {
     if (path.startsWith('/auth/')) return json({});
     if (path === '/rest/v1/rpc/join_class') { const body = JSON.parse(req.postData()); return body.p_code === 'AB12CD' ? json({ id: 'c-1', name: 'Year 10 CS' }) : json({ message: 'No class has that code', code: 'P0001' }, 400); }
     if (path === '/rest/v1/rpc/email_for_login') return json(null);
+    // Public profiles (migration 007 section 4): only public fields, never email
+    const pub = (x) => x && { id: x.id, full_name: x.full_name, username: x.username ?? null, avatar_url: x.avatar_url ?? null, bio: x.bio ?? null, role: x.role };
+    if (path === '/rest/v1/rpc/class_people') { const cid = JSON.parse(req.postData()).p_class; const c = db.classes.find((x) => x.id === cid); return json([pub(db.profiles.find((x) => x.id === c.teacher_id)), ...db.class_members.filter((m) => m.class_id === cid).map((m) => pub(db.profiles.find((x) => x.id === m.student_id)))]); }
+    if (path === '/rest/v1/rpc/public_profile') { const id = JSON.parse(req.postData()).p_user; const x = db.profiles.find((pp) => pp.id === id); return json(x ? { ...pub(x), classes: db.classes.filter((c) => c.teacher_id === id || db.class_members.some((m) => m.class_id === c.id && m.student_id === id)).map((c) => c.name) } : null); }
+    if (path === '/rest/v1/rpc/new_join_code') { const c = db.classes.find((x) => x.id === JSON.parse(req.postData()).p_class); c.join_code = 'ZZ99XX'; return json('ZZ99XX'); }
     if (path === '/rest/v1/rpc/set_my_username') {
       const u = JSON.parse(req.postData()).p_username;
       if (u === 'taken') return json({ message: 'That username is taken', code: 'P0001' }, 400);
@@ -55,6 +60,7 @@ export async function mockSupabase(p, role) {
     if (m === 'PATCH') {
       const body = JSON.parse(req.postData() || '{}');
       if (table === 'profiles') Object.assign(db.profiles.find((x) => x.id === uid), body);
+      else if (db[table] && url.searchParams.get('id')) { const row = db[table].find((x) => 'eq.' + x.id === url.searchParams.get('id')); if (row) Object.assign(row, body); }
       return json([], 200);
     }
     if (m === 'DELETE') return json([], 200);

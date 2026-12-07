@@ -100,6 +100,10 @@ question in the split.
   `mobile/src/app/classes.tsx`; migration 007): rename the class, add a description students see under the class name,
   make a new join code (`new_join_code()`; the old one stops working), archive or unarchive it (archived classes are
   folded under "Archived classes" for the teacher, hidden from students, and `join_class()` refuses them), and delete it.
+- **Profiles of other people** (web view `person` / `renderPerson`, app `mobile/src/app/person.tsx`): tap a name in a
+  task's results, a class's student list, a student's teacher, or a student's **Classmates** list (folded under each
+  class; `class_people()`). Shows the picture, name, @username, teacher or student, bio and the classes you share
+  (`public_profile()`), never the email, with a Report link. Only people you share a class with (migration 007).
 - **Edit a task after setting it** (results screen → Edit task; web `renderNew` with `ctx.edit`, app `NewTask` with
   `edit`): title, question, starter code, mark scheme and due date. The tests stay as they were. **Copy to another
   class** (results screen) sets the same task, tests and due date for another open class.

@@ -11,8 +11,8 @@ import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import {
-  classDetail, createAssignment, createClass, deleteAssignment, deleteClass, joinClass, leaveClass, newJoinCode, removeStudent,
-  studentHome, submissionsFor, teacherClasses, updateAssignment, updateClass, when, type Assignment, type ClassRow, type Member, type Submission,
+  classDetail, classPeople, createAssignment, createClass, deleteAssignment, deleteClass, joinClass, leaveClass, newJoinCode, removeStudent,
+  studentHome, submissionsFor, teacherClasses, updateAssignment, updateClass, when, type Assignment, type ClassRow, type Member, type PublicProfile, type Submission,
 } from '@/classes/api';
 import { ActionSheet } from '@/components/ActionSheet';
 import { Button, READABLE, Segmented } from '@/components/ui';
@@ -32,6 +32,9 @@ import { useSettings } from '@/state/SettingsProvider';
 import { tid } from '@/tests/types';
 import { MONO, type Palette } from '@/theme/colors';
 import { useT } from '@/i18n';
+
+/** Another person's public profile (src/app/person.tsx). */
+const openPerson = (id: string, name: string) => router.push({ pathname: '/person', params: { id, name } });
 
 type Screen = { v: 'home' } | { v: 'class'; cls: ClassRow } | { v: 'settings'; cls: ClassRow } | { v: 'new'; cls: ClassRow; edit?: Assignment }
   | { v: 'assign'; cls: ClassRow; a: Assignment; members: Member[] };
@@ -168,10 +171,18 @@ function StudentHome({ userId, c }: { userId: string; c: Palette }) {
         return (
           <View key={cls.id} style={{ gap: 8 }}>
             <View style={styles.row}>
-              {!!cls.teacher && <ProfileAvatar url={cls.teacherAvatar} name={cls.teacher} size={36} />}
+              {!!cls.teacher && (
+                <Pressable onPress={() => cls.teacherId && openPerson(cls.teacherId, cls.teacher ?? '')} accessibilityRole="button" accessibilityLabel={tx('See {name}\'s profile', { name: cls.teacher })}>
+                  <ProfileAvatar url={cls.teacherAvatar} name={cls.teacher} size={36} />
+                </Pressable>
+              )}
               <View style={{ flex: 1 }}>
                 <Text style={{ color: c.text, fontWeight: '800', fontSize: 16 }}>{cls.name}</Text>
-                {!!cls.teacher && <Text style={{ color: c.muted, fontSize: 12.5 }}>{tx('with {name}', { name: cls.teacher })}</Text>}
+                {!!cls.teacher && (
+                  <Pressable onPress={() => cls.teacherId && openPerson(cls.teacherId, cls.teacher ?? '')} accessibilityRole="link" hitSlop={6}>
+                    <Text style={{ color: c.muted, fontSize: 12.5 }}>{tx('with {name}', { name: cls.teacher })}</Text>
+                  </Pressable>
+                )}
                 {!!cls.description && <Text style={{ color: c.text, fontSize: 13.5, marginTop: 2 }}>{cls.description}</Text>}
                 {!!cls.teacherBio && <Text style={{ color: c.text2, fontSize: 12.5 }} numberOfLines={2}>{cls.teacherBio}</Text>}
                 {!!(cls.teacherAvatar || cls.teacherBio) && <ReportButton kind="profile" content={`teacher ${cls.teacherId}: ${cls.teacher}\n${cls.teacherBio ?? ''}\n${cls.teacherAvatar ?? ''}`} />}
@@ -180,6 +191,7 @@ function StudentHome({ userId, c }: { userId: string; c: Palette }) {
                 <Text style={{ color: c.err, fontWeight: '600' }}>{tx('Leave')}</Text>
               </Pressable>
             </View>
+            <Classmates c={c} classId={cls.id} me={userId} />
             {!list.length && <Text style={{ color: c.muted }}>{tx('No tasks yet.')}</Text>}
             {list.map((a) => {
               const s = data.mine.get(a.id);
@@ -202,6 +214,44 @@ function StudentHome({ userId, c }: { userId: string; c: Palette }) {
         );
       })}
     </Wrap>
+  );
+}
+
+/** A student's classmates (folded until opened), each opening their profile. Needs class_people() (migration 007). */
+function Classmates({ c, classId, me }: { c: Palette; classId: string; me: string }) {
+  const tx = useT();
+  const [open, setOpen] = useState(false);
+  const [people, setPeople] = useState<PublicProfile[] | null>(null);
+  const [error, setError] = useState('');
+  const toggle = async () => {
+    setOpen((v) => !v);
+    if (people || open) return;
+    try { setPeople((await classPeople(classId)).filter((x) => x.role !== 'teacher' && x.id !== me)); } catch (e) { setError((e as Error).message); }
+  };
+  return (
+    <View style={{ gap: 6 }}>
+      <Pressable onPress={toggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={[styles.row, { minHeight: 36 }]}>
+        <Ionicons name={open ? 'chevron-down' : 'chevron-forward'} size={15} color={c.accent} />
+        <Text style={{ color: c.accent, fontWeight: '700', fontSize: 13.5 }}>{people ? tx('Classmates ({n})', { n: people.length }) : tx('Classmates')}</Text>
+      </Pressable>
+      {open && !!error && <Text style={{ color: c.err, fontSize: 12.5 }}>{error}</Text>}
+      {open && !people && !error && <ActivityIndicator color={c.accent} />}
+      {open && people && !people.length && <Text style={{ color: c.muted, fontSize: 12.5 }}>{tx('No one else has joined yet.')}</Text>}
+      {open && people && (
+        <View style={[styles.row, { flexWrap: 'wrap' }]}>
+          {people.map((x) => {
+            const n = x.full_name || x.username || tx('Student');
+            return (
+              <Pressable key={x.id} onPress={() => openPerson(x.id, n)} accessibilityRole="button" accessibilityLabel={tx('See {name}\'s profile', { name: n })}
+                style={[styles.chip, styles.row, { borderColor: c.line2, backgroundColor: c.panel, paddingLeft: 4, gap: 6 }]}>
+                <ProfileAvatar url={x.avatar_url} name={n} size={28} />
+                <Text style={{ color: c.text, fontWeight: '600' }}>{n}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -307,9 +357,13 @@ function ClassView({ c, cls, onNew, onAssign, onSettings }: { c: Palette; cls: C
       {data && !n && <Text style={{ color: c.text2 }}>{tx('No students yet. Give them the code {code}.', { code: cls.join_code ?? '' })}</Text>}
       {data?.members.map((m) => (
         <View key={m.student_id} style={[styles.card, styles.row, { borderColor: c.line, backgroundColor: c.panel }]}>
-          <ProfileAvatar url={m.avatar_url} name={m.name} size={36} />
+          <Pressable onPress={() => openPerson(m.student_id, m.name)} accessibilityRole="button" accessibilityLabel={tx('See {name}\'s profile', { name: m.name })}>
+            <ProfileAvatar url={m.avatar_url} name={m.name} size={36} />
+          </Pressable>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: c.text, fontWeight: '600' }}>{m.name}</Text>
+            <Pressable onPress={() => openPerson(m.student_id, m.name)} accessibilityRole="link" hitSlop={4}>
+              <Text style={{ color: c.text, fontWeight: '600' }}>{m.name}</Text>
+            </Pressable>
             {!!m.email && <Text style={{ color: c.muted, fontSize: 12.5 }}>{m.email}</Text>}
             {!!m.bio && <Text style={{ color: c.text2, fontSize: 12.5 }} numberOfLines={2}>{m.bio}</Text>}
             {!!(m.avatar_url || m.bio) && <ReportButton kind="profile" content={`student ${m.student_id}: ${m.name}\n${m.bio ?? ''}\n${m.avatar_url ?? ''}`} />}
@@ -577,7 +631,9 @@ function Results({ c, cls, a, members, onDeleted, onEdit }: { c: Palette; cls: C
         return (
           <View key={m.student_id} style={[styles.card, { borderColor: c.line, backgroundColor: c.panel, gap: 6 }]}>
             <View style={styles.row}>
-              <Text style={{ color: c.text, fontWeight: '700', flex: 1 }}>{m.name}</Text>
+              <Pressable onPress={() => openPerson(m.student_id, m.name)} accessibilityRole="link" accessibilityLabel={tx('See {name}\'s profile', { name: m.name })} hitSlop={6} style={{ flex: 1 }}>
+                <Text style={{ color: c.text, fontWeight: '700', textDecorationLine: 'underline' }}>{m.name}</Text>
+              </Pressable>
               {s?.out_of ? <Text style={{ color: c.text, fontWeight: '700' }}>{+(s.score ?? 0)}/{+s.out_of}</Text> : null}
             </View>
             <View style={styles.row}>

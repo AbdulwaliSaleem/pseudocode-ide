@@ -69,6 +69,16 @@ export async function newJoinCode(classId: string): Promise<string> {
 export async function updateAssignment(id: string, patch: { title?: string; question?: string; starter?: string; mark_scheme?: MarkPoint[]; due_at?: string | null }) {
   check(await (await sb()).from('assignments').update(patch).eq('id', id));
 }
+/** Public fields only (never email): what classmates and teachers see of each other (migration 007, section 4). */
+export type PublicProfile = { id: string; full_name: string | null; username: string | null; avatar_url: string | null; bio: string | null; role: 'student' | 'teacher'; joined?: string; classes?: string[] };
+/** The people in a class, teacher first. For its teacher or anyone in it. */
+export async function classPeople(classId: string): Promise<PublicProfile[]> {
+  return (check(await (await sb()).rpc('class_people', { p_class: classId })) as PublicProfile[]) ?? [];
+}
+/** One person's public profile and the classes you share, or null when you share no class with them. */
+export async function publicProfile(userId: string): Promise<PublicProfile | null> {
+  return (check(await (await sb()).rpc('public_profile', { p_user: userId })) as PublicProfile | null) ?? null;
+}
 export async function submissionsFor(assignmentId: string): Promise<Submission[]> {
   return check(await (await sb()).from('submissions').select('student_id, code, passed, total, score, out_of, updated_at').eq('assignment_id', assignmentId)) as Submission[];
 }

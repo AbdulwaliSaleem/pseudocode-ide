@@ -3112,6 +3112,7 @@
     const ITEMS = [
       { icon: "👤", title: "Edit profile", body: "Add a profile picture and a short bio, and change your name or username. Open the person button, then Edit profile at the bottom.", go: () => Classroom.open("profile") },
       { icon: "🗂️", title: "Close several tabs at once", body: "File → Close several tabs… lets you tick programs and delete them together. Undo brings them back.", go: () => { seenNew("closeMany"); openCloseMany(); } },
+      { icon: "👥", title: "See your classmates", body: "In My classes, open Classmates under a class, or tap your teacher's name, to see their profile. Teachers can tap a student's name in any list.", go: () => Classroom.open() },
       { icon: "⚙️", title: "Class settings (teachers)", body: "Open a class and press Class settings to rename it, add a description, make a new join code or archive it. Tasks can now be edited after you set them, or copied to another class.", go: () => Classroom.open() },
       { icon: "✨", title: "Tasks written by AI (teachers)", body: "When you set a class a new task, tap Write it with AI. Pick a topic and size, add your own idea if you like, and the buddy writes the question, starter code, checked tests and a mark scheme.", go: () => Classroom.open() },
       { icon: "📝", title: "Mark an exam (teachers)", body: "Add a school exam's questions and a student's answers, typed or as photos or PDFs. The buddy marks every part, with your mark scheme or its own.", go: () => Classroom.open("exam") },

@@ -118,6 +118,7 @@
     if (!user) { closeModal(); showGate("login"); return; }
     if (view === "recover") return renderRecover();
     if (view === "profile") return renderProfile();
+    if (view === "person") return renderPerson();
     if (view === "exam" && isTeacher()) return renderExam();
     if (isTeacher()) {
       if (view === "class") return renderClass();
@@ -395,7 +396,7 @@
           <div><div class="cl-name">${esc(x.title)}</div><div class="cl-meta">${x.tests.length} tests${x.mark_scheme.length ? " · mark scheme" : ""}${x.due_at ? " · due " + esc(when(x.due_at)) : ""}</div></div>
           <span class="cl-pill">${(x.submissions[0] || {}).count || 0} / ${n} handed in</span></button>`).join("") : '<div class="cl-empty"><p>No tasks yet. Open a question and its tests in the editor, then press <b>New task</b>.</p></div>'}</div></section>
       <section><div class="cl-h">Students (${n})</div>
-        <div class="cl-people">${n ? m.data.map((s) => `<div class="cl-person"><span class="acc-av s">${esc(initials(s.profiles && s.profiles.full_name))}</span><div><div>${esc((s.profiles && s.profiles.full_name) || "Student")}</div><small>${esc(s.profiles && s.profiles.email)}</small></div>
+        <div class="cl-people">${n ? m.data.map((s) => `<div class="cl-person"><span class="acc-av s">${esc(initials(s.profiles && s.profiles.full_name))}</span><div><div><button class="cl-link cl-person-link" data-person="${s.student_id}">${esc((s.profiles && s.profiles.full_name) || "Student")}</button></div><small>${esc(s.profiles && s.profiles.email)}</small></div>
           <button class="cl-link danger" data-remove="${s.student_id}" title="Remove from class">Remove</button></div>`).join("") : `<div class="cl-empty"><p>No students yet. Give them the code <b>${esc(c.join_code)}</b>.</p></div>`}</div></section>
     </div><div class="cl-foot"><span></span><button class="cl-link" data-go="classedit">Class settings</button></div>`;
   }
@@ -534,7 +535,7 @@
       return `<span class="cl-st ${all ? "ok" : s.passed ? "part" : "bad"}">${s.total ? `${s.passed}/${s.total} tests` : "Handed in"}</span>`;
     };
     $("#classBody").innerHTML = `<div class="cl-table-wrap"><table class="cl-table"><thead><tr><th>Student</th><th>Tests</th><th>Mark</th><th>Handed in</th><th></th></tr></thead><tbody>
-      ${ctx.members.map((m) => { const s = by.get(m.student_id); return `<tr><td>${esc((m.profiles && m.profiles.full_name) || "Student")}</td><td>${cell(s)}</td><td>${s && s.out_of ? `${+s.score}/${+s.out_of}` : "–"}</td><td>${s ? esc(when(s.updated_at)) : "–"}</td>
+      ${ctx.members.map((m) => { const s = by.get(m.student_id); return `<tr><td><button class="cl-link cl-person-link" data-person="${m.student_id}">${esc((m.profiles && m.profiles.full_name) || "Student")}</button></td><td>${cell(s)}</td><td>${s && s.out_of ? `${+s.score}/${+s.out_of}` : "–"}</td><td>${s ? esc(when(s.updated_at)) : "–"}</td>
         <td>${s ? `<button class="cl-link" data-code="${m.student_id}">Open code</button>` : ""}</td></tr>`; }).join("") || '<tr><td colspan="5" class="cl-empty">No students in this class yet.</td></tr>'}
     </tbody></table></div>
     <div class="cl-actions cl-task-tools"><button class="btn sm" data-act="edittask">✎ Edit task</button>
@@ -564,12 +565,43 @@
       <div id="clMsg"></div>
       ${classes.length ? classes.map((c) => {
         const list = asg.filter((a) => a.class_id === c.id);
-        return `<section class="cl-class"><div class="cl-h">${esc(c.name)}<small>${esc(c.profiles && c.profiles.full_name ? "with " + c.profiles.full_name : "")}</small><button class="cl-link danger" data-leave="${c.id}">Leave</button></div>
-          ${c.description ? `<p class="cl-desc">${esc(c.description)}</p>` : ""}<div class="cl-list">${list.length ? list.map((a) => { const s = mine.get(a.id); const late = a.due_at && !s && new Date(a.due_at) < new Date();
+        return `<section class="cl-class"><div class="cl-h">${esc(c.name)}<small>${c.profiles && c.profiles.full_name ? `with <button class="cl-link cl-person-link" data-person="${c.teacher_id}">${esc(c.profiles.full_name)}</button>` : ""}</small><button class="cl-link danger" data-leave="${c.id}">Leave</button></div>
+          ${c.description ? `<p class="cl-desc">${esc(c.description)}</p>` : ""}<details class="cl-mates" data-mates="${c.id}"><summary>Classmates</summary><div class="cl-mates-list"><div class="spinner"></div></div></details><div class="cl-list">${list.length ? list.map((a) => { const s = mine.get(a.id); const late = a.due_at && !s && new Date(a.due_at) < new Date();
             return `<div class="cl-card static"><div><div class="cl-name">${esc(a.title)}</div><div class="cl-meta">${a.tests.length} tests${a.due_at ? ` · due ${esc(when(a.due_at))}` : ""}</div></div>
               <span class="cl-st ${s ? (s.total && s.passed === s.total ? "ok" : "part") : late ? "bad" : "none"}">${s ? `Handed in${s.total ? ` · ${s.passed}/${s.total} tests` : ""}${s.out_of ? ` · ${+s.score}/${+s.out_of}` : ""}` : late ? "Late" : "To do"}</span>
               <button class="btn sm" data-start="${a.id}">${s ? "Open again" : "Start"}</button></div>`; }).join("") : '<div class="cl-empty"><p>No tasks yet.</p></div>'}</div></section>`;
       }).join("") : '<div class="cl-empty"><p>You haven\'t joined a class yet. Ask your teacher for the class code.</p></div>'}${footer()}`;
+    // Classmates load when the list is opened (class_people(), migration 007): public fields only, never email.
+    $$("details.cl-mates").forEach((d) => d.addEventListener("toggle", async () => {
+      if (!d.open || d.dataset.loaded) return;
+      d.dataset.loaded = "1";
+      const box = d.querySelector(".cl-mates-list");
+      const { data, error } = await sb.rpc("class_people", { p_class: d.dataset.mates });
+      if (error) { box.innerHTML = `<p class="cl-desc">${esc(error.message)}</p>`; return; }
+      const mates = (data || []).filter((x) => x.role !== "teacher" && x.id !== user.id);
+      d.querySelector("summary").textContent = `Classmates (${mates.length})`;
+      box.innerHTML = mates.length ? mates.map((x) => `<button class="cl-mate" data-person="${x.id}">${avatarHtml(x)}<span>${esc(x.full_name || x.username || "Student")}</span></button>`).join("")
+        : '<p class="cl-desc">No one else has joined yet.</p>';
+    }));
+  }
+  // Someone else's public profile: picture, name, username, bio, role and the classes you share (public_profile(),
+  // migration 007). Only people you share a class with; never their email. Report goes to the owner (feedback table).
+  async function renderPerson() {
+    const back = ctx.personBack || "home";
+    setHead("Profile", "", back);
+    const { data: p, error } = await sb.rpc("public_profile", { p_user: ctx.person });
+    if (error) return fail(error);
+    if (!p) { $("#classBody").innerHTML = '<div class="cl-empty"><p>You can only see the profiles of people in your classes.</p></div>'; return; }
+    const name = p.full_name || p.username || "Student", mine = p.id === user.id;
+    setHead(name, p.role === "teacher" ? "Teacher" : "Student", back);
+    $("#classBody").innerHTML = `<div class="cl-profile-view">
+      ${avatarHtml(p, true)}
+      <div class="cl-pv-name">${esc(name)}</div>${p.username ? `<div class="cl-meta">@${esc(p.username)}</div>` : ""}
+      <section class="cl-set"><div class="cl-h">Bio</div><p>${p.bio ? esc(p.bio) : '<span class="cl-meta">No bio yet.</span>'}</p></section>
+      ${(p.classes || []).length ? `<section class="cl-set"><div class="cl-h">${mine ? "Your classes" : "Classes you share"}</div><p>${p.classes.map(esc).join(" · ")}</p></section>` : ""}
+      ${mine ? "" : `<div class="cl-report"><select id="clReportWhy" aria-label="Why are you reporting this profile?"><option>Inappropriate picture</option><option>Offensive bio or name</option><option>Something else</option></select><button class="cl-link danger" data-act="reportperson">⚑ Report this profile</button><span id="clMsg"></span></div>`}
+    </div>`;
+    ctx.personData = p;
   }
   function startTask(a) {
     const tabId = host.openTask({ title: a.title, question: a.question, starter: a.starter, tests: a.tests });
@@ -624,6 +656,7 @@
     if (d.class) { ctx.cls = ctx.classes.find((c) => c.id === d.class); view = "class"; render(); return; }
     if (d.assign) { ctx.assign = ctx.assignments.find((a) => a.id === d.assign); view = "assign"; render(); return; }
     if (d.start) { startTask(ctx.asg.get(d.start)); return; }
+    if (d.person) { if (view !== "person") ctx.personBack = view; ctx.person = d.person; view = "person"; render(); return; }
     if (d.code) {
       const s = ctx.subs.get(d.code), m = ctx.members.find((x) => x.student_id === d.code);
       const who = ((m && m.profiles && m.profiles.full_name) || "student").replace(/[^\w]+/g, "-").toLowerCase();
@@ -686,6 +719,16 @@
       case "examnew": ctx.exam = null; ctx.examText = null; ctx.examResult = null; render(); break;
       case "newtask": ctx.aiTask = null; ctx.edit = null; view = "new"; render(); break;
       case "edittask": ctx.edit = ctx.assign; view = "new"; render(); break;
+      case "reportperson": {
+        const p = ctx.personData, why = $("#clReportWhy").value;
+        busy = true;
+        const { error } = await sb.from("feedback").insert({ user_id: user.id, platform: "web", app_version: "web",
+          message: `[Report: profile] ${why}\n\n${p.role} ${p.id}: ${p.full_name || ""} @${p.username || ""}\n${p.bio || ""}\n${p.avatar_url || ""}`.slice(0, 4000) });
+        busy = false;
+        if (error) { msg("Couldn't send it. Please try again in a moment.", true); return; }
+        t.closest(".cl-report").innerHTML = '<span class="cl-meta">Reported. Thank you, we will look at it.</span>';
+        break;
+      }
       case "copytask": {
         const to = $("#clCopyTo").value, a = ctx.assign;
         busy = true;

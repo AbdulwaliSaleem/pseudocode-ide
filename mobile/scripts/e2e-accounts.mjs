@@ -53,6 +53,16 @@ async function open(role) {
   await p.getByText('My classes', { exact: true }).click(); await p.waitForTimeout(1500);
   check('student sees the class and its task', /Year 10 CS/.test(await body()) && /Double it/.test(await body()));
   check('student sees the class description but not archived classes', /Bring your notes on Monday/.test(await body()) && !/Old Year 9/.test(await body()));
+  // Classmates and their profiles (migration 007 section 4)
+  db.profiles.push({ id: 's-2', full_name: 'Sara Malik', email: 'sara@x.com', role: 'student', username: 'sara.m', bio: 'I like sorting algorithms' });
+  db.class_members.push({ class_id: 'c-1', student_id: 's-2', joined_at: '2026-01-04' });
+  await p.getByRole('button', { name: 'Classmates' }).click(); await p.waitForTimeout(1200);
+  check('a student sees their classmates (not themselves)', /Classmates \(1\)/.test(await body()) && (await p.getByRole('button', { name: "See Sara Malik's profile" }).count()) === 1);
+  await p.getByRole('button', { name: "See Sara Malik's profile" }).click(); await p.waitForTimeout(1500);
+  check('a classmate’s profile shows their bio and shared class but no email', /I like sorting algorithms/.test(await body()) && /@sara\.m/.test(await body()) && /Classes you share/.test(await body()) && !/sara@x\.com/.test(await body()));
+  if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/app-person.png` });
+  check('a classmate’s profile can be reported', (await p.getByRole('button', { name: 'Report this profile' }).count()) === 1);
+  await p.goBack(); await p.waitForTimeout(1500);
   await p.getByRole('button', { name: 'Start' }).click(); await p.waitForTimeout(1200);
   await p.getByLabel('Code editor').fill('DECLARE N : INTEGER\nINPUT N\nOUTPUT N * 2\n'); await p.waitForTimeout(400);
   await p.getByLabel(/^Practice question:/).click(); await p.waitForTimeout(800);
@@ -102,6 +112,9 @@ async function open(role) {
   await p.getByText('Offensive bio or name', { exact: true }).click(); await p.waitForTimeout(1200);
   check('reporting a profile saves it for the owner', db.feedback.some((f) => /^\[Report: profile\] Offensive bio/.test(f.message) && /s-1/.test(f.message)));
   await p.getByText('Double it').click(); await p.waitForTimeout(1500);
+  await p.getByRole('link', { name: "See Ali Raza's profile" }).click(); await p.waitForTimeout(1500);
+  check('a teacher opens a student’s profile from the results', /Loves loops/.test(await body()) && /Year 10 CS/.test(await body()) && !/s@x\.com/.test(await body()));
+  await p.goBack(); await p.waitForTimeout(1500);
   check('teacher sees each student’s test results', /Ali Raza/.test(await body()) && /1\/2 tests/.test(await body()));
   // Mark an exam (api/buddy.js mode "exam", faked here)
   let examBody = null;

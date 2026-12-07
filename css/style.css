@@ -1111,6 +1111,17 @@ table.trace tr.err td { background: var(--err-soft); }
 .split-toggle.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 @media (max-width: 860px) { #btnSplit, [data-action="split"] { display: none !important; } }
 
+/* ------------------------------------------------- write a class task with AI */
+.cl-ai { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--accent) 6%, transparent); margin-top: 8px; }
+.cl-ai-head { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--text); }
+.cl-ai-head span { color: var(--text-2); font-size: 12.5px; line-height: 1.45; }
+.cl-ai-row { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
+.cl-f select { height: 36px; border-radius: 9px; border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text); padding: 0 8px; font: inherit; font-size: 13px; }
+#clAiMsg.err { color: var(--err); }
+details.cl-note summary { cursor: pointer; font-weight: 600; }
+details.cl-note pre { margin: 8px 0 0; white-space: pre-wrap; font-family: var(--font-mono); font-size: 12px; }
+@media (max-width: 560px) { .cl-ai-row { grid-template-columns: 1fr; } }
+
 /* ------------------------------------------------- what's new, NEW labels */
 .new-pill { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 9.5px; font-weight: 800; letter-spacing: .4px;
   color: var(--on-accent, #fff); background: var(--accent); vertical-align: 1px; }

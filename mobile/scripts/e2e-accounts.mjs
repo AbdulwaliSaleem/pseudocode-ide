@@ -123,7 +123,30 @@ async function open(role) {
   await p.getByText('Wrong or misleading', { exact: true }).click(); await p.waitForTimeout(1200);
   check('AI marking can be reported from the result', db.feedback.some((f) => /^\[Report: AI answer\] Wrong or misleading/.test(f.message) && /Mock Paper 2/.test(f.message)) && /Reported\. Thank you/.test(await body()));
   if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/app-exam.png` });
+  // New task, written by the buddy (api/buddy.js mode "practice" with the teacher's brief, faked here)
+  await p.unroute('**/api/buddy');
+  let taskBody = null;
+  await p.route('**/api/buddy', async (r) => {
+    taskBody = JSON.parse(r.request().postData() || '{}');
+    await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ task: { title: 'Canteen prices', marks: 5, question: 'Input a price and output it doubled.', starter: '// canteen\n',
+      solution: 'DECLARE N : INTEGER\nINPUT N\nOUTPUT N * 2', tests: [{ name: 'Seven', input: '7', expected: 'wrong' }, { name: 'Zero', input: '0', expected: '' }], markScheme: [{ point: 'Inputs the price', marks: 2 }, { point: 'Outputs it doubled', marks: 3 }] } }) });
+  });
+  await p.goto('http://localhost:5812/classes'); await p.waitForTimeout(2500);
+  await p.getByText('Year 10 CS').click(); await p.waitForTimeout(1500);
+  await p.getByRole('button', { name: 'New task' }).click(); await p.waitForTimeout(1000);
+  check('New task offers Write it with AI', /Write it with AI/.test(await body()));
+  await p.getByRole('radio', { name: '1D arrays' }).click();
+  await p.getByLabel('Your idea (optional)').fill('a school canteen');
+  await p.getByRole('button', { name: 'Write the task' }).click(); await p.waitForTimeout(2500);
+  check('the task request carries the topic and the teacher’s idea', taskBody?.mode === 'practice' && taskBody.topic === 'arrays' && taskBody.brief === 'a school canteen');
+  check('the AI task fills the form', (await p.getByLabel('Title').inputValue()) === 'Canteen prices' && /\[3\] Outputs it doubled/.test(await p.getByLabel('Mark scheme').inputValue()));
+  check('the AI tests are checked by running the model answer', /The 2 tests the buddy wrote will be used\. Their expected outputs were checked/.test(await body()));
+  if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/app-ai-task.png` });
+  await p.getByRole('button', { name: 'Set the task' }).click(); await p.waitForTimeout(2000);
+  const made = db.assignments.find((a) => a.title === 'Canteen prices');
+  check('the AI task is set with the checked expected outputs', !!made && made.tests[0].expected.trim() === '14' && made.tests[1].expected.trim() === '0' && made.mark_scheme.length === 2);
   check('no page errors (teacher)', errors.length === 0);
+  if (errors.length) console.log(errors.join('\n'));
   await ctx.close();
 }
 

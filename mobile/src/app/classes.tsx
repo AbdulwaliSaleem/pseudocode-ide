@@ -14,14 +14,17 @@ import {
   classDetail, createAssignment, createClass, deleteAssignment, deleteClass, joinClass, leaveClass, removeStudent,
   studentHome, submissionsFor, teacherClasses, when, type Assignment, type ClassRow, type Member, type Submission,
 } from '@/classes/api';
-import { Button, READABLE } from '@/components/ui';
+import { Button, READABLE, Segmented } from '@/components/ui';
 import { NewPill } from '@/components/WhatsNew';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { ReportButton } from '@/components/ReportButton';
 import { cancelAllDueReminders, syncDueReminders } from '@/lib/reminders';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { goToCode } from '@/nav/pendingLine';
-import { slugName } from '@/practice/types';
+import { requestTask } from '@/practice/api';
+import { PRACTICE_TOPICS, slugName } from '@/practice/types';
+import { useEngine } from '@/engine/EngineProvider';
+import { runCase, splitInput } from '@/engine/runCase';
 import { useAuth } from '@/state/AuthProvider';
 import { usePrograms } from '@/state/ProgramsProvider';
 import { useSettings } from '@/state/SettingsProvider';
@@ -311,9 +314,19 @@ const parseScheme = (text: string) => text.split('\n').map((l) => l.trim()).filt
 
 function NewTask({ c, cls, onDone }: { c: Palette; cls: ClassRow; onDone: () => void }) {
   const tx = useT();
-  const { current } = usePrograms();
+  const { current, files } = usePrograms();
+  const engine = useEngine();
+  const { settings } = useSettings();
   const task = current?.task;
-  const tests = (current?.tests ?? []).map((t) => ({ name: t.name, input: t.input, expected: t.expected }));
+  const own = (current?.tests ?? []).map((t) => ({ name: t.name, input: t.input, expected: t.expected }));
+  const [ai, setAi] = useState<{ tests: { name: string; input: string; expected: string }[]; checked: boolean; solution: string } | null>(null);
+  const [aiTopic, setAiTopic] = useState('mixed');
+  const [aiSize, setAiSize] = useState<'short' | 'long'>('short');
+  const [brief, setBrief] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiMsg, setAiMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const [showAns, setShowAns] = useState(false);
+  const tests = ai ? ai.tests : own;
   const [title, setTitle] = useState(task?.title ?? (current?.name ?? '').replace(/\.pseudo$/, ''));
   const [question, setQuestion] = useState(task?.question ?? '');
   const [starter, setStarter] = useState(task?.starter ?? '// Write your answer here\n');
@@ -322,6 +335,32 @@ function NewTask({ c, cls, onDone }: { c: Palette; cls: ClassRow; onDone: () => 
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const box = [styles.box, { color: c.text, borderColor: c.line2, backgroundColor: c.panel }];
+
+  /** The buddy writes the task (api/buddy.js mode "practice" with the teacher's brief), then the model answer is run to get exact expected outputs. */
+  const writeWithAi = async () => {
+    setAiBusy(true); setAiMsg(null);
+    try {
+      const t = await requestTask({ mode: 'practice', topic: aiTopic, size: aiSize, brief: brief.trim() || undefined });
+      let checked = !!t.solution;
+      const made: { name: string; input: string; expected: string }[] = [];
+      for (const x of t.tests ?? []) {
+        let expected = x.expected || '';
+        if (t.solution) {
+          const m = await runCase(engine, { code: t.solution, stdin: splitInput(x.input), files, strict: settings.strict, ms: 5000 });
+          if (m.ok && !m.tle) expected = m.out; else checked = false;
+        }
+        made.push({ name: x.name, input: x.input, expected });
+      }
+      setTitle(t.title || title);
+      setQuestion(t.question || '');
+      setStarter(t.starter || '// Write your answer here\n');
+      setMs((t.markScheme ?? []).map((p) => `[${p.marks}] ${p.point}`).join('\n'));
+      setAi({ tests: made, checked, solution: t.solution || '' });
+      setShowAns(false);
+      setAiMsg({ text: tx('Done. Read it through and change anything you like before you set it.'), ok: true });
+    } catch (e) { setAiMsg({ text: (e as Error).message, ok: false }); }
+    setAiBusy(false);
+  };
 
   const save = async () => {
     if (!title.trim()) { setMsg(tx('Give the task a title.')); return; }
@@ -338,6 +377,40 @@ function NewTask({ c, cls, onDone }: { c: Palette; cls: ClassRow; onDone: () => 
   return (
     <Wrap c={c} refreshing={false} onRefresh={() => {}}>
       <Text style={{ color: c.text2, lineHeight: 20 }}>{tx('Students get the question, the starter code and the tests. With a mark scheme, the AI also marks their answer.')}</Text>
+      <View style={[styles.aiCard, { borderColor: c.accent, backgroundColor: c.accentSoft }]}>
+        <View style={styles.row}>
+          <Ionicons name="sparkles" size={18} color={c.accent} />
+          <Text accessibilityRole="header" style={{ color: c.text, fontWeight: '800', fontSize: 16, flex: 1 }}>{tx('Write it with AI')}</Text>
+          <NewPill />
+        </View>
+        <Text style={{ color: c.text2, lineHeight: 20 }}>{tx('Pick a topic and the buddy writes the question, starter code, tests and a mark scheme, like a practice question. You can change everything before you set it.')}</Text>
+        <Text style={[styles.label, { color: c.text2 }]}>{tx('Topic')}</Text>
+        <View style={[styles.row, { flexWrap: 'wrap' }]}>
+          {PRACTICE_TOPICS.map(([v, l]) => {
+            const on = v === aiTopic;
+            return (
+              <Pressable key={v} onPress={() => setAiTopic(v)} accessibilityRole="radio" accessibilityState={{ selected: on }}
+                style={[styles.chip, { borderColor: on ? c.accent : c.line2, backgroundColor: c.panel }]}>
+                <Text style={{ color: on ? c.accent : c.text, fontWeight: on ? '700' : '500' }}>{l}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={[styles.label, { color: c.text2 }]}>{tx('Size')}</Text>
+        <Segmented value={aiSize} onChange={setAiSize} options={[{ value: 'short', label: tx('Short (4–6 marks)') }, { value: 'long', label: tx('Long (15 marks)') }]} />
+        <Text style={[styles.label, { color: c.text2 }]}>{tx('Your idea (optional)')}</Text>
+        <TextInput value={brief} onChangeText={setBrief} multiline maxLength={500} textAlignVertical="top" style={[box, { minHeight: 60 }]} accessibilityLabel={tx('Your idea (optional)')}
+          placeholder={tx('For example: a school canteen, use a 1D array of prices')} placeholderTextColor={c.muted} />
+        {!!aiMsg && <Text style={{ color: aiMsg.ok ? c.text : c.err, fontWeight: '600' }} accessibilityLiveRegion="polite">{aiMsg.text}</Text>}
+        <Button label={ai ? tx('Write another one') : tx('Write the task')} kind="accent" busy={aiBusy} onPress={writeWithAi} />
+        {!!ai?.solution && (
+          <Pressable onPress={() => setShowAns((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: showAns }} style={styles.row}>
+            <Ionicons name={showAns ? 'chevron-down' : 'chevron-forward'} size={16} color={c.accent} />
+            <Text style={{ color: c.accent, fontWeight: '700' }}>{tx('Model answer (only you see this)')}</Text>
+          </Pressable>
+        )}
+        {!!ai?.solution && showAns && <Text selectable style={[box, { fontFamily: MONO, fontSize: 13 }]}>{ai.solution}</Text>}
+      </View>
       <Text style={[styles.label, { color: c.text2 }]}>{tx('Title')}</Text>
       <TextInput value={title} onChangeText={setTitle} maxLength={120} style={[box, { minHeight: 44 }]} accessibilityLabel={tx('Title')} />
       <Text style={[styles.label, { color: c.text2 }]}>{tx('Question (Markdown)')}</Text>
@@ -348,7 +421,8 @@ function NewTask({ c, cls, onDone }: { c: Palette; cls: ClassRow; onDone: () => 
         style={[box, { minHeight: 80, fontFamily: MONO }]} accessibilityLabel={tx('Starter code')} />
       <Text style={[styles.label, { color: c.text2 }]}>{tx('Tests')}</Text>
       <Text style={{ color: c.text, lineHeight: 20 }}>
-        {tests.length ? `The ${tests.length} tests of ${current?.name} will be used (${tests.map((t) => t.name).join(', ')}).` : `${current?.name ?? 'The open program'} has no tests, so this task will have none. Add tests from ⋯ → Tests first if you want answers checked automatically.`}
+        {ai ? (ai.tests.length ? tx('The {n} tests the buddy wrote will be used.', { n: ai.tests.length }) + ' ' + (ai.checked ? tx('Their expected outputs were checked by running the model answer.') : tx('Some expected outputs could not be checked, so look at them in the results before marking.')) : tx('The buddy wrote no tests for this one.'))
+          : tests.length ? `The ${tests.length} tests of ${current?.name} will be used (${tests.map((t) => t.name).join(', ')}).` : `${current?.name ?? 'The open program'} has no tests, so this task will have none. Add tests from ⋯ → Tests first if you want answers checked automatically.`}
       </Text>
       <Text style={[styles.label, { color: c.text2 }]}>{tx('Mark scheme (optional, one point per line, marks in brackets)')}</Text>
       <TextInput value={ms} onChangeText={setMs} multiline maxLength={10000} textAlignVertical="top" style={[box, { minHeight: 100 }]} accessibilityLabel={tx('Mark scheme')}
@@ -429,5 +503,6 @@ const styles = StyleSheet.create({
   h: { fontSize: 16, fontWeight: '800' },
   label: { fontSize: 12.5, fontWeight: '600' },
   box: { borderWidth: 1, borderRadius: 10, padding: 10, fontSize: 14.5 },
+  aiCard: { borderWidth: 1.5, borderRadius: 14, padding: 12, gap: 8 },
   chip: { borderWidth: 1, borderRadius: 18, paddingHorizontal: 12, minHeight: 38, justifyContent: 'center' },
 });

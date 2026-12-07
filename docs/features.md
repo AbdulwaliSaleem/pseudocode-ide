@@ -96,6 +96,12 @@ question in the split.
   last name, username, email, country, Student or Teacher), **Skip**, and a light/dark switch.
 - **Teachers** create classes (with a join code) and set tasks: the question from the open Markdown tab, starter code,
   the current tests and an optional mark scheme. They see a results table and can open each student's answer.
+- **Write it with AI** (teachers, top of the New task form; `renderNew` + the `#clAiGo` handler in js/classroom.js, app
+  `NewTask` in `mobile/src/app/classes.tsx`): pick a topic and a size (the same list as practice questions) and
+  optionally type an idea ("a school canteen"). `api/buddy.js` mode `practice` writes the task, with the idea passed as
+  `brief`. The model answer is run on each test to set the exact expected output (website: host `expectedFrom` in
+  js/app.js; app: `runCase`), then the title, question, starter code and mark scheme fill the form for the teacher to
+  edit. The buddy's tests are used instead of the open program's, and the model answer shows only to the teacher.
 - **Students** join with a code, press **Start** on a task (the question opens in the split view), and **Hand in**.
   The code is run on the tests and marked by the AI when there is a mark scheme, then saved in `submissions`.
 - **Edit profile** (footer → Edit profile, `renderProfile`; app `mobile/src/app/profile.tsx` + `src/lib/profile.ts`):

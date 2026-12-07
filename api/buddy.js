@@ -101,6 +101,8 @@ function practicePrompt(body) {
     'ALSO include "markScheme": a list of marking points like a Cambridge mark scheme, each { "point": what earns the mark, "marks": 1 }.',
     `The marks in the mark scheme must add up to "marks" (${long ? "15" : "the question's mark total"}). For the 15-mark question, cover: input and validation, the main processing (loops, totals, arrays), correct use of selection, outputs with suitable messages, and good practice (meaningful names, comments).`,
     body.exam ? 'In exam mode "starter" must only contain a comment line saying where to write the answer, with no outline of the steps.' : "",
+    // A teacher setting a class task can describe what they want (Classroom → New task → Write it with AI).
+    clip(body.brief, 500).trim() ? `The teacher setting this as a class task asked for: "${clip(body.brief, 500).trim()}". Follow it as long as it fits the topic and the syllabus.` : "",
   ].join("\n");
 }
 

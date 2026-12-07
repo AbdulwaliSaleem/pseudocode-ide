@@ -2017,6 +2017,20 @@
       markCode: (task, code) => gradeAnswer({ heading: "Marked answer", title: task.title, question: task.question, markScheme: task.markScheme, code, tests: task.tests, solution: "",
         footer: "Marked by AI against your teacher's mark scheme. Your teacher has the final say." }),
       openCode(name, code) { openTab(name, code); renderTabs(); showOnMobile("code"); },
+      // An AI-written task's tests: run the model answer on each input so the expected output is exactly right.
+      async expectedFrom(solution, list) {
+        let checked = !!solution;
+        const out = [];
+        for (const t of list) {
+          let expected = t.expected || "";
+          if (solution) {
+            const m = await runCase(solution, t.input, 5000);
+            if (!m.tle && !m.error) expected = String(m.out); else checked = false;
+          }
+          out.push({ name: t.name, input: t.input, expected });
+        }
+        return { tests: out, checked };
+      },
       handedIn() { Badges.bump("handins"); },
       onUser: (uid, api) => Badges.switchUser(uid, api),
     });
@@ -3094,10 +3108,11 @@
   }
   window.PseudoNew = { isNew, seen: seenNew };
   const WhatsNew = (() => {
-    const ID = "2026-12";
+    const ID = "2026-12b";
     const ITEMS = [
       { icon: "👤", title: "Edit profile", body: "Add a profile picture and a short bio, and change your name or username. Open the person button, then Edit profile at the bottom.", go: () => Classroom.open("profile") },
       { icon: "🗂️", title: "Close several tabs at once", body: "File → Close several tabs… lets you tick programs and delete them together. Undo brings them back.", go: () => { seenNew("closeMany"); openCloseMany(); } },
+      { icon: "✨", title: "Tasks written by AI (teachers)", body: "When you set a class a new task, tap Write it with AI. Pick a topic and size, add your own idea if you like, and the buddy writes the question, starter code, checked tests and a mark scheme.", go: () => Classroom.open() },
       { icon: "📝", title: "Mark an exam (teachers)", body: "Add a school exam's questions and a student's answers, typed or as photos or PDFs. The buddy marks every part, with your mark scheme or its own.", go: () => Classroom.open("exam") },
       { icon: "📱", title: "In the phone app too", body: "The PseudoIDE app now asks whether + makes a pseudocode program or a Markdown note, and shows the same new features.", go: null },
     ];

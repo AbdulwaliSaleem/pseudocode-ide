@@ -6,6 +6,8 @@
 - Every push to `main` deploys automatically, usually within about a minute. Check that a change is live by fetching
   the changed file, for example `curl -s https://pseudocodecompiler.vercel.app/js/app.js | grep <something new>`.
 - There is no build command. Vercel serves the repo's static files, and the files in `api/` become serverless functions.
+- Phone app releases for Google Play: `.github/workflows/android-release.yml` (push the `android-release` branch)
+  builds an unsigned `.aab` onto the `release-build` branch; sign it with the upload key (mobile/docs/STORE-RELEASE.md).
 - `vercel.json` gives `api/buddy.js` up to 300 seconds, because marking a whole exam can be slow. To see why an AI call
   failed, open the deployment's **Logs** in Vercel and look for "Exam marking failed" or "Gemini stopped early".
 - `vercel.json` also serves `sw.js` with `Cache-Control: no-cache` (so a new service worker is picked up) and the

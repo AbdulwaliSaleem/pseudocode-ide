@@ -1,0 +1,63 @@
+# Builds the Google Play release of the phone app (mobile/) as an UNSIGNED .aab, for the owner to sign with the
+# upload key (which never goes to GitHub). Runs when the branch `android-release` is pushed, or by hand: Actions →
+# "Android release (unsigned)" → Run workflow. The version code comes from `expo.android.versionCode` in
+# mobile/app.json (1 for the first Play upload, then 2, 3, ...); bump it there before each new upload.
+#
+# The .aab is pushed to the branch `release-build` (a single commit, replaced each run) so it can be fetched with
+# git and signed locally: see mobile/docs/STORE-RELEASE.md → "Signed release without EAS".
+name: Android release (unsigned)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [android-release]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release
+  cancel-in-progress: true
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      SENTRY_DISABLE_AUTO_UPLOAD: "true"
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - name: Make the native Android project
+        run: npx expo prebuild --platform android --no-install
+      - name: Build without the debug signature (signed later with the upload key)
+        run: |
+          perl -0pi -e 's/(see https:\/\/reactnative\.dev\/docs\/signed-apk-android\.\n\s*)signingConfig signingConfigs\.debug/${1}signingConfig null/' android/app/build.gradle
+          grep -n "signingConfig" android/app/build.gradle
+          grep -q "signingConfig null" android/app/build.gradle
+      - name: Build the app bundle
+        working-directory: mobile/android
+        run: ./gradlew bundleRelease --no-daemon
+      - name: Push the bundle to the release-build branch
+        run: |
+          V=$(node -p "require('./app.json').expo.version")
+          VC=$(node -p "require('./app.json').expo.android.versionCode")
+          mkdir -p /tmp/rel && cp android/app/build/outputs/bundle/release/app-release.aab "/tmp/rel/PseudoIDE-${V}-vc${VC}-unsigned.aab"
+          printf 'Built from %s on %s, versionCode %s. Unsigned: sign it with the upload key before uploading to Play.\n' "$GITHUB_SHA" "$(date -u +%F)" "${VC}" > /tmp/rel/README.txt
+          cd /tmp/rel && git init -q -b release-build && git add . \
+            && git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -q -m "Unsigned release bundle (versionCode ${VC})" \
+            && git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" release-build

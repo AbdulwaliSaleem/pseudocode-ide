@@ -166,8 +166,10 @@ function convertPrompt() {
   ].join("\n");
 }
 
-async function callGemini(key, payload, timeoutMs, model = MODEL) {
+// `info`, when given, gets why a call failed or stopped early (for the Vercel logs and a clearer message).
+async function callGemini(key, payload, timeoutMs, model = MODEL, info = null) {
   const ctrl = new AbortController();
+  const t0 = Date.now();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
@@ -178,15 +180,22 @@ async function callGemini(key, payload, timeoutMs, model = MODEL) {
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
-      console.error("Gemini error", r.status, data && data.error && data.error.message);
+      console.error("Gemini error", model, r.status, data && data.error && data.error.message);
+      if (info) Object.assign(info, { status: r.status, error: data && data.error && data.error.message });
       return null;
     }
     const cand = data.candidates && data.candidates[0];
+    // Thinking models put their thoughts in parts marked `thought`; only the answer parts are wanted.
     const text = cand && cand.content && Array.isArray(cand.content.parts)
-      ? cand.content.parts.map((p) => p.text || "").join("").trim() : "";
+      ? cand.content.parts.filter((p) => !p.thought).map((p) => p.text || "").join("").trim() : "";
+    const finish = cand && cand.finishReason;
+    if (info) Object.assign(info, { finish, ms: Date.now() - t0, usage: data.usageMetadata });
+    if (finish && finish !== "STOP") console.error("Gemini stopped early", model, finish, Date.now() - t0, "ms", JSON.stringify(data.usageMetadata || {}));
+    if (!text && data.promptFeedback) console.error("Gemini blocked the prompt", model, JSON.stringify(data.promptFeedback));
     return text || null;
   } catch (e) {
-    console.error("Gemini request failed", e && e.message);
+    console.error("Gemini request failed", model, e && e.name === "AbortError" ? `timed out after ${Date.now() - t0} ms` : e && e.message);
+    if (info) Object.assign(info, { timeout: !!(e && e.name === "AbortError"), ms: Date.now() - t0 });
     return null;
   } finally {
     clearTimeout(timer);
@@ -297,13 +306,27 @@ module.exports = async function handler(req, res) {
     const payload = {
       systemInstruction: { parts: [{ text: examPrompt(hasScheme) }] },
       contents: [{ role: "user", parts }],
-      generationConfig: { maxOutputTokens: 12000, temperature: 0, responseMimeType: "application/json" },
+      // A whole exam needs room: on thinking models the thinking counts toward maxOutputTokens, and with the old
+      // 12,000 limit long exams were cut off half way through the JSON (2026-12-07).
+      generationConfig: { maxOutputTokens: 60000, responseMimeType: "application/json" },
     };
-    const t0 = Date.now();
-    let result = parseExam(await callGemini(key, payload, 54000, EXAM_MODEL));
-    // The stronger model failed quickly (not available, or busy): try the usual one in the time left.
-    if (!result && EXAM_MODEL !== MODEL && Date.now() - t0 < 15000) result = parseExam(await callGemini(key, payload, 40000, MODEL));
-    if (!result) return res.status(502).json({ error: "The AI could not mark this exam this time. Try again, or use fewer pages." });
+    // The function may run for 300 s (vercel.json). Give the stronger model most of it, and keep enough for the
+    // usual model when the first one fails.
+    const t0 = Date.now(), first = {}, second = {};
+    const raw = await callGemini(key, payload, 190000, EXAM_MODEL, first);
+    let result = parseExam(raw);
+    if (!result && raw) console.error("Exam JSON did not parse", raw.length, "chars, finish", first.finish);
+    const left = 285000 - (Date.now() - t0);
+    if (!result && EXAM_MODEL !== MODEL && left > 45000) result = parseExam(await callGemini(key, payload, left - 5000, MODEL, second));
+    if (!result) {
+      const why = [first, second].find((x) => x.timeout) ? "It took too long."
+        : [first, second].find((x) => x.finish === "MAX_TOKENS") ? "The exam was too long for one go."
+          : [first, second].find((x) => x.status === 429) ? "The AI is busy right now."
+            : [first, second].find((x) => x.finish === "SAFETY" || x.finish === "PROHIBITED_CONTENT") ? "The AI refused to read one of the files."
+              : "";
+      console.error("Exam marking failed", JSON.stringify({ first, second, files: all.length, bytes: all.reduce((a, f) => a + f.data.length, 0) }));
+      return res.status(502).json({ error: `The AI could not mark this exam this time. ${why ? why + " " : ""}Try again, or mark fewer questions or pages at a time.` });
+    }
     return res.status(200).json({ result: { ...result, scheme: hasScheme ? "given" : "written" } });
   }
 

@@ -3,6 +3,10 @@
 Newest first. Add a line for every change you push (date, then what changed for the user). Git history has the detail.
 
 ## 2026-12-07
+- Fixed: Mark an exam often failed with "The AI could not mark this exam this time" on real exams. The newer Gemini
+  models count their thinking toward the output limit, so a long exam ran out of room (or out of the 60 seconds) before
+  the answer was finished. It now has five times the room and up to 5 minutes (`vercel.json` maxDuration 300), falls
+  back to the other model when there is time, says why when it still fails, and logs the reason.
 - See other people's profiles. Tap a name in a task's results or a class's student list (teachers), or your teacher's
   name or a classmate (students, under **Classmates** in each class), to see their picture, username, bio and the
   classes you share. Never their email, and only people you share a class with. Each profile has a Report link. On the

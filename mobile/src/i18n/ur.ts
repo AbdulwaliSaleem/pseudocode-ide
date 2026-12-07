@@ -513,7 +513,7 @@ export const UR: Record<string, string> = {
   "Mark another": "ایک اور چیک کریں",
   "Mark it": "چیک کریں",
   "Marked with your mark scheme.": "آپ کی مارک اسکیم کے ساتھ چیک کیا گیا۔",
-  "Marking… this can take up to a minute.": "چیک ہو رہا ہے… اس میں ایک منٹ تک لگ سکتا ہے۔",
+  "Marking… a long exam can take a few minutes. Keep this screen open.": "چیک ہو رہا ہے… لمبے امتحان میں چند منٹ لگ سکتے ہیں۔ یہ اسکرین کھلی رکھیں۔",
   "No mark scheme was given, so the buddy wrote its own Cambridge-style one for each part.": "کوئی مارک اسکیم نہیں دی گئی، اس لیے بڈی نے ہر حصے کے لیے کیمبرج طرز کی اپنی اسکیم لکھی۔",
   "No mark scheme was given, so the buddy wrote one.": "کوئی مارک اسکیم نہیں دی گئی، اس لیے بڈی نے خود ایک لکھی۔",
   "Please enter your first name.": "براہ کرم اپنا پہلا نام لکھیں۔",

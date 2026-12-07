@@ -54,7 +54,7 @@ Notes for the form:
   and is deleted with the account. Teachers' Mark an exam photos and PDFs go to Gemini once and are not stored.
 - Photos and PDFs are only sent when the student adds one in Buddy → Use my question, to read the question with
   Google Gemini. They are not stored. The camera is used only when the student taps Take photo (Android CAMERA
-  permission, asked at that moment). Storage, media and microphone permissions are blocked in `app.json`.
+  permission, asked at that moment). Storage, media, microphone and "draw over other apps" (SYSTEM_ALERT_WINDOW, which the Expo template adds) permissions are blocked in `app.json`.
 - Reminders are local notifications scheduled on the phone (no push server, no push token). Android 13+ asks for
   POST_NOTIFICATIONS only when the student turns on the practice reminder or has a class task with a due date.
   RECEIVE_BOOT_COMPLETED keeps them after a restart. Nothing is collected for this.

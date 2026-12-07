@@ -3,6 +3,7 @@
 Newest first. Add a line for every change you push (date, then what changed for the user). Git history has the detail.
 
 ## 2026-12-07
+- Phone app: no longer asks for the "draw over other apps" permission (the Expo template added it; the app never used it).
 - Release 1.0.0 of the phone app for Google Play: `versionCode` 1 in `mobile/app.json`, a GitHub workflow that builds
   the unsigned release bundle (`android-release.yml`, signed afterwards with the upload key, see STORE-RELEASE.md), the
   privacy policy now says classmates can see each other's public profile, and the Data safety answers are updated.

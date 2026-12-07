@@ -108,7 +108,8 @@ in the same layout as the USACO IDE.
   Cambridge-style marking points itself.
 - **Accounts and classrooms.** The person button in the top bar signs you in (Supabase). Teachers create a class and
   share its join code, then set tasks: the question open in a Markdown tab, starter code, the tests in the Tests tab
-  and an optional mark scheme. Students join with the code, press **Start** on a task (the question opens beside their
+  and an optional mark scheme, or press **Write it with AI** to have the buddy write the whole task (question, starter
+  code, checked tests and mark scheme) from a topic and your own idea. Students join with the code, press **Start** on a task (the question opens beside their
   answer) and **Hand in**: their code is run on the tests, marked by the AI when there is a mark scheme, and saved.
   The teacher sees a table of every student's tests passed, mark and time handed in, and can open each answer.
 

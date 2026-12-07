@@ -2,6 +2,12 @@
 
 Newest first. Add a line for every change you push (date, then what changed for the user). Git history has the detail.
 
+## 2026-12-07
+- Teachers can have the buddy write a class task. New task now starts with **Write it with AI**: pick a topic and a
+  size like a practice question, add your own idea if you like, and the buddy writes the question, starter code, tests
+  (checked by running its model answer) and a mark scheme. Everything stays editable before you press Set the task, and
+  the model answer shows only to the teacher. On the website and in the phone app; What's new announces it.
+
 ## 2026-12-06
 - Phone app, for Google Play's rules: a **Report** link under every AI answer, practice question, marking and exam marking, and on other people's pictures and bios in Classes (which now show each person's picture and bio). Reports go to the owner. Crash reports switch on by putting the Sentry DSN in `mobile/app.json`. New store screenshots (debugger, flowchart, exam marking, tablet) and an updated store listing with reviewer login instructions.
 - Easier to find the new features. The welcome tours (phone app, and the website on phones) have three new pages: programs and notes, flowchart / debugger / tests / practice questions, and your account (profile, classes, Mark an exam). People who already used PseudoIDE get a one-time "What's new" with a "Show me" button for each feature (reopen it from Account → What's new in the app, or File → What's new on the website). Edit profile, Mark an exam and Close several tabs wear a small NEW label until first used, and tapping your picture on the app's Account tab opens Edit profile.

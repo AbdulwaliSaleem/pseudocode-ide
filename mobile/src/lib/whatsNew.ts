@@ -7,7 +7,7 @@
 import type Ionicons from '@expo/vector-icons/Ionicons';
 import type React from 'react';
 
-export const WHATS_NEW_ID = '2026-12';
+export const WHATS_NEW_ID = '2026-12b';
 
 /** Features that wear a small "New" label until they are opened once (settings.seenNew). */
 export const NEW_KEYS = ['editProfile', 'markExam'] as const;
@@ -27,5 +27,6 @@ export const ITEMS: WhatsNewItem[] = [
   { icon: 'person-circle-outline', title: 'Edit profile', body: 'Add a profile picture, a short bio, and change your name or username. Account tab → Edit profile.', href: '/profile', signedIn: true },
   { icon: 'document-text-outline', title: 'Programs or notes', body: 'Tap + to make a pseudocode program or a Markdown note for your revision.', href: '/programs' },
   { icon: 'checkmark-circle-outline', title: 'Delete several at once', body: 'On the Programs tab, tap the tick button or press and hold a program, then tick the ones to delete.', href: '/programs' },
+  { icon: 'sparkles-outline', title: 'Tasks written by AI', body: 'Teachers: when you set a class a new task, tap Write it with AI. Pick a topic and size, add your own idea, and the buddy writes the question, tests and mark scheme.', href: '/classes', teacherOnly: true },
   { icon: 'school-outline', title: 'Mark an exam', body: "Teachers: add a school exam's questions and a student's answers (photos are fine). The buddy marks every part, with your mark scheme or its own.", href: '/mark-exam', teacherOnly: true },
 ];

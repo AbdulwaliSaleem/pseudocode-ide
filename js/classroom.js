@@ -392,19 +392,57 @@
           <button class="cl-link danger" data-remove="${s.student_id}" title="Remove from class">Remove</button></div>`).join("") : `<div class="cl-empty"><p>No students yet. Give them the code <b>${esc(c.join_code)}</b>.</p></div>`}</div></section>
     </div><div class="cl-foot"><span></span><button class="cl-link danger" data-act="delclass">Delete this class</button></div>`;
   }
+  // Topics for "Write it with AI" (same keys as api/buddy.js TOPICS and js/buddy.js PRACTICE_TOPICS).
+  const AI_TOPICS = [
+    ["mixed", "Mixed scenario (Paper 2 style)"], ["totalling", "Totalling and counting"], ["maxmin", "Max, min and average"],
+    ["validation", "Validation"], ["arrays", "1D arrays"], ["arrays2d", "2D arrays"], ["strings", "String handling"],
+    ["search", "Linear search"], ["sort", "Bubble sort"], ["selection", "IF and CASE"], ["loops", "Loops"],
+    ["subroutines", "Procedures and functions"], ["files", "File handling"],
+  ];
   function renderNew() {
-    const c = ctx.cls, cur = host.currentTask();
+    const c = ctx.cls, cur = ctx.aiTask || host.currentTask();
     setHead("New task for " + c.name, "Students get the question, the starter code and the tests. With a mark scheme, the AI also marks their answer.", "class");
     const ms = (cur.markScheme || []).map((p) => `[${p.marks}] ${p.point}`).join("\n");
-    $("#classBody").innerHTML = `<form class="cl-new">
+    $("#classBody").innerHTML = `<div class="cl-ai">
+        <div class="cl-ai-head"><b>✨ Write it with AI</b><span>The buddy writes an original Paper 2 style question with starter code, tests and a mark scheme. Check it before you set it.</span></div>
+        <div class="cl-ai-row"><label class="cl-f"><span>Topic</span><select id="clAiTopic">${AI_TOPICS.map(([v, l]) => `<option value="${v}"${(ctx.aiOpts || {}).topic === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
+          <label class="cl-f"><span>Size</span><select id="clAiSize"><option value="short">Short (4–6 marks)</option><option value="long"${(ctx.aiOpts || {}).size === "long" ? " selected" : ""}>Long (15 marks)</option></select></label></div>
+        <label class="cl-f"><span>Your idea (optional)</span><input id="clAiBrief" maxlength="500" value="${esc((ctx.aiOpts || {}).brief || "")}" placeholder="e.g. a school canteen that records daily sales"></label>
+        <div class="cl-actions"><span id="clAiMsg"></span><button class="btn" type="button" id="clAiGo">${ctx.aiTask ? "Write another" : "Write the question"}</button></div>
+      </div>
+      <form class="cl-new">
       <label class="cl-f"><span>Title</span><input name="title" required maxlength="120" value="${esc(cur.title)}"></label>
       <label class="cl-f"><span>Question (Markdown)</span><textarea name="question" rows="7" maxlength="20000" placeholder="Write the question, or open it in a .md tab before pressing New task">${esc(cur.question)}</textarea></label>
       <label class="cl-f"><span>Starter code</span><textarea name="starter" rows="3" class="mono" maxlength="20000">${esc(cur.starter || "// Write your answer here\n")}</textarea></label>
-      <div class="cl-f"><span>Tests</span><div class="cl-note">${cur.tests.length ? `The <b>${cur.tests.length} tests</b> in your Tests tab will be used (${cur.tests.map((t) => esc(t.name)).join(", ")}). Students get them in their Tests tab, and their results come back to you.` : "Your Tests tab is empty, so this task will have no tests. Add tests there first if you want answers checked automatically."}</div></div>
+      ${ctx.aiTask && ctx.aiTask.solution ? `<details class="cl-note"><summary>Model answer (only you see this)</summary><pre class="mono">${esc(ctx.aiTask.solution)}</pre></details>` : ""}
+      <div class="cl-f"><span>Tests</span><div class="cl-note">${ctx.aiTask ? `The buddy wrote <b>${cur.tests.length} tests</b> for this question (${cur.tests.map((t) => esc(t.name)).join(", ")})${ctx.aiTask.checked ? ", checked by running the model answer" : ". Some couldn't be checked against the model answer, so look at them before you set the task"}. Students get them in their Tests tab.` : cur.tests.length ? `The <b>${cur.tests.length} tests</b> in your Tests tab will be used (${cur.tests.map((t) => esc(t.name)).join(", ")}). Students get them in their Tests tab, and their results come back to you.` : "Your Tests tab is empty, so this task will have no tests. Add tests there first if you want answers checked automatically."}</div></div>
       <label class="cl-f"><span>Mark scheme (optional, one point per line, marks in brackets)</span><textarea name="ms" rows="4" maxlength="10000" placeholder="[1] Inputs the number of students&#10;[2] Uses a loop to total the marks">${esc(ms)}</textarea></label>
       <label class="cl-f half"><span>Due (optional)</span><input name="due" type="datetime-local"></label>
       <div class="cl-actions"><span id="clMsg"></span><button class="btn accent" type="submit">Set the task</button></div>
     </form>`;
+    $("#clAiGo").addEventListener("click", async () => {
+      if (busy) return;
+      const opts = { topic: $("#clAiTopic").value, size: $("#clAiSize").value, brief: $("#clAiBrief").value.trim() };
+      busy = true; ctx.aiOpts = opts;
+      const btn = $("#clAiGo"), m = $("#clAiMsg");
+      btn.disabled = true; m.textContent = "Writing the question… this can take up to a minute."; m.classList.remove("err");
+      let r, j;
+      try {
+        r = await fetch("/api/buddy", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "practice", ...opts }) });
+        j = await r.json().catch(() => null);
+      } catch { r = null; }
+      busy = false; btn.disabled = false;
+      if (!r || !r.ok || !j || !j.task) {
+        m.textContent = !r ? "Can't reach the server. Check your internet connection." : r.status === 429 ? "Too many requests just now. Wait a few minutes and try again." : r.status === 503 ? "AI is switched off at the moment." : (j && j.error) || "The AI couldn't write a question this time. Try again.";
+        m.classList.add("err"); return;
+      }
+      const t = j.task;
+      m.textContent = "Checking the tests against the model answer…";
+      const made = host.expectedFrom ? await host.expectedFrom(t.solution || "", t.tests || []) : { tests: t.tests || [], checked: false };
+      ctx.aiTask = { title: t.title, question: t.question, starter: t.starter || "// Write your answer here\n", tests: made.tests, checked: made.checked, markScheme: t.markScheme || [], solution: t.solution || "" };
+      renderNew();
+      host.toast("Question written. Check it, then press Set the task.");
+    });
     $(".cl-new").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (busy) return;
@@ -418,6 +456,7 @@
       busy = false;
       if (error) { msg(error.message, true); return; }
       host.toast(`Task set for ${c.name}`);
+      ctx.aiTask = null; ctx.aiOpts = null;
       view = "class"; render();
     });
   }
@@ -584,7 +623,7 @@
         break;
       }
       case "examnew": ctx.exam = null; ctx.examText = null; ctx.examResult = null; render(); break;
-      case "newtask": view = "new"; render(); break;
+      case "newtask": ctx.aiTask = null; view = "new"; render(); break;
       case "refresh": render(); break;
       case "delclass":
         if (!confirm(`Delete "${ctx.cls.name}"? This removes its tasks and everything handed in. It can't be undone.`)) return;

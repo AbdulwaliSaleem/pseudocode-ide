@@ -41,7 +41,9 @@ its host object in `app.js`:
 - `Buddy.init({...})` in `initBuddy()`. Used: `getCode, getLine, getProblems, getTheme, insertCode, revealLine, runTests,
   hasTests, generateTests, openPractice, openSolution, markPractice, openThemes, options, E` (the engine).
 - `Classroom.init({...})` in `initClassroom()`. Used: `toast, closeMenus, slug, setTheme, themeIsLight, aiOn,
-  currentTask, openTask, tabCode, runTests, markCode, openCode, handedIn, onUser`.
+  currentTask, openTask, tabCode, runTests, markCode, openCode, handedIn, onUser, expectedFrom`. `expectedFrom(solution,
+  tests)` runs a model answer on each test and returns `{ tests, checked }` with exact expected outputs (used by the
+  New task form's Write it with AI).
 
 ### Init order inside `start()` (js/app.js, "start" section)
 
@@ -115,7 +117,8 @@ Both are Vercel Node functions (CommonJS `module.exports = handler`). `tools/ser
 - **`api/buddy.js`**:
   - `GET` returns `{ ai: true|false }`, which says whether a key is set.
   - `POST` with no `mode` returns a buddy chat answer, in the persona's `style`.
-  - `mode: "practice"` writes a new practice question.
+  - `mode: "practice"` writes a new practice question (`topic`, `size`, optional `exam`). An optional `brief` (≤ 500
+    characters) is the teacher's own idea when a class task is written with AI.
   - `mode: "convert"` turns the student's own question (text, image or PDF, plus an optional official mark scheme)
     into a task: question, starter code, tests from a hidden model answer, and a mark scheme.
   - `mode: "mark"` marks code against a mark scheme and returns `{ score, outOf, points[], summary, improve[] }`.

@@ -96,6 +96,13 @@ question in the split.
   last name, username, email, country, Student or Teacher), **Skip**, and a light/dark switch.
 - **Teachers** create classes (with a join code) and set tasks: the question from the open Markdown tab, starter code,
   the current tests and an optional mark scheme. They see a results table and can open each student's answer.
+- **Class settings** (teachers; web `renderClassSettings` / view `classedit`, app `ClassSettings` in
+  `mobile/src/app/classes.tsx`; migration 007): rename the class, add a description students see under the class name,
+  make a new join code (`new_join_code()`; the old one stops working), archive or unarchive it (archived classes are
+  folded under "Archived classes" for the teacher, hidden from students, and `join_class()` refuses them), and delete it.
+- **Edit a task after setting it** (results screen → Edit task; web `renderNew` with `ctx.edit`, app `NewTask` with
+  `edit`): title, question, starter code, mark scheme and due date. The tests stay as they were. **Copy to another
+  class** (results screen) sets the same task, tests and due date for another open class.
 - **Write it with AI** (teachers, top of the New task form; `renderNew` + the `#clAiGo` handler in js/classroom.js, app
   `NewTask` in `mobile/src/app/classes.tsx`): pick a topic and a size (the same list as practice questions) and
   optionally type an idea ("a school canteen"). `api/buddy.js` mode `practice` writes the task, with the idea passed as

@@ -21,6 +21,7 @@ export async function mockSupabase(p, role) {
     if (path.startsWith('/auth/')) return json({});
     if (path === '/rest/v1/rpc/join_class') { const body = JSON.parse(req.postData()); return body.p_code === 'AB12CD' ? json({ id: 'c-1', name: 'Year 10 CS' }) : json({ message: 'No class has that code', code: 'P0001' }, 400); }
     if (path === '/rest/v1/rpc/email_for_login') return json(null);
+    if (path === '/rest/v1/rpc/new_join_code') { const c = db.classes.find((x) => x.id === JSON.parse(req.postData()).p_class); c.join_code = 'ZZ99XX'; return json('ZZ99XX'); }
     if (path === '/rest/v1/rpc/set_my_username') {
       const u = JSON.parse(req.postData()).p_username;
       if (u === 'taken') return json({ message: 'That username is taken', code: 'P0001' }, 400);
@@ -55,6 +56,7 @@ export async function mockSupabase(p, role) {
     if (m === 'PATCH') {
       const body = JSON.parse(req.postData() || '{}');
       if (table === 'profiles') Object.assign(db.profiles.find((x) => x.id === uid), body);
+      else if (db[table] && url.searchParams.get('id')) { const row = db[table].find((x) => 'eq.' + x.id === url.searchParams.get('id')); if (row) Object.assign(row, body); }
       return json([], 200);
     }
     if (m === 'DELETE') return json([], 200);

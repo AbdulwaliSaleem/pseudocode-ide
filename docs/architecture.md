@@ -136,8 +136,9 @@ Both are Vercel Node functions (CommonJS `module.exports = handler`). `tools/ser
   lets js/classroom.js read and clear NEW labels.
 - `#manyModal` (index.html) is the "Close several tabs" checklist; `closedTabs` entries can be a `{ batch }` so Undo
   reopens all of them.
-- Views in the classroom modal include `profile` (Edit profile, `renderProfile`) and `exam` (teachers' Mark an exam,
-  `renderExam`). Profile pictures live in the Supabase storage bucket `avatars` at `<user id>/avatar.jpg` (migration 006).
+- Views in the classroom modal include `profile` (Edit profile, `renderProfile`), `exam` (teachers' Mark an exam,
+  `renderExam`) and `classedit` (Class settings, `renderClassSettings`). `ctx.edit` holds the task being edited, which
+  makes `renderNew` save with an update instead of an insert. Profile pictures live in the Supabase storage bucket `avatars` at `<user id>/avatar.jpg` (migration 006).
 
 - `config()` fetches `/api/config`. `client()` loads `@supabase/supabase-js@2` from jsDelivr with a dynamic `import()`
   the first time it is needed.

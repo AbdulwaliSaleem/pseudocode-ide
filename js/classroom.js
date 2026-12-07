@@ -121,6 +121,7 @@
     if (view === "exam" && isTeacher()) return renderExam();
     if (isTeacher()) {
       if (view === "class") return renderClass();
+      if (view === "classedit") return renderClassSettings();
       if (view === "assign") return renderResults();
       if (view === "new") return renderNew();
       return renderTeacherHome();
@@ -361,20 +362,26 @@
   // ------------------------------------------------------------------ teacher
   async function renderTeacherHome() {
     setHead("My classes", "Create a class, share its code with your students, then set tasks.");
-    const { data: classes, error } = await sb.from("classes").select("id, name, join_code, created_at, class_members(count), assignments(count)").order("created_at");
+    // "*" rather than a column list, so this still loads before migration 007 adds description and archived.
+    const { data: classes, error } = await sb.from("classes").select("*, class_members(count), assignments(count)").order("created_at");
     if (error) return fail(error);
+    const card = (c) => `<button class="cl-card${c.archived ? " archived" : ""}" data-class="${c.id}">
+        <div><div class="cl-name">${esc(c.name)}</div>${c.description ? `<div class="cl-desc">${esc(c.description)}</div>` : ""}<div class="cl-meta">${(c.class_members[0] || {}).count || 0} students · ${(c.assignments[0] || {}).count || 0} tasks</div></div>
+        ${c.archived ? '<span class="cl-pill">Archived</span>' : `<span class="cl-code" title="Join code">${esc(c.join_code)}</span>`}</button>`;
+    const active = classes.filter((c) => !c.archived), archived = classes.filter((c) => c.archived);
     $("#classBody").innerHTML = `<div class="cl-row-form"><input id="clNewClass" placeholder="New class name, e.g. Year 10 CS" maxlength="80"><button class="btn accent" data-act="newclass">Create class</button></div>
       <button class="cl-card cl-exam-card" data-go="exam"><div><div class="cl-name">📝 Mark an exam${newPill("markExam")}</div><div class="cl-meta">Add a school exam's questions and a student's answers (typed, photos or PDFs). The buddy marks it, with your mark scheme if you have one.</div></div><span class="cl-pill">AI</span></button>
       <div id="clMsg"></div>
-      <div class="cl-list">${classes.length ? classes.map((c) => `<button class="cl-card" data-class="${c.id}">
-        <div><div class="cl-name">${esc(c.name)}</div><div class="cl-meta">${(c.class_members[0] || {}).count || 0} students · ${(c.assignments[0] || {}).count || 0} tasks</div></div>
-        <span class="cl-code" title="Join code">${esc(c.join_code)}</span></button>`).join("") : '<div class="cl-empty"><p>No classes yet. Create your first one above.</p></div>'}</div>${footer()}`;
+      <div class="cl-list">${active.length ? active.map(card).join("") : `<div class="cl-empty"><p>${archived.length ? "No open classes. Create one above, or unarchive one below." : "No classes yet. Create your first one above."}</p></div>`}</div>
+      ${archived.length ? `<details class="cl-archived"><summary>Archived classes (${archived.length})</summary><div class="cl-list">${archived.map(card).join("")}</div></details>` : ""}${footer()}`;
     ctx.classes = classes;
   }
   async function renderClass() {
     const c = ctx.cls;
     setHead(c.name, "", "home");
-    $("#classSub").innerHTML = `Students join with the code <b class="cl-code big">${esc(c.join_code)}</b> <button class="cl-link" data-act="copycode">Copy</button>`;
+    $("#classSub").innerHTML = (c.archived ? "Archived: students don't see this class and no one can join."
+      : `Students join with the code <b class="cl-code big">${esc(c.join_code)}</b> <button class="cl-link" data-act="copycode">Copy</button>`)
+      + ` <button class="cl-link" data-go="classedit">⚙ Class settings</button>`;
     const [m, a] = await Promise.all([
       sb.from("class_members").select("student_id, joined_at, profiles!class_members_student_id_fkey(full_name, email)").eq("class_id", c.id).order("joined_at"),
       sb.from("assignments").select("id, title, due_at, created_at, tests, mark_scheme, submissions(count)").eq("class_id", c.id).order("created_at", { ascending: false }),
@@ -382,7 +389,7 @@
     if (m.error || a.error) return fail(m.error || a.error);
     ctx.members = m.data; ctx.assignments = a.data;
     const n = m.data.length;
-    $("#classBody").innerHTML = `<div class="cl-split">
+    $("#classBody").innerHTML = `${c.description ? `<p class="cl-desc big">${esc(c.description)}</p>` : ""}<div class="cl-split">
       <section><div class="cl-h">Tasks <button class="btn accent sm" data-act="newtask">New task</button></div>
         <div class="cl-list">${a.data.length ? a.data.map((x) => `<button class="cl-card" data-assign="${x.id}">
           <div><div class="cl-name">${esc(x.title)}</div><div class="cl-meta">${x.tests.length} tests${x.mark_scheme.length ? " · mark scheme" : ""}${x.due_at ? " · due " + esc(when(x.due_at)) : ""}</div></div>
@@ -390,7 +397,38 @@
       <section><div class="cl-h">Students (${n})</div>
         <div class="cl-people">${n ? m.data.map((s) => `<div class="cl-person"><span class="acc-av s">${esc(initials(s.profiles && s.profiles.full_name))}</span><div><div>${esc((s.profiles && s.profiles.full_name) || "Student")}</div><small>${esc(s.profiles && s.profiles.email)}</small></div>
           <button class="cl-link danger" data-remove="${s.student_id}" title="Remove from class">Remove</button></div>`).join("") : `<div class="cl-empty"><p>No students yet. Give them the code <b>${esc(c.join_code)}</b>.</p></div>`}</div></section>
-    </div><div class="cl-foot"><span></span><button class="cl-link danger" data-act="delclass">Delete this class</button></div>`;
+    </div><div class="cl-foot"><span></span><button class="cl-link" data-go="classedit">Class settings</button></div>`;
+  }
+  // Teacher: rename, describe, new join code, archive, delete (migration 007 adds description and archived).
+  function renderClassSettings() {
+    const c = ctx.cls;
+    setHead("Class settings", c.name, "class");
+    $("#classBody").innerHTML = `<form class="cl-new cl-settings">
+      <label class="cl-f"><span>Class name</span><input name="name" required maxlength="80" value="${esc(c.name)}"></label>
+      <label class="cl-f"><span>Description (optional, students see it)</span><textarea name="description" rows="2" maxlength="300" placeholder="e.g. Year 10, Paper 2 practice. Tasks every Monday.">${esc(c.description || "")}</textarea></label>
+      <div class="cl-actions"><span id="clMsg"></span><button class="btn accent" type="submit">Save</button></div>
+    </form>
+    <section class="cl-set"><div class="cl-h">Join code</div>
+      <p>Students join with <b class="cl-code big" id="clCode">${esc(c.join_code)}</b>. Shared it too widely? Make a new one. The old code stops working, and students already in the class stay in it.</p>
+      <button class="btn" data-act="newcode">Make a new join code</button></section>
+    <section class="cl-set"><div class="cl-h">${c.archived ? "Archived" : "Finished with this class?"}</div>
+      <p>${c.archived ? "Students don't see this class and no one can join. Unarchive it to bring it back." : "Archive it to hide it from students and stop new students joining. Its tasks and handed-in work are kept, and you can unarchive it any time."}</p>
+      <button class="btn" data-act="archive">${c.archived ? "Unarchive this class" : "Archive this class"}</button></section>
+    <div class="cl-foot"><span></span><button class="cl-link danger" data-act="delclass">Delete this class</button></div>`;
+    $(".cl-settings").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (busy) return;
+      const d = Object.fromEntries(new FormData(e.target));
+      const patch = { name: String(d.name).trim(), description: String(d.description || "").trim() || null };
+      if (!patch.name) return;
+      busy = true; msg("Saving…");
+      const { error } = await sb.from("classes").update(patch).eq("id", c.id);
+      busy = false;
+      if (error) { msg(error.message, true); return; }
+      Object.assign(c, patch);
+      host.toast("Class saved");
+      view = "class"; render();
+    });
   }
   // Topics for "Write it with AI" (same keys as api/buddy.js TOPICS and js/buddy.js PRACTICE_TOPICS).
   const AI_TOPICS = [
@@ -399,28 +437,31 @@
     ["search", "Linear search"], ["sort", "Bubble sort"], ["selection", "IF and CASE"], ["loops", "Loops"],
     ["subroutines", "Procedures and functions"], ["files", "File handling"],
   ];
+  // datetime-local wants local time without a zone: 2026-12-07T23:59
+  const localInput = (iso) => { if (!iso) return ""; const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
   function renderNew() {
-    const c = ctx.cls, cur = ctx.aiTask || host.currentTask();
-    setHead("New task for " + c.name, "Students get the question, the starter code and the tests. With a mark scheme, the AI also marks their answer.", "class");
+    const c = ctx.cls, ed = ctx.edit;
+    const cur = ed ? { title: ed.title, question: ed.question, starter: ed.starter, tests: ed.tests, markScheme: ed.mark_scheme } : ctx.aiTask || host.currentTask();
+    setHead(ed ? "Edit task" : "New task for " + c.name, ed ? "Students who start it from now on get the new version." : "Students get the question, the starter code and the tests. With a mark scheme, the AI also marks their answer.", ed ? "assign" : "class");
     const ms = (cur.markScheme || []).map((p) => `[${p.marks}] ${p.point}`).join("\n");
-    $("#classBody").innerHTML = `<div class="cl-ai">
+    $("#classBody").innerHTML = `${ed ? "" : `<div class="cl-ai">
         <div class="cl-ai-head"><b>✨ Write it with AI</b><span>The buddy writes an original Paper 2 style question with starter code, tests and a mark scheme. Check it before you set it.</span></div>
         <div class="cl-ai-row"><label class="cl-f"><span>Topic</span><select id="clAiTopic">${AI_TOPICS.map(([v, l]) => `<option value="${v}"${(ctx.aiOpts || {}).topic === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
           <label class="cl-f"><span>Size</span><select id="clAiSize"><option value="short">Short (4–6 marks)</option><option value="long"${(ctx.aiOpts || {}).size === "long" ? " selected" : ""}>Long (15 marks)</option></select></label></div>
         <label class="cl-f"><span>Your idea (optional)</span><input id="clAiBrief" maxlength="500" value="${esc((ctx.aiOpts || {}).brief || "")}" placeholder="e.g. a school canteen that records daily sales"></label>
         <div class="cl-actions"><span id="clAiMsg"></span><button class="btn" type="button" id="clAiGo">${ctx.aiTask ? "Write another" : "Write the question"}</button></div>
-      </div>
+      </div>`}
       <form class="cl-new">
       <label class="cl-f"><span>Title</span><input name="title" required maxlength="120" value="${esc(cur.title)}"></label>
       <label class="cl-f"><span>Question (Markdown)</span><textarea name="question" rows="7" maxlength="20000" placeholder="Write the question, or open it in a .md tab before pressing New task">${esc(cur.question)}</textarea></label>
       <label class="cl-f"><span>Starter code</span><textarea name="starter" rows="3" class="mono" maxlength="20000">${esc(cur.starter || "// Write your answer here\n")}</textarea></label>
       ${ctx.aiTask && ctx.aiTask.solution ? `<details class="cl-note"><summary>Model answer (only you see this)</summary><pre class="mono">${esc(ctx.aiTask.solution)}</pre></details>` : ""}
-      <div class="cl-f"><span>Tests</span><div class="cl-note">${ctx.aiTask ? `The buddy wrote <b>${cur.tests.length} tests</b> for this question (${cur.tests.map((t) => esc(t.name)).join(", ")})${ctx.aiTask.checked ? ", checked by running the model answer" : ". Some couldn't be checked against the model answer, so look at them before you set the task"}. Students get them in their Tests tab.` : cur.tests.length ? `The <b>${cur.tests.length} tests</b> in your Tests tab will be used (${cur.tests.map((t) => esc(t.name)).join(", ")}). Students get them in their Tests tab, and their results come back to you.` : "Your Tests tab is empty, so this task will have no tests. Add tests there first if you want answers checked automatically."}</div></div>
+      <div class="cl-f"><span>Tests</span><div class="cl-note">${ed ? `The task keeps its <b>${cur.tests.length} tests</b>. To change the tests, set it again as a new task.` : ctx.aiTask ? `The buddy wrote <b>${cur.tests.length} tests</b> for this question (${cur.tests.map((t) => esc(t.name)).join(", ")})${ctx.aiTask.checked ? ", checked by running the model answer" : ". Some couldn't be checked against the model answer, so look at them before you set the task"}. Students get them in their Tests tab.` : cur.tests.length ? `The <b>${cur.tests.length} tests</b> in your Tests tab will be used (${cur.tests.map((t) => esc(t.name)).join(", ")}). Students get them in their Tests tab, and their results come back to you.` : "Your Tests tab is empty, so this task will have no tests. Add tests there first if you want answers checked automatically."}</div></div>
       <label class="cl-f"><span>Mark scheme (optional, one point per line, marks in brackets)</span><textarea name="ms" rows="4" maxlength="10000" placeholder="[1] Inputs the number of students&#10;[2] Uses a loop to total the marks">${esc(ms)}</textarea></label>
-      <label class="cl-f half"><span>Due (optional)</span><input name="due" type="datetime-local"></label>
-      <div class="cl-actions"><span id="clMsg"></span><button class="btn accent" type="submit">Set the task</button></div>
+      <label class="cl-f half"><span>Due (optional)</span><input name="due" type="datetime-local" value="${ed ? localInput(ed.due_at) : ""}"></label>
+      <div class="cl-actions"><span id="clMsg"></span><button class="btn accent" type="submit">${ed ? "Save changes" : "Set the task"}</button></div>
     </form>`;
-    $("#clAiGo").addEventListener("click", async () => {
+    if ($("#clAiGo")) $("#clAiGo").addEventListener("click", async () => {
       if (busy) return;
       const opts = { topic: $("#clAiTopic").value, size: $("#clAiSize").value, brief: $("#clAiBrief").value.trim() };
       busy = true; ctx.aiOpts = opts;
@@ -452,7 +493,19 @@
         return m ? { point: m[2], marks: +m[1] || 1 } : { point: l, marks: 1 };
       });
       busy = true; msg("Saving…");
-      const { error } = await sb.from("assignments").insert({ class_id: c.id, title: d.title.trim(), question: d.question, starter: d.starter, tests: cur.tests, mark_scheme, due_at: d.due ? new Date(d.due).toISOString() : null });
+      const due_at = d.due ? new Date(d.due).toISOString() : null;
+      if (ed) {
+        const patch = { title: d.title.trim(), question: d.question, starter: d.starter, mark_scheme, due_at };
+        const { error } = await sb.from("assignments").update(patch).eq("id", ed.id);
+        busy = false;
+        if (error) { msg(error.message, true); return; }
+        Object.assign(ed, patch);
+        ctx.assign = ed; ctx.edit = null;
+        host.toast("Task saved");
+        view = "assign"; render();
+        return;
+      }
+      const { error } = await sb.from("assignments").insert({ class_id: c.id, title: d.title.trim(), question: d.question, starter: d.starter, tests: cur.tests, mark_scheme, due_at });
       busy = false;
       if (error) { msg(error.message, true); return; }
       host.toast(`Task set for ${c.name}`);
@@ -463,8 +516,13 @@
   async function renderResults() {
     const a = ctx.assign, n = ctx.members.length;
     setHead(a.title, "", "class");
-    const { data: subs, error } = await sb.from("submissions").select("student_id, code, passed, total, score, out_of, updated_at").eq("assignment_id", a.id);
+    const [{ data: subs, error }, cl] = await Promise.all([
+      sb.from("submissions").select("student_id, code, passed, total, score, out_of, updated_at").eq("assignment_id", a.id),
+      sb.from("classes").select("*").order("created_at"),
+    ]);
     if (error) return fail(error);
+    // Other open classes this task can be copied to.
+    const others = (cl.data || []).filter((x) => x.id !== ctx.cls.id && !x.archived);
     const by = new Map(subs.map((s) => [s.student_id, s]));
     const done = subs.length, avg = done ? Math.round(subs.reduce((t, s) => t + (s.total ? s.passed / s.total : 0), 0) / done * 100) : 0;
     const scored = subs.filter((s) => s.out_of), avgScore = scored.length ? Math.round(scored.reduce((t, s) => t + s.score / s.out_of, 0) / scored.length * 100) : null;
@@ -479,14 +537,17 @@
       ${ctx.members.map((m) => { const s = by.get(m.student_id); return `<tr><td>${esc((m.profiles && m.profiles.full_name) || "Student")}</td><td>${cell(s)}</td><td>${s && s.out_of ? `${+s.score}/${+s.out_of}` : "–"}</td><td>${s ? esc(when(s.updated_at)) : "–"}</td>
         <td>${s ? `<button class="cl-link" data-code="${m.student_id}">Open code</button>` : ""}</td></tr>`; }).join("") || '<tr><td colspan="5" class="cl-empty">No students in this class yet.</td></tr>'}
     </tbody></table></div>
+    <div class="cl-actions cl-task-tools"><button class="btn sm" data-act="edittask">✎ Edit task</button>
+      ${others.length ? `<span class="cl-copy"><select id="clCopyTo" aria-label="Class to copy to">${others.map((o) => `<option value="${o.id}">${esc(o.name)}</option>`).join("")}</select><button class="btn sm" data-act="copytask">Copy to this class</button></span>` : ""}</div>
     <div class="cl-foot"><button class="cl-link" data-act="refresh">Refresh</button><button class="cl-link danger" data-act="delassign">Delete this task</button></div>`;
   }
 
   // ------------------------------------------------------------------ student
   async function renderStudentHome() {
     setHead("My classes", "Join a class with the code from your teacher. Your tasks appear here.");
-    const { data: classes, error } = await sb.from("classes").select("id, name, profiles!classes_teacher_id_fkey(full_name)").order("created_at");
+    const { data: all, error } = await sb.from("classes").select("*, profiles!classes_teacher_id_fkey(full_name)").order("created_at");
     if (error) return fail(error);
+    const classes = all.filter((c) => !c.archived);
     const ids = classes.map((c) => c.id);
     let asg = [], subs = [];
     if (ids.length) {
@@ -504,7 +565,7 @@
       ${classes.length ? classes.map((c) => {
         const list = asg.filter((a) => a.class_id === c.id);
         return `<section class="cl-class"><div class="cl-h">${esc(c.name)}<small>${esc(c.profiles && c.profiles.full_name ? "with " + c.profiles.full_name : "")}</small><button class="cl-link danger" data-leave="${c.id}">Leave</button></div>
-          <div class="cl-list">${list.length ? list.map((a) => { const s = mine.get(a.id); const late = a.due_at && !s && new Date(a.due_at) < new Date();
+          ${c.description ? `<p class="cl-desc">${esc(c.description)}</p>` : ""}<div class="cl-list">${list.length ? list.map((a) => { const s = mine.get(a.id); const late = a.due_at && !s && new Date(a.due_at) < new Date();
             return `<div class="cl-card static"><div><div class="cl-name">${esc(a.title)}</div><div class="cl-meta">${a.tests.length} tests${a.due_at ? ` · due ${esc(when(a.due_at))}` : ""}</div></div>
               <span class="cl-st ${s ? (s.total && s.passed === s.total ? "ok" : "part") : late ? "bad" : "none"}">${s ? `Handed in${s.total ? ` · ${s.passed}/${s.total} tests` : ""}${s.out_of ? ` · ${+s.score}/${+s.out_of}` : ""}` : late ? "Late" : "To do"}</span>
               <button class="btn sm" data-start="${a.id}">${s ? "Open again" : "Start"}</button></div>`; }).join("") : '<div class="cl-empty"><p>No tasks yet.</p></div>'}</div></section>`;
@@ -623,7 +684,39 @@
         break;
       }
       case "examnew": ctx.exam = null; ctx.examText = null; ctx.examResult = null; render(); break;
-      case "newtask": ctx.aiTask = null; view = "new"; render(); break;
+      case "newtask": ctx.aiTask = null; ctx.edit = null; view = "new"; render(); break;
+      case "edittask": ctx.edit = ctx.assign; view = "new"; render(); break;
+      case "copytask": {
+        const to = $("#clCopyTo").value, a = ctx.assign;
+        busy = true;
+        const { error } = await sb.from("assignments").insert({ class_id: to, title: a.title, question: a.question, starter: a.starter, tests: a.tests, mark_scheme: a.mark_scheme, due_at: a.due_at });
+        busy = false;
+        if (error) { host.toast(error.message, "err"); return; }
+        host.toast(`Copied "${a.title}" to ${$("#clCopyTo").selectedOptions[0].textContent}`);
+        break;
+      }
+      case "newcode": {
+        if (!confirm("Make a new join code? The old code stops working. Students already in the class stay in it.")) return;
+        busy = true;
+        const { data, error } = await sb.rpc("new_join_code", { p_class: ctx.cls.id });
+        busy = false;
+        if (error) { host.toast(error.message, "err"); return; }
+        ctx.cls.join_code = data; $("#clCode").textContent = data;
+        host.toast("New join code: " + data);
+        break;
+      }
+      case "archive": {
+        const to = !ctx.cls.archived;
+        if (to && !confirm(`Archive "${ctx.cls.name}"? Students stop seeing it and no one can join. Everything is kept, and you can unarchive it any time.`)) return;
+        busy = true;
+        const { error } = await sb.from("classes").update({ archived: to }).eq("id", ctx.cls.id);
+        busy = false;
+        if (error) { host.toast(error.message, "err"); return; }
+        ctx.cls.archived = to;
+        host.toast(to ? "Class archived" : "Class unarchived");
+        view = "class"; render();
+        break;
+      }
       case "refresh": render(); break;
       case "delclass":
         if (!confirm(`Delete "${ctx.cls.name}"? This removes its tasks and everything handed in. It can't be undone.`)) return;

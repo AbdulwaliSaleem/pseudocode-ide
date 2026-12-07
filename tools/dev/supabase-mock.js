@@ -116,8 +116,15 @@
         prof(me()).username = u;
         return { data: u };
       }
+      if (name === "new_join_code") {
+        const k = db.classes.find((x) => x.id === args.p_class && x.teacher_id === me());
+        if (!k) return { error: { message: "Only the teacher of this class can change its code." } };
+        k.join_code = uid().slice(0, 6).toUpperCase();
+        return { data: k.join_code };
+      }
       const c = db.classes.find((x) => x.join_code === String(args.p_code).trim().toUpperCase());
       if (!c) return { error: { message: "No class has that code" } };
+      if (c.archived) return { error: { message: "This class is closed. Ask your teacher." } };
       if (!db.class_members.some((m) => m.class_id === c.id && m.student_id === me())) db.class_members.push({ class_id: c.id, student_id: me(), joined_at: now() });
       return { data: { id: c.id, name: c.name } };
     },

@@ -127,7 +127,9 @@ Both are Vercel Node functions (CommonJS `module.exports = handler`). `tools/ser
     and returns `{ title, score, outOf, questions: [{ number, marks, awarded, answer, points[], comment }], summary,
     improve[], unclear[], scheme: "given"|"written" }`. Totals are recomputed on the server (`parseExam`).
   - Rate limit: 20 requests per IP every 10 minutes, kept in memory for each function instance.
-  - `vercel.json` gives this function up to 60 seconds.
+  - `vercel.json` gives this function up to 300 seconds (the Hobby maximum with fluid compute). Only `mode: "exam"` uses
+    that much: up to 190 s on `EXAM_MODEL`, then the rest on `MODEL` if the first failed. Failures are logged with the
+    reason (`finishReason`, timeout, HTTP status) in the Vercel function logs.
 
 ## Accounts and classrooms (js/classroom.js)
 

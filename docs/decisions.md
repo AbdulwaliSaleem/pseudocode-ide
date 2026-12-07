@@ -88,6 +88,8 @@ doesn't ask again or undo it. Put the newest entries at the top of each list, an
 
 ## Known limits
 
+- **2026-12-07**: Mark an exam can take a few minutes on a long paper and is capped at 300 s (Vercel Hobby). If very
+  long exams still fail, mark them in two halves; a streaming or background-job version would remove the cap.
 - **2026-12-06**: Phone app Urdu: the layout is not mirrored right to left (code always reads left to right, and a
   mirrored layout needs an app restart on Android). Urdu text still lines up on the right. Pseudocode, the
   compiler's error messages, the syntax guide, example names, badge names and the buddy's greetings stay in English,

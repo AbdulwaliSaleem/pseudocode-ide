@@ -106,7 +106,7 @@ export default function MarkExamScreen() {
               </Card>
             ))}
             {!!msg && <Text style={{ color: c.err }} accessibilityLiveRegion="polite">{msg}</Text>}
-            {busy && <Text style={{ color: c.muted }} accessibilityLiveRegion="polite">{t('Marking… this can take up to a minute.')}</Text>}
+            {busy && <Text style={{ color: c.muted }} accessibilityLiveRegion="polite">{t('Marking… a long exam can take a few minutes. Keep this screen open.')}</Text>}
             <Button label={t('Mark it')} kind="accent" busy={busy} onPress={mark} />
           </>
         )}

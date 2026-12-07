@@ -48,7 +48,8 @@ export type ExamSection = { text: string; files: { mime: string; data: string }[
 
 /** Marks one student's exam: the questions, their answers and an optional mark scheme (api/buddy.js mode "exam"). */
 export async function requestExamMark(o: { questions: ExamSection; answers: ExamSection; scheme: ExamSection }): Promise<ExamResult> {
-  const { status, j } = await post<{ result?: ExamResult; error?: string }>({ mode: 'exam', ...o }, 70000);
+  // The server may take up to 300 s on a long exam (vercel.json maxDuration).
+  const { status, j } = await post<{ result?: ExamResult; error?: string }>({ mode: 'exam', ...o }, 300000);
   if (status === 200 && j?.result) return j.result;
   throw new Error(status === 429 ? tr('Too many requests just now. Wait a few minutes and try again.')
     : status === 503 ? tr('AI marking is switched off at the moment.') : why(status, j?.error, tr('Marking failed. Please try again.')));

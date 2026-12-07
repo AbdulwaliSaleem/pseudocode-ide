@@ -1,6 +1,6 @@
 {
   "functions": {
-    "api/buddy.js": { "maxDuration": 60 }
+    "api/buddy.js": { "maxDuration": 300 }
   },
   "headers": [
     {

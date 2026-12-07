@@ -301,7 +301,7 @@
       const sec = (k) => ({ text: ctx.examText[k] || "", files: ctx.exam[k].map(({ mime, data }) => ({ mime, data })) });
       if (!sec("questions").text.trim() && !ctx.exam.questions.length) { msg("Add the exam questions first.", true); return; }
       if (!sec("answers").text.trim() && !ctx.exam.answers.length) { msg("Add the student's answers first.", true); return; }
-      busy = true; msg("Marking… this can take up to a minute.");
+      busy = true; msg("Marking… a long exam can take a few minutes. Keep this window open.");
       $(".cl-exam [type=submit]").disabled = true;
       let r, j;
       try {

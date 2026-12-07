@@ -60,7 +60,9 @@ LEARN AS YOU GO
 
 CLASSES FOR TEACHERS AND STUDENTS
 • Teachers create a class, set tasks with tests and a mark scheme, and see every student's results
-• Students join with a code and hand in from their phone
+• Let the buddy write a class task for you: pick a topic and it writes the question, tests and mark scheme
+• Class settings: rename a class, add a description, make a new join code, or archive it at the end of the year
+• Students join with a code, hand in from their phone, and can see their classmates' profiles
 • Mark an exam: teachers add a school exam's questions and a student's answers (photos or PDFs are fine). The buddy marks every part, using your mark scheme if you have one
 
 YOUR WORK, YOUR PHONE
@@ -77,7 +79,7 @@ PseudoIDE is an independent study tool. It follows the published Cambridge pseud
 ## What's new (first release, max 500)
 
 ```
-First release: write, run and debug O Level 2210 / IGCSE 0478 pseudocode. Plain-English errors, a debugger with trace tables, flowcharts, tests, an AI buddy with practice questions and marking, classes for teachers and students, exam marking for teachers, 16 themes, Urdu and tablet support.
+First release: write, run and debug O Level 2210 / IGCSE 0478 pseudocode. Plain-English errors, a debugger with trace tables, flowcharts, tests, an AI buddy with practice questions and marking, classes for teachers and students with AI-written tasks, exam marking for teachers, 16 themes, Urdu and tablet support.
 ```
 
 ## App access (Play Console → Policy → App content → App access)

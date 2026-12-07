@@ -53,6 +53,24 @@ Commit the `app.json` changes. Optional but recommended: switch on crash reports
    (Personal accounts made after Nov 2023 must first run a 12-tester, 14-day closed test; organization accounts don't.)
    Later uploads can be automated: `npx eas-cli@latest submit --platform android` (needs a Google service account key; see Expo's docs).
 
+### Signed release without EAS (how 1.0.0 was made, 2026-12-07)
+
+The owner's uncle publishes the app from his own Play Console account, so release 1.0.0 was built on GitHub instead
+of EAS and signed with an **upload key** that never goes to GitHub:
+
+1. Bump `expo.android.versionCode` in `app.json` (1 for the first upload, then 2, 3, ...) and `expo.version` if needed.
+2. Push to the branch `android-release` (or Actions → "Android release (unsigned)" → Run workflow). The workflow
+   (`.github/workflows/android-release.yml`) builds an unsigned `.aab` and force-pushes it to the branch
+   `release-build`.
+3. `git fetch origin release-build` and copy the `.aab` out, then sign it with the upload key:
+   `jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore pseudoide-upload.p12 -signedjar PseudoIDE-1.0.0-vc1.aab PseudoIDE-…-unsigned.aab upload`
+   and check it with `jarsigner -verify PseudoIDE-1.0.0-vc1.aab`.
+4. Upload it in Play Console. Play App Signing keeps the real app signing key; the upload key only proves uploads
+   come from us. If the upload key is lost, the Play account owner can ask Google to reset it (Play Console → Test
+   and release → App integrity → Upload key certificate).
+
+The upload key file and its password are kept by the owner (and given to whoever uploads), never in the repo.
+
 ### Reports (Play's AI-content and user-content rules)
 
 Every AI answer, AI practice question, AI marking and exam marking has a small **Report** link, and so does any other

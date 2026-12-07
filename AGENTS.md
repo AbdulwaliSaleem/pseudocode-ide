@@ -80,6 +80,7 @@ Supabase client is loaded with a dynamic `import()` from jsDelivr only when it i
 | `mobile/` | Android and iPhone app (Expo / React Native). Has its own [mobile/AGENTS.md](mobile/AGENTS.md) |
 | `.github/workflows/mobile.yml` | CI for `mobile/`, including a check that its engine copy matches `js/engine.js` |
 | `.github/workflows/android-apk.yml` | Builds a sideloadable test APK of `mobile/` on GitHub (no Expo account needed) |
+| `.github/workflows/android-release.yml` | Builds the unsigned Google Play release bundle (`.aab`) onto the `release-build` branch, to sign with the upload key |
 | `docs/` | Everything else you need to know |
 
 Read next: [docs/architecture.md](docs/architecture.md), then [docs/features.md](docs/features.md).

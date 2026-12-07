@@ -1,6 +1,6 @@
 # Play Console: Data safety and App content answers
 
-Copy these into Play Console → **App content**. They match the code as of 2026-12-05 and the privacy policy at
+Copy these into Play Console → **App content**. They match the code as of 2026-12-07 and the privacy policy at
 `https://pseudocodecompiler.vercel.app/privacy.html` (`../../privacy.html`). **If you add an SDK, analytics, ads, or a
 new kind of data, update this file, the privacy policy and the Play form together.**
 
@@ -12,7 +12,7 @@ new kind of data, update this file, the privacy policy and the Play form togethe
 | Ads | No, the app has no ads |
 | App access | Most features work without an account. For review, give a test **student** login (Account tab). |
 | Target audience | 13 and over (13–15, 16–17, 18+). Don't pick under-13 groups: that brings in the Families policy. The privacy policy says accounts are 13+. |
-| Content rating | Education / reference app; no violence, no user-to-user chat, no gambling. |
+| Content rating | Education / reference app; no violence, no user-to-user chat, no gambling. Users who share a class can see each other's name, username, picture and bio, so answer **Yes** to "Can users interact or share content?" (see the handoff guide for every IARC answer). |
 | Account deletion | In-app: Account → Delete my account. Web link: https://pseudocodecompiler.vercel.app/delete-account.html |
 | Government / financial / health features | No |
 
@@ -36,7 +36,7 @@ new kind of data, update this file, the privacy policy and the Play form togethe
 | App info and performance → Other app performance data / Personal info → Email address (a "Report a problem" message, the app version and system, and an email only if the user types one) | Yes | No | Optional (only when the user sends a report) | App functionality (support) |
 | App activity → App interactions (which features were used, e.g. Run or Flowchart; no user or device id) | Yes | No | Optional (Settings → Share anonymous usage counts) | Analytics |
 | Files and docs (a PDF of an exam question or mark scheme the student chooses to add) | Yes, processed ephemerally | No | Optional (only when you add one) | App functionality |
-| App info and performance → Crash logs, Diagnostics | Yes (once Sentry is switched on) | No | Not optional | Analytics (crash fixing) |
+| App info and performance → Crash logs, Diagnostics | Only once Sentry is switched on (`extra.sentryDsn` in app.json). **Release 1.0.0 (versionCode 1) has no DSN, so leave this row out for it.** | No | Not optional | Analytics (crash fixing) |
 
 Notes for the form:
 - "Shared" means sent to a third party for *their* use. Supabase, Vercel, Google Gemini and Sentry process data **on our
@@ -48,6 +48,8 @@ Notes for the form:
   in your app?" and give the delete-account web link.
 - **Report** links (AI answers, other people's profiles) send the reported text with the reporter's account id, like
   "Report a problem", and are covered by that row.
+- Name, username, picture and bio are shown to people who share a class with the user (never the email to
+  classmates). Showing data to other users of the app is not "sharing" in Play's sense, but the privacy policy says it.
 - A profile picture is uploaded only when the user picks one in Edit profile (256 px, Supabase storage, public link),
   and is deleted with the account. Teachers' Mark an exam photos and PDFs go to Gemini once and are not stored.
 - Photos and PDFs are only sent when the student adds one in Buddy → Use my question, to read the question with

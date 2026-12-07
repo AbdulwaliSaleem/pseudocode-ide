@@ -3,6 +3,9 @@
 Newest first. Add a line for every change you push (date, then what changed for the user). Git history has the detail.
 
 ## 2026-12-07
+- Release 1.0.0 of the phone app for Google Play: `versionCode` 1 in `mobile/app.json`, a GitHub workflow that builds
+  the unsigned release bundle (`android-release.yml`, signed afterwards with the upload key, see STORE-RELEASE.md), the
+  privacy policy now says classmates can see each other's public profile, and the Data safety answers are updated.
 - Fixed: Mark an exam often failed with "The AI could not mark this exam this time" on real exams. The newer Gemini
   models count their thinking toward the output limit, so a long exam ran out of room (or out of the 60 seconds) before
   the answer was finished. It now has five times the room and up to 5 minutes (`vercel.json` maxDuration 300), falls

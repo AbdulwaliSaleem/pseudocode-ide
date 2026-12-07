@@ -112,6 +112,9 @@ in the same layout as the USACO IDE.
   code, checked tests and mark scheme) from a topic and your own idea. Students join with the code, press **Start** on a task (the question opens beside their
   answer) and **Hand in**: their code is run on the tests, marked by the AI when there is a mark scheme, and saved.
   The teacher sees a table of every student's tests passed, mark and time handed in, and can open each answer.
+  Tap a name to see that person's profile (picture, username, bio); students can see their classmates too.
+  **Class settings** rename a class, add a description, make a new join code, or archive a finished class; a task can
+  be edited after it is set (question, mark scheme, due date) or copied to another class.
 
 ### Setting up accounts (Supabase)
 

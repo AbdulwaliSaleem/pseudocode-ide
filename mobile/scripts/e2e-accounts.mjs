@@ -48,8 +48,21 @@ async function open(role) {
   check('a program from the account comes to the phone', /from the cloud/.test(await body()));
 
   await p.locator('a[role=tab][href="/account"]').click(); await p.waitForTimeout(600);
+  db.classes[0].description = 'Bring your notes on Monday';
+  db.classes.push({ id: 'c-9', name: 'Old Year 9', join_code: 'OLD999', teacher_id: 't-1', created_at: '2025-01-01', archived: true });
   await p.getByText('My classes', { exact: true }).click(); await p.waitForTimeout(1500);
   check('student sees the class and its task', /Year 10 CS/.test(await body()) && /Double it/.test(await body()));
+  check('student sees the class description but not archived classes', /Bring your notes on Monday/.test(await body()) && !/Old Year 9/.test(await body()));
+  // Classmates and their profiles (migration 007 section 4)
+  db.profiles.push({ id: 's-2', full_name: 'Sara Malik', email: 'sara@x.com', role: 'student', username: 'sara.m', bio: 'I like sorting algorithms' });
+  db.class_members.push({ class_id: 'c-1', student_id: 's-2', joined_at: '2026-01-04' });
+  await p.getByRole('button', { name: 'Classmates' }).click(); await p.waitForTimeout(1200);
+  check('a student sees their classmates (not themselves)', /Classmates \(1\)/.test(await body()) && (await p.getByRole('button', { name: "See Sara Malik's profile" }).count()) === 1);
+  await p.getByRole('button', { name: "See Sara Malik's profile" }).click(); await p.waitForTimeout(1500);
+  check('a classmate’s profile shows their bio and shared class but no email', /I like sorting algorithms/.test(await body()) && /@sara\.m/.test(await body()) && /Classes you share/.test(await body()) && !/sara@x\.com/.test(await body()));
+  if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/app-person.png` });
+  check('a classmate’s profile can be reported', (await p.getByRole('button', { name: 'Report this profile' }).count()) === 1);
+  await p.goBack(); await p.waitForTimeout(1500);
   await p.getByRole('button', { name: 'Start' }).click(); await p.waitForTimeout(1200);
   await p.getByLabel('Code editor').fill('DECLARE N : INTEGER\nINPUT N\nOUTPUT N * 2\n'); await p.waitForTimeout(400);
   await p.getByLabel(/^Practice question:/).click(); await p.waitForTimeout(800);
@@ -99,6 +112,9 @@ async function open(role) {
   await p.getByText('Offensive bio or name', { exact: true }).click(); await p.waitForTimeout(1200);
   check('reporting a profile saves it for the owner', db.feedback.some((f) => /^\[Report: profile\] Offensive bio/.test(f.message) && /s-1/.test(f.message)));
   await p.getByText('Double it').click(); await p.waitForTimeout(1500);
+  await p.getByRole('link', { name: "See Ali Raza's profile" }).click(); await p.waitForTimeout(1500);
+  check('a teacher opens a student’s profile from the results', /Loves loops/.test(await body()) && /Year 10 CS/.test(await body()) && !/s@x\.com/.test(await body()));
+  await p.goBack(); await p.waitForTimeout(1500);
   check('teacher sees each student’s test results', /Ali Raza/.test(await body()) && /1\/2 tests/.test(await body()));
   // Mark an exam (api/buddy.js mode "exam", faked here)
   let examBody = null;
@@ -145,6 +161,38 @@ async function open(role) {
   await p.getByRole('button', { name: 'Set the task' }).click(); await p.waitForTimeout(2000);
   const made = db.assignments.find((a) => a.title === 'Canteen prices');
   check('the AI task is set with the checked expected outputs', !!made && made.tests[0].expected.trim() === '14' && made.tests[1].expected.trim() === '0' && made.mark_scheme.length === 2);
+  // Class settings and editing a task (migration 007)
+  db.classes.push({ id: 'c-2', name: 'Year 11 CS', join_code: 'YY11ZZ', teacher_id: 't-1', created_at: '2026-01-05' });
+  await p.goto('http://localhost:5812/classes'); await p.waitForTimeout(2500);
+  await p.getByText('Year 10 CS', { exact: true }).click(); await p.waitForTimeout(1500);
+  await p.getByRole('button', { name: 'Class settings' }).click(); await p.waitForTimeout(800);
+  await p.getByLabel('Class name').fill('Year 10 CS Blue');
+  await p.getByLabel('Description').fill('Paper 2 practice, tasks every Monday');
+  await p.getByRole('button', { name: 'Save', exact: true }).click(); await p.waitForTimeout(1500);
+  const c1 = db.classes.find((x) => x.id === 'c-1');
+  check('class settings rename the class and save a description', c1.name === 'Year 10 CS Blue' && c1.description === 'Paper 2 practice, tasks every Monday' && /tasks every Monday/.test(await body()));
+  await p.getByText('Double it').click(); await p.waitForTimeout(1500);
+  await p.getByRole('button', { name: 'Edit task' }).click(); await p.waitForTimeout(800);
+  check('Edit task opens the task without the AI box', (await p.getByLabel('Title').inputValue()) === 'Double it' && !/Write it with AI/.test(await body()) && /keeps its 2 tests/.test(await body()));
+  await p.getByLabel('Title').fill('Double it (v2)');
+  await p.getByRole('radio', { name: 'In a week' }).click();
+  await p.getByRole('button', { name: 'Save changes' }).click(); await p.waitForTimeout(1500);
+  const a1 = db.assignments.find((x) => x.id === 'a-1');
+  check('editing a task saves the title and due date and keeps its tests', a1.title === 'Double it (v2)' && !!a1.due_at && a1.tests.length === 2);
+  await p.getByText('Double it (v2)').click(); await p.waitForTimeout(1500);
+  await p.getByRole('button', { name: 'Copy to another class' }).click(); await p.waitForTimeout(1200);
+  await p.getByText('Year 11 CS', { exact: true }).last().click(); await p.waitForTimeout(1500);
+  check('a task can be copied to another class', db.assignments.some((x) => x.class_id === 'c-2' && x.title === 'Double it (v2)' && x.tests.length === 2));
+  c1.archived = true;
+  await p.goto('http://localhost:5812/classes'); await p.waitForTimeout(2500);
+  check('archived classes are folded away on the teacher’s list', /Archived classes \(1\)/.test(await body()) && !/Year 10 CS Blue/.test(await body()));
+  await p.getByText('Archived classes (1)').click(); await p.waitForTimeout(400);
+  await p.getByText('Year 10 CS Blue', { exact: true }).click(); await p.waitForTimeout(1500);
+  check('an archived class says so', /This class is archived/.test(await body()));
+  await p.getByRole('button', { name: 'Class settings' }).click(); await p.waitForTimeout(800);
+  if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/app-class-settings.png` });
+  await p.getByRole('button', { name: 'Unarchive this class' }).click(); await p.waitForTimeout(1500);
+  check('a class can be unarchived', c1.archived === false);
   check('no page errors (teacher)', errors.length === 0);
   if (errors.length) console.log(errors.join('\n'));
   await ctx.close();

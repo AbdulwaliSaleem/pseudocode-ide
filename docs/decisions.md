@@ -5,6 +5,10 @@ doesn't ask again or undo it. Put the newest entries at the top of each list, an
 
 ## Owner decisions
 
+- **2026-12-07**: The owner wants people to see each other's profiles (teacher and students, and classmates). Done
+  without widening the `profiles` read policy, because that row has the email: `public_profile()` and `class_people()`
+  return only public fields, and only for people who share a class.
+
 - **2026-12-05**: The owner's Play developer account is already verified, so no D-U-N-S step. Until there is a support address on the owner's own domain, the privacy policy points to the developer contact on the Play page.
 
 - **2026-12-05**: The owner wants phone app changes batched into one test build (each APK takes about 20 minutes).

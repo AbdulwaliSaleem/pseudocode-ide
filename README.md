@@ -127,6 +127,9 @@ in the same layout as the USACO IDE.
    `https://pseudocodecompiler.vercel.app`) so sign-up and password emails link back to it.
 4. In Vercel, add `SUPABASE_URL` and `SUPABASE_ANON_KEY` (from **Project Settings → API**) and redeploy.
    Locally: `SUPABASE_URL=... SUPABASE_ANON_KEY=... node tools/serve.js 5791`.
+- **Free plan and PseudoIDE Pro (version 1.1, switched off for now).** Daily limits on the AI and teacher features,
+  a short rewarded ad for one more use (Android app), or Pro for no limits and no ads. Running code, the editor and joining
+  a class stay free. See [docs/monetization.md](docs/monetization.md).
 
 ## For developers and AI agents
 

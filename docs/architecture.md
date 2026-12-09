@@ -30,7 +30,8 @@ through a few globals.
 3. `js/themes.js` sets `window.PSEUDO_THEMES`.
 4. `js/flowchart.js` sets `window.Flowchart = { build, exprText }`.
 5. `js/buddy.js` sets `window.Buddy`.
-6. `js/classroom.js` sets `window.Classroom = { init, open, close, isOpen }`.
+6. `js/plan.js` sets `window.Plan` (free plan, ads, Pro; version 1.1, see [monetization.md](monetization.md)). Loaded before `js/buddy.js`.
+6b. `js/classroom.js` sets `window.Classroom = { init, open, close, isOpen }`.
 7. `js/app.js` is the IDE. It waits for Monaco's loader, then calls `start(monaco)`.
 8. The Monaco loader comes from the CDN. An inline script after it boots the editor, or falls back to a textarea.
 
@@ -202,3 +203,13 @@ Phones were slow, so these are deliberate. Don't undo them without measuring on 
   selection highlights when `phone()` is true.
 - The service worker (`sw.js`, phones only) caches the versioned CDN files (Monaco, fonts) cache-first, so a repeat
   visit doesn't download Monaco again. See [PWA.md](PWA.md).
+
+## Monetization (version 1.1, off by default)
+
+- `js/plan.js` (`window.Plan`), `api/_lib/billing.js`, `api/ad-reward.js`, `api/billing-webhook.js`,
+  `api/_lib/providers/{revenuecat,paddle}.js`, `tools/dev/billing-mock.js`, `tests/billing.test.js`. Files and folders
+  in `api/` that start with `_` are helpers, not routes (Vercel and `tools/serve.js` both skip them).
+- `Classroom` also exports `client()`, `user()`, `profile()` and `signIn()` for `js/plan.js`. `initPlan()` in `js/app.js`
+  runs after `initClassroom()`.
+- `/api/config` also returns `monetization: { enabled, mock, webAds, paddle }`.
+- Details: [monetization.md](monetization.md).

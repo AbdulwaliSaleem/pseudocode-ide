@@ -16,6 +16,14 @@
   const X = '<svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>';
   const initials = (n) => (String(n || "?").trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("") || "?").toUpperCase();
   const isTeacher = () => profile && profile.role === "teacher";
+  // Free plan (js/plan.js, migration 008). Both do nothing special while monetization is off.
+  const aiHeaders = () => (window.Plan ? window.Plan.authHeaders({ "Content-Type": "application/json" }) : Promise.resolve({ "Content-Type": "application/json" }));
+  /** Runs a Supabase insert; when a free plan limit stops it and the teacher watches an ad, runs it again. */
+  async function withPlan(run) {
+    let res = await run();
+    for (let i = 0; i < 2 && res.error && window.Plan && (await window.Plan.handleDbError(res.error)); i++) res = await run();
+    return res;
+  }
   /** "NEW" label until the feature is opened once (js/app.js What's new). */
   const newPill = (k) => (window.PseudoNew && window.PseudoNew.isNew(k) ? ` <b class="new-pill">NEW</b>` : "");
   const seen = (k) => { if (window.PseudoNew) window.PseudoNew.seen(k); };
@@ -43,6 +51,7 @@
       if (event === "PASSWORD_RECOVERY") showGate("newpass");
       await loadProfile();
       renderButton();
+      if (window.Plan) window.Plan.refresh();
       if (!$("#classModal").hidden) render();
     });
     const { data } = await sb.auth.getSession();
@@ -75,6 +84,27 @@
     if (!user) { profile = null; return; }
     const { data } = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
     profile = data || { id: user.id, email: user.email, full_name: (user.user_metadata || {}).full_name || "", role: (user.user_metadata || {}).role === "teacher" ? "teacher" : "student" };
+  }
+
+  /** CSV download, or a printable report (the browser's Print → Save as PDF). */
+  function exportGrades(className, rows, pdf) {
+    const head = ["Student", "Username", "Task", "Tests passed", "Tests", "Mark", "Out of", "Handed in"];
+    const vals = rows.map((x) => [x.student, x.username || "", x.task, x.passed, x.total, x.score == null ? "" : +x.score, x.out_of == null ? "" : +x.out_of, x.handed_in ? new Date(x.handed_in).toISOString().slice(0, 16).replace("T", " ") : ""]);
+    if (!pdf) {
+      const cell = (v) => { const t = String(v == null ? "" : v); return /[",\n]/.test(t) || /^[=+\-@]/.test(t) ? `"${t.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : t; };
+      const csv = [head, ...vals].map((r) => r.map(cell).join(",")).join("\r\n");
+      const url = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv" }));
+      const a = Object.assign(document.createElement("a"), { href: url, download: `${host.slug ? host.slug(className) : "class"}-grades.csv` });
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+      return;
+    }
+    const w = window.open("", "_blank");
+    if (!w) { host.toast("Allow pop-ups to open the report.", "err"); return; }
+    w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(className)} grades</title><style>body{font:13px system-ui,sans-serif;margin:24px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:4px 6px;text-align:left}th{background:#eee}</style>
+      <h2>${esc(className)}: grades</h2><p>PseudoIDE · Cambridge O Level 2210 / IGCSE 0478 · ${esc(new Date().toLocaleDateString())}</p>
+      <table><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr>${vals.map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("") || '<tr><td colspan="8">No hand-ins yet.</td></tr>'}</table>
+      <script>setTimeout(()=>print(),300)<\/script>`);
+    w.document.close();
   }
 
   // ------------------------------------------------------------------ chrome
@@ -305,8 +335,10 @@
       $(".cl-exam [type=submit]").disabled = true;
       let r, j;
       try {
-        r = await fetch("/api/buddy", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "exam", questions: sec("questions"), answers: sec("answers"), scheme: sec("scheme") }) });
+        const send = async () => fetch("/api/buddy", { method: "POST", headers: await aiHeaders(), body: JSON.stringify({ mode: "exam", questions: sec("questions"), answers: sec("answers"), scheme: sec("scheme") }) });
+        r = await send();
         j = await r.json().catch(() => null);
+        if ((r.status === 402 || r.status === 401) && window.Plan && (await window.Plan.handleApi(r, j))) { r = await send(); j = await r.json().catch(() => null); }
       } catch { r = null; }
       busy = false;
       if (!r) { msg("Can't reach the server. Check your internet connection.", true); $(".cl-exam [type=submit]").disabled = false; return; }
@@ -470,8 +502,11 @@
       btn.disabled = true; m.textContent = "Writing the question… this can take up to a minute."; m.classList.remove("err");
       let r, j;
       try {
-        r = await fetch("/api/buddy", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "practice", ...opts }) });
+        // purpose: "class_task" = the teacher feature "AI-written tasks" (no free uses: an ad each, or Pro).
+        const send = async () => fetch("/api/buddy", { method: "POST", headers: await aiHeaders(), body: JSON.stringify({ mode: "practice", purpose: "class_task", ...opts }) });
+        r = await send();
         j = await r.json().catch(() => null);
+        if ((r.status === 402 || r.status === 401) && window.Plan && (await window.Plan.handleApi(r, j))) { r = await send(); j = await r.json().catch(() => null); }
       } catch { r = null; }
       busy = false; btn.disabled = false;
       if (!r || !r.ok || !j || !j.task) {
@@ -506,7 +541,7 @@
         view = "assign"; render();
         return;
       }
-      const { error } = await sb.from("assignments").insert({ class_id: c.id, title: d.title.trim(), question: d.question, starter: d.starter, tests: cur.tests, mark_scheme, due_at });
+      const { error } = await withPlan(() => sb.from("assignments").insert({ class_id: c.id, title: d.title.trim(), question: d.question, starter: d.starter, tests: cur.tests, mark_scheme, due_at }));
       busy = false;
       if (error) { msg(error.message, true); return; }
       host.toast(`Task set for ${c.name}`);
@@ -539,6 +574,7 @@
         <td>${s ? `<button class="cl-link" data-code="${m.student_id}">Open code</button>` : ""}</td></tr>`; }).join("") || '<tr><td colspan="5" class="cl-empty">No students in this class yet.</td></tr>'}
     </tbody></table></div>
     <div class="cl-actions cl-task-tools"><button class="btn sm" data-act="edittask">✎ Edit task</button>
+      <button class="btn sm" data-act="exportcsv" title="All of this class's marks as a spreadsheet">⬇ Export grades (CSV)</button><button class="btn sm" data-act="exportpdf" title="A printable report you can save as PDF">🖨 Grade report (PDF)</button>
       ${others.length ? `<span class="cl-copy"><select id="clCopyTo" aria-label="Class to copy to">${others.map((o) => `<option value="${o.id}">${esc(o.name)}</option>`).join("")}</select><button class="btn sm" data-act="copytask">Copy to this class</button></span>` : ""}</div>
     <div class="cl-foot"><button class="cl-link" data-act="refresh">Refresh</button><button class="cl-link danger" data-act="delassign">Delete this task</button></div>`;
   }
@@ -688,7 +724,7 @@
         const name = $("#clNewClass").value.trim();
         if (!name) { $("#clNewClass").focus(); return; }
         busy = true;
-        const { data, error } = await sb.from("classes").insert({ name, teacher_id: user.id }).select().single();
+        const { data, error } = await withPlan(() => sb.from("classes").insert({ name, teacher_id: user.id }).select().single());
         busy = false;
         if (error) { msg(error.message, true); return; }
         ctx.cls = data; view = "class"; render();
@@ -729,10 +765,19 @@
         t.closest(".cl-report").innerHTML = '<span class="cl-meta">Reported. Thank you, we will look at it.</span>';
         break;
       }
+      case "exportcsv":
+      case "exportpdf": {
+        // Grade exports are Pro only while the free plan is on (class_results() checks it on the server).
+        let res = await sb.rpc("class_results", { p_class: ctx.cls.id });
+        if (res.error && window.Plan && (await window.Plan.handleDbError(res.error))) res = await sb.rpc("class_results", { p_class: ctx.cls.id });
+        if (res.error) { if (!(window.Plan && window.Plan.limitOf(res.error))) host.toast(res.error.message, "err"); return; }
+        exportGrades(ctx.cls.name, res.data || [], d.act === "exportpdf");
+        break;
+      }
       case "copytask": {
         const to = $("#clCopyTo").value, a = ctx.assign;
         busy = true;
-        const { error } = await sb.from("assignments").insert({ class_id: to, title: a.title, question: a.question, starter: a.starter, tests: a.tests, mark_scheme: a.mark_scheme, due_at: a.due_at });
+        const { error } = await withPlan(() => sb.from("assignments").insert({ class_id: to, title: a.title, question: a.question, starter: a.starter, tests: a.tests, mark_scheme: a.mark_scheme, due_at: a.due_at }));
         busy = false;
         if (error) { host.toast(error.message, "err"); return; }
         host.toast(`Copied "${a.title}" to ${$("#clCopyTo").selectedOptions[0].textContent}`);
@@ -997,5 +1042,6 @@
     });
   }
 
-  window.Classroom = { init, open, close: closeModal, isOpen: () => !$("#classModal").hidden };
+  // client/user/profile are read by js/plan.js (free plan, Pro) to check the plan with the user's own token.
+  window.Classroom = { init, open, close: closeModal, isOpen: () => !$("#classModal").hidden, client: () => client(), user: () => user, profile: () => profile, signIn: () => showGate("login") };
 })();

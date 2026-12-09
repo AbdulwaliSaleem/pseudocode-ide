@@ -44,6 +44,7 @@ Newest first. Add a line for every change you push (date, then what changed for 
 - Phone app: Use my question can now take a photo, pick a photo, or pick a PDF of the question and of its mark scheme, like the website. Privacy policy and Data safety notes updated for photos, PDFs and the camera.
 
 ## 2026-12-09 (branch monetization-1.1, not on the live site)
+- Website: the free plan, a "watch an ad or get Pro" sheet, a Pro screen with Paddle checkout in local currency, Pro theme tags with 24-hour unlocks, a 10-program cap, and grade exports (CSV and printable PDF) for Pro teachers. All hidden while monetization is off. Local fakes: `--mock-pay`. Owner's limits: AI-written tasks need an ad each (0 free), AI help 3 a day then 1 per ad, practice exam 1 a day then 1 per ad.
 - Work in progress: free plan limits, rewarded-ad credits and PseudoIDE Pro. Migration 008 (switched OFF by default, not applied to the live database), server checks in `api/buddy.js`, new `api/ad-reward.js` (AdMob server-side verification) and `api/billing-webhook.js` (RevenueCat and Paddle). Website and phone app screens are not built yet.
 
 ## 2026-12-05

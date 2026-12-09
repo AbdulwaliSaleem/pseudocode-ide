@@ -12,6 +12,7 @@ module.exports = function handler(req, res) {
     supabase: url && anonKey ? { url, anonKey } : null,
     monetization: {
       enabled: env.MONETIZATION_ENABLED === "1",
+      mock: env.BILLING_MOCK === "1", // only tools/serve.js --mock-pay sets this
       webAds: env.WEB_ADS_PROVIDER || "none", // "none" until a web rewarded-ad provider is set up (docs/monetization.md)
       paddle: env.PADDLE_CLIENT_TOKEN ? {
         token: env.PADDLE_CLIENT_TOKEN,

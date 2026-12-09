@@ -264,7 +264,10 @@ module.exports = async function handler(req, res) {
         return res.status(503).json({ error: "Couldn't check your plan just now. Try again in a moment." });
       }
       if (!gate || !gate.allowed) {
-        return res.status(402).json({ error: `You've used today's free ${billing.LABELS[feature]}. Watch a short ad for 1 more, or get PseudoIDE Pro.`, limit: { feature, ...(gate || {}) } });
+        const msg = gate && gate.limit === 0
+          ? `Each of the ${billing.LABELS[feature]} needs a short ad, or PseudoIDE Pro.`
+          : `You've used today's free ${billing.LABELS[feature]}. Watch a short ad for 1 more, or get PseudoIDE Pro.`;
+        return res.status(402).json({ error: msg, limit: { feature, ...(gate || {}) } });
       }
     }
   }

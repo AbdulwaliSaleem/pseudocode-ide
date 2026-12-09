@@ -10,7 +10,7 @@
  *
  * Bump VERSION when the precache list changes. Old caches are deleted on activate.
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const SITE_CACHE = `pseudoide-site-${VERSION}`;
 const CDN_CACHE = `pseudoide-cdn-${VERSION}`;
 
@@ -23,6 +23,7 @@ const PRECACHE = [
   "/js/themes.js",
   "/js/flowchart.js",
   "/js/buddy.js",
+  "/js/plan.js",
   "/js/classroom.js",
   "/js/app.js",
   "/js/pwa.js",

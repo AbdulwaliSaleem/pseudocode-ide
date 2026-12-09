@@ -4,7 +4,7 @@
 // rules only roughly, and it can't reproduce PostgREST errors (such as ambiguous embeds), so
 // check real queries against the live REST API too (see docs/development.md).
 (() => {
-  const db = window.__db = { profiles: [], classes: [], class_members: [], assignments: [], submissions: [], user_progress: [], feedback: [] };
+  const db = window.__db = { profiles: [], classes: [], class_members: [], assignments: [], submissions: [], user_progress: [], feedback: [], user_programs: [] };
   const users = window.__users = {};
   let session = null;
   const listeners = [];
@@ -12,6 +12,18 @@
   const now = () => new Date().toISOString();
   const emit = (ev) => listeners.forEach((f) => f(ev, session));
   const me = () => session && session.user.id;
+  // A token shaped like a Supabase JWT, so api/buddy.js can tell who is asking (tools/dev/billing-mock.js).
+  const sess = (u) => ({ user: u, access_token: "mock." + btoa(JSON.stringify({ sub: u.id })).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_") + ".x" });
+  // Free plan (migration 008): with `node tools/serve.js --mock-pay` the plan lives in the dev server; without it
+  // every check says yes, like the live site while monetization is off.
+  async function bill(op, body) {
+    try {
+      const r = await fetch("/api/dev-billing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op, uid: me(), ...body }) });
+      return r.ok ? await r.json() : null;
+    } catch { return null; }
+  }
+  const limitErr = async (what, ctx) => { const j = await bill("check", { what, ...ctx }); return j && j.error ? j.error : null; };
+  const todayStart = () => new Date().toISOString().slice(0, 10);
   const auth = {
     onAuthStateChange(f) { listeners.push(f); return { data: { subscription: { unsubscribe() {} } } }; },
     async getSession() { return { data: { session } }; },
@@ -21,14 +33,14 @@
       const d = options.data || {};
       db.profiles.push({ id: u.id, email, full_name: d.full_name || [d.first_name, d.last_name].filter(Boolean).join(" "), username: d.username ? String(d.username).toLowerCase() : null, first_name: d.first_name || "", last_name: d.last_name || "", country: d.country || "", role: options.data.role === "teacher" ? "teacher" : "student", created_at: now() });
       users[email] = { u, password };
-      session = { user: u };
+      session = sess(u);
       setTimeout(() => emit("SIGNED_IN"));
       return { data: { session, user: u } };
     },
     async signInWithPassword({ email, password }) {
       const m = users[email];
       if (!m || m.password !== password) return { error: { message: "Invalid login credentials" } };
-      session = { user: m.u };
+      session = sess(m.u);
       setTimeout(() => emit("SIGNED_IN"));
       return { data: { session } };
     },
@@ -72,11 +84,19 @@
       if (this.op === "insert") {
         const r = Object.assign({ id: uid(), created_at: now() }, this.row);
         if (this.t === "classes") { if (prof(me()).role !== "teacher") return { error: { message: "new row violates row-level security policy" } }; r.join_code = uid().slice(0, 6).toUpperCase(); }
+        // The plan triggers of migration 008.
+        if (this.t === "classes") { const e = await limitErr("class_create", { count: T.filter((x) => x.teacher_id === me()).length }); if (e) return { error: e }; }
+        if (this.t === "assignments") { const e = await limitErr("task_create", { count: T.filter((x) => x.class_id === r.class_id && String(x.created_at).slice(0, 10) === todayStart()).length }); if (e) return { error: e }; }
         T.push(r);
         return { data: this.one ? r : [r] };
       }
       if (this.op === "upsert") {
-        const i = this.t === "user_progress" ? T.findIndex((x) => x.user_id === this.row.user_id) : T.findIndex((x) => x.assignment_id === this.row.assignment_id && x.student_id === this.row.student_id);
+        if (this.t === "user_programs" && Array.isArray(this.row.data)) {
+          const old = T.find((x) => x.user_id === this.row.user_id);
+          const e = await limitErr("programs", { count: this.row.data.length, before: old && Array.isArray(old.data) ? old.data.length : 0 });
+          if (e) return { error: e };
+        }
+        const i = this.t === "user_progress" || this.t === "user_programs" ? T.findIndex((x) => x.user_id === this.row.user_id) : T.findIndex((x) => x.assignment_id === this.row.assignment_id && x.student_id === this.row.student_id);
         if (i >= 0) T[i] = Object.assign(T[i], this.row); else T.push(Object.assign({ id: uid() }, this.row));
         return { data: null };
       }
@@ -102,6 +122,23 @@
       }),
     },
     async rpc(name, args) {
+      if (name === "my_plan") {
+        const j = me() ? await bill("plan", { classes: db.classes.filter((c) => c.teacher_id === me()).length }) : null;
+        return { data: j || { enabled: false, pro: false } };
+      }
+      if (name === "consume_feature") { const j = await bill("consume", { feature: args.p_feature }); return { data: j || { allowed: true, source: "off" } }; }
+      if (name === "class_results") {
+        const c = db.classes.find((x) => x.id === args.p_class && x.teacher_id === me());
+        if (!c) return { error: { message: "Only the teacher of this class can export its results." } };
+        const j = await bill("plan", {});
+        if (j && j.enabled && !j.pro) return { error: { message: "Exporting grades is part of PseudoIDE Pro.", details: "plan_limit:export" } };
+        const rows = [];
+        db.assignments.filter((a) => a.class_id === c.id).forEach((a) => db.submissions.filter((s) => s.assignment_id === a.id).forEach((s) => {
+          const p = prof(s.student_id) || {};
+          rows.push({ student: p.full_name, username: p.username, task: a.title, passed: s.passed, total: s.total, score: s.score, out_of: s.out_of, handed_in: s.updated_at });
+        }));
+        return { data: rows };
+      }
       if (name === "username_available") return { data: /^[a-z0-9_.]{3,20}$/.test(String(args.p_username).trim().toLowerCase()) && !db.profiles.some((p) => p.username === String(args.p_username).trim().toLowerCase()) };
       if (name === "email_for_login") {
         const l = String(args.p_login).trim();
@@ -138,6 +175,10 @@
       const c = db.classes.find((x) => x.join_code === String(args.p_code).trim().toUpperCase());
       if (!c) return { error: { message: "No class has that code" } };
       if (c.archived) return { error: { message: "This class is closed. Ask your teacher." } };
+      if (!db.class_members.some((m) => m.class_id === c.id && m.student_id === me())) {
+        const e = await limitErr("class_students", { count: db.class_members.filter((m) => m.class_id === c.id).length, uid: c.teacher_id });
+        if (e) return { error: e };
+      }
       if (!db.class_members.some((m) => m.class_id === c.id && m.student_id === me())) db.class_members.push({ class_id: c.id, student_id: me(), joined_at: now() });
       return { data: { id: c.id, name: c.name } };
     },

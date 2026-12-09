@@ -180,3 +180,9 @@ Overview: [mobile.md](mobile.md).
   Change it whenever the app starts collecting something new, and update `mobile/docs/DATA-SAFETY.md` with it.
 - **Delete account on the web**: `delete-account.html`. Sign in with email or username, type DELETE, and it calls the
   `delete_my_account` RPC. Google Play needs this web link as well as the in-app button.
+
+## Free plan, ads and PseudoIDE Pro (version 1.1, off by default)
+
+Limits per feature, rewarded ads that unlock one more use, and a Pro subscription (Google Play in the app, Paddle on
+the website). Files: `js/plan.js`, `api/buddy.js`, `api/ad-reward.js`, `api/billing-webhook.js`, migration 008.
+Full rules and how each is enforced: [monetization.md](monetization.md).

@@ -42,6 +42,14 @@ Opening `index.html` straight from disk also works, but then there are no `api/`
 - After testing, clear the test data from the browser: the `localStorage` keys `pide.progress*` and `pide.classTask`,
   and `sessionStorage` `pide.skipLogin`.
 
+## Free plan, ads and Pro (version 1.1)
+
+```bash
+node tools/serve.js 5791 --mock-ai --mock-pay   # then open http://localhost:5791/?mock=supabase
+```
+
+`--mock-pay` switches the free plan on with fake ads and a fake checkout. See [monetization.md](monetization.md).
+
 ## Tests
 
 ```bash

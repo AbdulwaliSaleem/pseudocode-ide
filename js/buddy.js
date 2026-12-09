@@ -377,9 +377,10 @@
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 22000);
     try {
+      const P = window.Plan;
       const r = await fetch("/api/buddy", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: P ? await P.authHeaders({ "Content-Type": "application/json" }) : { "Content-Type": "application/json" },
         signal: ctrl.signal,
         body: JSON.stringify({
           question,
@@ -391,6 +392,12 @@
       });
       const j = await r.json().catch(() => ({}));
       if (r.ok && j.answer) return { text: j.answer };
+      // Free plan limit (402) or not signed in (401): the sheet / sign-in message is shown, then ask again if an ad was watched.
+      if ((r.status === 402 || r.status === 401) && P) {
+        clearTimeout(timer);
+        if (await P.handleApi(r, j)) return askAi(question);
+        return { fail: true, limited: true, msg: j.error };
+      }
       return { fail: true, busy: r.status === 429, msg: j.error };
     } catch { return { fail: true }; }
     finally { clearTimeout(timer); }
@@ -417,7 +424,8 @@
     aiBusy = false;
     if (r.text) { addMsg("bot", r.text); setMood("happy"); return; }
     const a = fallback();
-    addMsg("bot", (r.busy ? voice("I've answered a lot of questions just now, so here's my quick answer:") + "\n" : "") + a);
+    addMsg("bot", (r.busy ? voice("I've answered a lot of questions just now, so here's my quick answer:") + "\n"
+      : r.limited ? voice("No AI answer this time, so here's my quick built-in answer:") + "\n" : "") + a);
     setMood("happy");
   }
 
@@ -817,9 +825,11 @@
     try {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 65000);
-      r = await fetch("/api/buddy", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), signal: ctrl.signal });
+      const P = window.Plan;
+      r = await fetch("/api/buddy", { method: "POST", headers: P ? await P.authHeaders({ "Content-Type": "application/json" }) : { "Content-Type": "application/json" }, body: JSON.stringify(payload), signal: ctrl.signal });
       clearTimeout(timer);
       j = await r.json().catch(() => ({}));
+      if ((r.status === 402 || r.status === 401) && P) { typing.remove(); if (await P.handleApi(r, j)) return runTask(payload, waitText); setMood("think"); say(voice(j.error || "")); return; }
     } catch { r = null; }
     typing.remove();
     if (!r || !r.ok || !j.task) {

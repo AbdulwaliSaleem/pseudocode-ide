@@ -29,6 +29,9 @@
   let editor = null, inputEditor = null;
   const app = $("#app");
 
+  // JSON headers for /api/buddy, with the Supabase token when signed in (free plan checks, js/plan.js).
+  const authJson = () => (window.Plan ? Plan.authHeaders({ "Content-Type": "application/json" }) : Promise.resolve({ "Content-Type": "application/json" }));
+
   // ---------------------------------------------------------------- toasts
   function toast(msg, kind, action) {
     const el = document.createElement("div");
@@ -1912,7 +1915,7 @@
     const testText = results.map((r) => `${r.pass ? "PASS" : "FAIL"} ${r.name} | input: ${r.input.replace(/\n/g, ", ")} | expected: ${r.expected.trim().replace(/\n/g, " / ")} | got: ${String(r.got).trim().replace(/\n/g, " / ")}`).join("\n");
     let res = null, err = "";
     try {
-      const r = await fetch("/api/buddy", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "mark", question: o.question, markScheme: o.markScheme, code: o.code, tests: testText }) });
+      const r = await fetch("/api/buddy", { method: "POST", headers: await authJson(), body: JSON.stringify({ mode: "mark", question: o.question, markScheme: o.markScheme, code: o.code, tests: testText }) });
       const j = await r.json().catch(() => ({}));
       if (r.ok && j.result) res = j.result; else err = r.status === 429 ? "Too many requests just now." : (j.error || "Marking failed.");
     } catch { err = "Couldn't reach the marker."; }
@@ -2061,11 +2064,17 @@
       $("#examMsg").textContent = size === "long" ? "Writing your exam question… this can take up to a minute." : "Writing your exam question…";
       let j = {}, r = null;
       try {
-        r = await fetch("/api/buddy", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "practice", topic, size, exam: true }) });
+        r = await fetch("/api/buddy", { method: "POST", headers: await authJson(), body: JSON.stringify({ mode: "practice", topic, size, exam: true }) });
         j = await r.json().catch(() => ({}));
       } catch { r = null; }
       busy = false;
       $("#examStart").disabled = false;
+      // Free plan: 1 practice exam a day, then one more per watched ad (before the exam starts, never during it).
+      if (r && (r.status === 402 || r.status === 401) && window.Plan) {
+        $("#examMsg").textContent = j.error || "";
+        if (await Plan.handleApi(r, j)) { $("#examMsg").textContent = ""; return start(); }
+        return;
+      }
       const task = j.task;
       if (!r || !r.ok || !task || !task.markScheme || !task.markScheme.length) {
         $("#examMsg").textContent = r && r.status === 429 ? "Too many requests just now. Wait a few minutes and try again." : (j.error || "Couldn't make the exam question. Please try again.");
@@ -2289,7 +2298,9 @@
     toast("Code formatted");
   }
 
-  function newProgram() {
+  async function newProgram() {
+    // Free plan (js/plan.js): 10 programs. Always yes while monetization is off.
+    if (window.Plan && !(await Plan.allowPrograms(fileTabs.filter((t) => !t.preview).length))) return;
     openTab("untitled.pseudo", "// New program\n\n");
     if (editor.kind === "monaco") editor.raw.setPosition({ lineNumber: 3, column: 1 });
     showOnMobile("code");
@@ -2638,12 +2649,36 @@
   function setTheme(id) {
     const t = THEMES.find((x) => x.id === id);
     if (t && !Badges.unlocked(t)) { toast(`🔒 ${t.name} is a rare theme. ${Badges.lockHint(t)}`, "err", { label: "Badges", fn: () => { closeThemes(); Badges.open(); } }); return; }
+    // Free plan: Midnight, Daylight and High Contrast are free; others need Pro or a watched ad (24 hours).
+    if (t && window.Plan && !Plan.themeAllowed(id)) { unlockTheme(t); return; }
     settings.theme = id;
     saveSettings();
     applyTheme();
     if (mdPreviewVisible()) renderMdPreview();
     if (window.Buddy) Buddy.setTheme(currentTheme(), true);
     Badges.themeTried(currentTheme().id);
+  }
+  // Free plan, ads and Pro (js/plan.js). Does nothing visible while monetization is off.
+  function initPlan() {
+    if (!window.Plan) return;
+    Plan.init({ toast, examActive: () => Exam.active(), themeIsLight: () => currentTheme().mode === "light" });
+    Plan.onChange(() => {
+      if (!$("#themeModal").hidden) openThemes();
+      // A 24-hour theme unlock ran out (or the free plan was switched on): go back to a free theme.
+      const id = settings.theme;
+      if (id && id !== "system" && Plan.on() && !Plan.themeAllowed(id)) {
+        const name = (THEMES.find((x) => x.id === id) || {}).name || id;
+        settings.theme = currentTheme().mode === "light" ? "daylight" : "midnight";
+        saveSettings(); applyTheme();
+        if (window.Buddy) Buddy.setTheme(currentTheme(), true);
+        toast(`${name} is a Pro theme, so you're back on ${currentTheme().name}. Watch an ad or get Pro to use it again.`);
+      }
+    });
+  }
+  async function unlockTheme(t) {
+    if (Exam.active()) { toast("Themes can be unlocked after the exam.", "err"); return; }
+    const res = await Plan.limitSheet("theme", `${t.name} is a Pro theme. Watch a short ad to use it (and its buddy) for 24 hours, or get Pro to keep every theme.`, "theme:" + t.id).catch(() => null);
+    if (res === "ad") { setTheme(t.id); if (!$("#themeModal").hidden) openThemes(); }
   }
   const mdPreviewVisible = () => !$("#mdPreview").hidden;
   function themeTile(t) {
@@ -2659,8 +2694,10 @@
     ].join("\n");
     const pane = (body, cls) => `<div class="tt-pane" style="background:${u.panel};border-color:${u.line}"><div class="tt-bar" style="background:${u.head};border-bottom:1px solid ${u.line}"><i style="background:${u.accent}"></i><i style="background:${u.line2}"></i></div><div class="${cls}">${body}</div></div>`;
     const locked = !Badges.unlocked(t);
+    const paid = !locked && window.Plan && !Plan.themeAllowed(t.id);
+    const left = !locked && !paid && window.Plan && Plan.on() && !Plan.isPro() ? Plan.themeUnlockLeft(t.id) : "";
     return `<button class="theme-tile${t.rare ? " rare" : ""}${locked ? " locked" : ""}" data-theme="${t.id}" title="${locked ? esc(Badges.lockHint(t)) : `Use the ${esc(t.name)} theme`}">
-      ${locked ? `<span class="tt-lock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>` : ""}
+      ${paid ? `<span class="tt-pro">PRO</span>` : ""}${locked ? `<span class="tt-lock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>` : ""}
       <div class="tt-preview" style="background:${u.bg}">
         ${pane(code, "tt-code")}
         <div class="tt-side">
@@ -2669,7 +2706,7 @@
         </div>
         <span class="tt-run" style="background:linear-gradient(135deg, ${u.accent}, ${u.accent2})"></span>
       </div>
-      <div class="tt-meta"><div><div class="tt-name">${esc(t.name)}${t.rare ? ' <span class="tt-rare">Rare</span>' : ""}</div><div class="tt-tag">${esc(locked ? Badges.lockHint(t) : t.tag)}</div></div>
+      <div class="tt-meta"><div><div class="tt-name">${esc(t.name)}${t.rare ? ' <span class="tt-rare">Rare</span>' : ""}</div><div class="tt-tag">${esc(locked ? Badges.lockHint(t) : paid ? "Pro · or watch an ad for 24 hours" : left ? `Unlocked · ${left}` : t.tag)}</div></div>
         <span class="tt-check"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span></div>
     </button>`;
   }
@@ -3223,6 +3260,7 @@
     Badges.init();
     Split.init();
     initClassroom();
+    initPlan();
     editor.focus();
 
     // Toolbar wiring

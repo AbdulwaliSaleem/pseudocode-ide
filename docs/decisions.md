@@ -104,3 +104,14 @@ doesn't ask again or undo it. Put the newest entries at the top of each list, an
 - Ctrl+N and Ctrl+W are reserved by most browsers; Alt+N and Alt+W always work.
 - The AI rate limit is kept in memory for each function instance, so it is best effort.
 - AI marking is a guide, not an official grade, and the UI says so.
+
+## 2026-12-09: Freemium with rewarded ads and Pro (version 1.1)
+
+- The owner changed the earlier "no ads" plan (mobile/docs/MONETIZATION.md): limits on the costly or teacher features,
+  a rewarded ad for one more use, or Pro (US$1.99/month, US$14.99/year, shown in local currency). Never ads during an
+  exam. AI-written tasks: 0 free (an ad each). AI help: 3 a day, then 1 per ad. Practice exam: 1 a day, then 1 per ad.
+- All checks are server side (Supabase triggers and RPCs, api/buddy.js), and ad credits only come from AdMob SSV.
+- Website checkout is Paddle (works for a seller in Pakistan; Stripe doesn't). The provider is swappable.
+- Web rewarded ads: no provider yet (`WEB_ADS_PROVIDER=none`), so the website offers Pro only at a limit.
+- Free themes: Midnight, Daylight and High Contrast (accessibility). Rare themes earned with badges stay earned.
+- Everything ships switched off; see [monetization.md](monetization.md) for how to turn it on.

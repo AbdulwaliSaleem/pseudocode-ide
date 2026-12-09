@@ -38,3 +38,12 @@ address, update them.
 
 `pseudocodecompiler.vercel.app` is the production domain. `pseudocode-ide.vercel.app` is **someone else's** site, so
 don't link to it.
+
+## Version 1.1 monetization (branch `monetization-1.1`, not live)
+
+New env vars (none needed while it is off): `MONETIZATION_ENABLED` (`1` turns the server checks on),
+`SUPABASE_SERVICE_ROLE_KEY` (secret), `REVENUECAT_WEBHOOK_AUTH` (secret), `PADDLE_WEBHOOK_SECRET` (secret),
+`PADDLE_CLIENT_TOKEN`, `PADDLE_ENV` (`sandbox`/`production`), `PADDLE_PRICE_MONTHLY`, `PADDLE_PRICE_YEARLY`,
+`WEB_ADS_PROVIDER` (default `none`). Webhooks: `/api/billing-webhook?provider=revenuecat` and `?provider=paddle`;
+AdMob SSV callback: `/api/ad-reward`. Play Console: declare **Contains ads** and **In-app purchases**, and create the
+subscriptions `pseudoide_pro_monthly` (US$1.99) and `pseudoide_pro_yearly` (US$14.99) with local prices.

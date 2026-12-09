@@ -2,6 +2,10 @@
 // The key is read from the GEMINI_API_KEY environment variable and never reaches the browser.
 // GET  /api/buddy  -> { ai: true|false }   (lets the page know whether AI answers are switched on)
 // POST /api/buddy  -> { answer: "..." }
+// When the free plan is switched on (MONETIZATION_ENABLED=1) a POST needs "Authorization: Bearer <Supabase token>",
+// and answers 402 { error, limit } when today's free uses and ad credits are used up.
+
+const billing = require("./_lib/billing.js");
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-flash-lite-latest";
 // Marking a whole school exam (mode "exam") needs careful reading of photos and handwriting, so it uses a
@@ -245,6 +249,46 @@ module.exports = async function handler(req, res) {
   let body = req.body;
   if (typeof body === "string") { try { body = JSON.parse(body); } catch { body = null; } }
   if (!body || typeof body !== "object") return res.status(400).json({ error: "Bad request" });
+
+  // ---- Free plan limits (version 1.1). Off unless MONETIZATION_ENABLED=1; see api/_lib/billing.js.
+  let gate = null, feature = null, token = "";
+  if (billing.enabled()) {
+    feature = featureFor(body);
+    if (feature) {
+      token = billing.bearer(req);
+      if (!token) return res.status(401).json({ error: "Sign in (it's free) to use the buddy's AI answers. If you don't see Sign in, update the app.", signIn: true });
+      try { gate = await billing.consume(token, feature); }
+      catch (e) {
+        if (e.status === 401 || /jwt/i.test(e.message)) return res.status(401).json({ error: "Please sign in again to use the AI.", signIn: true });
+        console.error("Plan check failed", e.status, e.message);
+        return res.status(503).json({ error: "Couldn't check your plan just now. Try again in a moment." });
+      }
+      if (!gate || !gate.allowed) {
+        return res.status(402).json({ error: `You've used today's free ${billing.LABELS[feature]}. Watch a short ad for 1 more, or get PseudoIDE Pro.`, limit: { feature, ...(gate || {}) } });
+      }
+    }
+  }
+  await answer(req, res, body, key);
+  // The AI failed after a free use or an ad credit was counted: give it back.
+  if (gate && (gate.source === "free" || gate.source === "credit") && res.statusCode >= 400) {
+    const uid = billing.subOf(token);
+    if (uid) await billing.refund(uid, feature, gate.source).catch((e) => console.error("Refund failed", e.message));
+  }
+};
+
+// Which daily feature a request uses (null = not metered). "mark" marks an answer to a question that was already
+// counted when it was written, so it is free. Teachers' "Write it with AI" sends purpose: "class_task".
+function featureFor(body) {
+  if (body.mode === "mark") return null;
+  if (body.mode === "exam") return "mark_exam";
+  if (body.mode === "practice" || body.mode === "convert") {
+    if (body.purpose === "class_task") return "ai_task";
+    if (body.exam) return "exam";
+  }
+  return "ai_help";
+}
+
+async function answer(req, res, body, key) {
 
   // ---- A: an original practice question on a topic
   // ---- B: turn a question the student already has into a practice task

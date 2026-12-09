@@ -43,6 +43,9 @@ Newest first. Add a line for every change you push (date, then what changed for 
 - Database: migration 005 adds `feedback`, `app_events` and `user_programs` (applied to the live project).
 - Phone app: Use my question can now take a photo, pick a photo, or pick a PDF of the question and of its mark scheme, like the website. Privacy policy and Data safety notes updated for photos, PDFs and the camera.
 
+## 2026-12-09 (branch monetization-1.1, not on the live site)
+- Work in progress: free plan limits, rewarded-ad credits and PseudoIDE Pro. Migration 008 (switched OFF by default, not applied to the live database), server checks in `api/buddy.js`, new `api/ad-reward.js` (AdMob server-side verification) and `api/billing-webhook.js` (RevenueCat and Paddle). Website and phone app screens are not built yet.
+
 ## 2026-12-05
 - Phone app: Markdown notes (⋯ menu → New note). A note ends in .md, is not checked or run, and has Write and Preview, like the website's .md tabs.
 - Phone app: Classes (Account → My classes). Students join with a code, start tasks (question, starter code and tests open as a new program) and hand in from the question screen, with marking when the teacher gave a mark scheme. Teachers create classes, set tasks from the open program (with a due date), see who handed in with test results and marks, open each student's code, and remove students or delete classes and tasks.

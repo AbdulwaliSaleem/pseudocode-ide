@@ -91,9 +91,11 @@
         return { data: this.one ? r : [r] };
       }
       if (this.op === "upsert") {
-        if (this.t === "user_programs" && Array.isArray(this.row.data)) {
+        // The phone app stores { v, programs, deleted, files }; a bare array is counted too (same as migration 008).
+        const progs = (d) => (Array.isArray(d) ? d : d && Array.isArray(d.programs) ? d.programs : null);
+        if (this.t === "user_programs" && progs(this.row.data)) {
           const old = T.find((x) => x.user_id === this.row.user_id);
-          const e = await limitErr("programs", { count: this.row.data.length, before: old && Array.isArray(old.data) ? old.data.length : 0 });
+          const e = await limitErr("programs", { count: progs(this.row.data).length, before: old && progs(old.data) ? progs(old.data).length : 0 });
           if (e) return { error: e };
         }
         const i = this.t === "user_progress" || this.t === "user_programs" ? T.findIndex((x) => x.user_id === this.row.user_id) : T.findIndex((x) => x.assignment_id === this.row.assignment_id && x.student_id === this.row.student_id);

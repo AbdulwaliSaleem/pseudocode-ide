@@ -9,7 +9,7 @@ new kind of data, update this file, the privacy policy and the Play form togethe
 | Question | Answer |
 | --- | --- |
 | Privacy policy URL | https://pseudocodecompiler.vercel.app/privacy.html |
-| Ads | No, the app has no ads |
+| Ads | 1.0.0: No. **1.1 (once released): Yes**, rewarded ads only (see below) |
 | App access | Most features work without an account. For review, give a test **student** login (Account tab). |
 | Target audience | 13 and over (13–15, 16–17, 18+). Don't pick under-13 groups: that brings in the Families policy. The privacy policy says accounts are 13+. |
 | Content rating | Education / reference app; no violence, no user-to-user chat, no gambling. Users who share a class can see each other's name, username, picture and bio, so answer **Yes** to "Can users interact or share content?" (see the handoff guide for every IARC answer). |
@@ -59,3 +59,26 @@ Notes for the form:
   POST_NOTIFICATIONS only when the student turns on the practice reminder or has a class task with a due date.
   RECEIVE_BOOT_COMPLETED keeps them after a restart. Nothing is collected for this.
 - No location, contacts, audio, device IDs or advertising ID are collected.
+
+## Version 1.1: ads and subscriptions (change these answers when 1.1 is released)
+
+Version 1.1 adds Google AdMob rewarded ads and Google Play subscriptions through RevenueCat
+([MONETIZATION.md](MONETIZATION.md)). The answers above are for 1.0.0. For 1.1, update the privacy policy
+(`../../privacy.html`) and the Play forms together:
+
+- **Ads: Yes.** Rewarded ads only, started by the user, never during exam mode. Content rating G, non-personalised
+  ads only, child-directed age treatment.
+- **In-app purchases: Yes** (PseudoIDE Pro monthly and yearly, Google Play Billing).
+- Data safety, new rows:
+  - *Device or other IDs* (the advertising ID, read by the Google Mobile Ads SDK): Collected **and shared** with
+    Google (AdMob) for **Advertising or marketing** and **Fraud prevention, security and compliance**. Not optional
+    while ads are used. Remove the line "No ... advertising ID are collected" above.
+  - *App activity → App interactions* (ad views and clicks, measured by the Ads SDK): Collected and shared with
+    Google, Advertising.
+  - *App info and performance → Diagnostics* (Ads SDK): Collected, shared with Google.
+  - *Financial info → Purchase history* (which plan, when it renews; through RevenueCat and Google Play): Collected,
+    not shared (RevenueCat is a service provider), App functionality. No card details ever reach the app or our server.
+  - The account id is sent with each rewarded ad (server-side verification) so the reward goes to the right account.
+- Target audience stays **13 and over**. The ads are still set up as for children (rating G, child treatment) to be safe.
+- The Android manifest gains `com.google.android.gms.permission.AD_ID` from the Ads SDK. Play asks about it in
+  App content → Advertising ID: answer **Yes, for advertising**.

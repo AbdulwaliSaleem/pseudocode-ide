@@ -2,23 +2,13 @@
  * Practice questions and marking through the website's /api/buddy (Gemini on the server). Same requests as
  * js/buddy.js `runTask` (modes "practice" and "convert") and js/app.js `gradeAnswer` (mode "mark").
  */
-import { SITE_URL } from '@/lib/config';
+import { postBuddy } from '@/plan/plan';
 
 import type { MarkPoint, Task } from './types';
 import { tr } from '@/i18n';
 
-async function post<T>(body: object, timeoutMs: number): Promise<{ status: number; j: T | null }> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    const r = await fetch(`${SITE_URL}/api/buddy`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal });
-    return { status: r.status, j: (await r.json().catch(() => null)) as T | null };
-  } catch {
-    return { status: 0, j: null };
-  } finally {
-    clearTimeout(timer);
-  }
-}
+/** Through postBuddy: sends the sign-in token and, when a free daily use is used up, offers an ad or Pro (src/plan). */
+const post = postBuddy;
 
 const why = (status: number, error: string | undefined, fallback: string) =>
   status === 0 ? "I can't reach the internet right now. Check your connection and try again."
@@ -27,7 +17,7 @@ const why = (status: number, error: string | undefined, fallback: string) =>
         : error || fallback;
 
 /** A new practice question on a topic, or the student's own question (pasted text, optional mark scheme). */
-export async function requestTask(payload: { mode: 'practice'; topic: string; size: 'short' | 'long'; exam?: boolean; brief?: string } | { mode: 'convert'; text: string; msText?: string; file?: { mime: string; data: string } | null; msFile?: { mime: string; data: string } | null }): Promise<Task> {
+export async function requestTask(payload: { mode: 'practice'; topic: string; size: 'short' | 'long'; exam?: boolean; brief?: string; purpose?: 'class_task' } | { mode: 'convert'; text: string; msText?: string; file?: { mime: string; data: string } | null; msFile?: { mime: string; data: string } | null; purpose?: 'class_task' }): Promise<Task> {
   const { status, j } = await post<{ task?: Task; error?: string }>(payload, 65000);
   if (status === 200 && j?.task) return j.task;
   throw new Error(why(status, j?.error, tr("I couldn't do that this time. Please try again.")));

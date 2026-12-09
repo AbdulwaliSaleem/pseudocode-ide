@@ -26,6 +26,12 @@ Keep this current: move items to Done when they ship, and add limitations you di
 - Store assets and listing text (`../store/`), new adaptive icon, testing checklist (`TESTING.md`).
 - Web build for testing and screenshots (`HiddenWebView.web.tsx`, `scripts/e2e-web.mjs`, `scripts/store-screenshots.mjs`).
 
+## Built, not released: version 1.1 free plan (2026-12-10)
+
+- Free plan limits, rewarded ads (AdMob) and PseudoIDE Pro (RevenueCat / Google Play) on branch
+  `monetization-1.1`, switched off by default. See `MONETIZATION.md`. Before release: RevenueCat key, Play
+  subscription products, AdMob SSV, the Play "Contains ads" / "In-app purchases" declarations and `DATA-SAFETY.md`.
+
 ## Next (suggested order)
 
 1. Owner tasks before the first release (see `STORE-RELEASE.md`): Expo login (`eas init`, `update:configure`),

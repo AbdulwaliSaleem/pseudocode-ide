@@ -679,18 +679,28 @@ create trigger class_members_plan_limit before insert on public.class_members fo
 -- it just can't grow past the limit.
 create or replace function private.check_program_count() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare n int; before_n int := 0; lim int;
+declare n int; before_n int := 0; lim int; cur jsonb; prev jsonb;
 begin
-  if not private.monetization_on() or private.is_pro(new.user_id) or jsonb_typeof(new.data) <> 'array' then return new; end if;
+  -- The phone app stores { v, programs: [...], deleted, files }; a bare array is also counted.
+  cur := case when jsonb_typeof(new.data) = 'array' then new.data else new.data -> 'programs' end;
+  if not private.monetization_on() or private.is_pro(new.user_id) or jsonb_typeof(cur) is distinct from 'array' then return new; end if;
   lim := private.free_limit('programs');
-  n := jsonb_array_length(new.data);
-  if tg_op = 'UPDATE' and jsonb_typeof(old.data) = 'array' then before_n := jsonb_array_length(old.data); end if;
+  n := jsonb_array_length(cur);
+  if tg_op = 'UPDATE' then
+    prev := case when jsonb_typeof(old.data) = 'array' then old.data else old.data -> 'programs' end;
+    if jsonb_typeof(prev) = 'array' then before_n := jsonb_array_length(prev); end if;
+  end if;
   if n > lim and n > before_n then
     perform private.limit_hit('programs', 'The free plan keeps ' || lim || ' programs. Delete one, or get PseudoIDE Pro for unlimited programs.');
   end if;
   return new;
 end $$;
-drop trigger if exists user_programs_plan_limit on public.user_programs;
-create trigger user_programs_plan_limit before insert or update on public.user_programs for each row execute function private.check_program_count();
+-- user_programs comes from migration 005 (not in schema.sql), so only add the trigger where the table exists.
+do $$ begin
+  if to_regclass('public.user_programs') is not null then
+    drop trigger if exists user_programs_plan_limit on public.user_programs;
+    create trigger user_programs_plan_limit before insert or update on public.user_programs for each row execute function private.check_program_count();
+  end if;
+end $$;
 
 revoke all on all functions in schema private from public, anon, authenticated;

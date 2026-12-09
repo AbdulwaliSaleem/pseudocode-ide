@@ -6,6 +6,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { getSupabase } from '@/lib/supabase';
+import { withPlan } from '@/plan/plan';
 import type { MarkPoint } from '@/practice/types';
 import { tr } from '@/i18n';
 
@@ -41,7 +42,9 @@ export async function teacherClasses(): Promise<ClassRow[]> {
   return rows.map((c) => ({ id: c.id, name: c.name, join_code: c.join_code, description: c.description ?? null, archived: !!c.archived, students: count(c.class_members), tasks: count(c.assignments) }));
 }
 export async function createClass(name: string, teacherId: string): Promise<ClassRow> {
-  const c = check(await (await sb()).from('classes').insert({ name, teacher_id: teacherId }).select().single()) as any;
+  // A free plan limit (1 class) shows the "watch an ad or get Pro" sheet and tries once more after an ad.
+  const db = await sb();
+  const c = check(await withPlan(() => db.from('classes').insert({ name, teacher_id: teacherId }).select().single())) as any;
   return { id: c.id, name: c.name, join_code: c.join_code, students: 0, tasks: 0 };
 }
 export async function classDetail(classId: string): Promise<{ members: Member[]; assignments: Assignment[] }> {
@@ -55,7 +58,8 @@ export async function classDetail(classId: string): Promise<{ members: Member[];
   return { members, assignments };
 }
 export async function createAssignment(a: { class_id: string; title: string; question: string; starter: string; tests: ClassTest[]; mark_scheme: MarkPoint[]; due_at: string | null }) {
-  check(await (await sb()).from('assignments').insert(a));
+  const db = await sb();
+  check(await withPlan(() => db.from('assignments').insert(a)));
 }
 /** Teacher: rename a class, change its description, or archive it (archived classes take no new students). */
 export async function updateClass(classId: string, patch: { name?: string; description?: string | null; archived?: boolean }) {

@@ -79,7 +79,7 @@ mobile/
     MONITORING.md      ← crash reporting (Sentry) and how to switch it on
     ACCESSIBILITY.md   ← touch target, contrast and screen-reader rules
     TESTING.md         ← automated checks, browser e2e, cheap-Android checklist
-    MONETIZATION.md    ← plan for earning without ads (not built yet)
+    MONETIZATION.md    ← version 1.1 free plan, rewarded ads (AdMob) and PseudoIDE Pro (RevenueCat); OFF by default
     ROADMAP.md         ← what's done, what's next, known limitations
   src/
     app/               ← Expo Router screens (every file is a route)
@@ -103,6 +103,9 @@ mobile/
     state/             ← SettingsProvider (theme), ProgramsProvider (saved programs, files), AuthProvider
     lib/               ← config (site/privacy URLs, Supabase config), supabase client, storage keys, insertBus,
                          monitoring (Sentry)
+    plan/              ← version 1.1 (OFF by default): plan.ts (my_plan, limits, askLimit, withPlan, postBuddy),
+                         LimitSheet.tsx ("watch an ad or get Pro"), ads.ts (AdMob rewarded), purchases.ts (RevenueCat)
+      app/pro.tsx      ← the Pro screen (Google Play prices, Buy, Restore purchases)
     theme/colors.ts    ← dark/light palettes copied from ../css/style.css
 ```
 
@@ -150,6 +153,10 @@ mobile/
 - Sign-in mirrors `../js/classroom.js` (email or username via the `email_for_login` RPC). Sign-up, password reset
   and classes are in the app too.
 - No secrets in the app. The Gemini key stays on Vercel; AI features must call the website's `/api/buddy`.
+- Free plan (1.1): every `/api/buddy` call goes through `postBuddy` in `src/plan/plan.ts` (sends the sign-in token,
+  handles 402 with the limit sheet). Supabase inserts that a plan limit can stop go through `withPlan`. Never show an
+  ad during an exam (`useExam().exam`). The server decides limits and rewards; the app only shows them. See
+  `docs/MONETIZATION.md`.
 
 ## Releasing
 
@@ -173,6 +180,7 @@ the box stays above the keyboard on edge-to-edge Android.
 
 ## Change log
 
+- 2026-12-10: Version 1.1 (branch `monetization-1.1`, OFF by default): `src/plan/` (plan store, LimitSheet, AdMob rewarded ads, RevenueCat), `src/app/pro.tsx`, limits wired into buddy/practice API (`postBuddy`), classes (`withPlan`, `purpose: 'class_task'`), ThemePicker (PRO tag, 24-hour unlock), new programs (10) and backup (`tooMany`). app.json 1.1.0 / versionCode 2 with the AdMob plugin and real IDs (test ads in dev, preview and the test APK via `EXPO_PUBLIC_ADS_TEST`). No What's new item yet: add one when the owner switches it on.
 - 2026-12-06: `ReportButton` (AI outputs and other people's profiles; `feedback` table with a `[Report: …]` prefix). Classes show pictures and bios (`classDetail` / `studentHome` select `avatar_url, bio`). `monitoring.ts` also reads `extra.sentryDsn`. Store screenshots now include debugger, flowchart, exam marking and 2 tablet shots; old examples/guide/light/buddy shots removed.
 - 2026-12-07: Other people's profiles: `src/app/person.tsx` (route `/person?id=&name=`, Stack title Profile), `publicProfile`/`classPeople` in `src/classes/api.ts` (RPCs from migration 007), `openPerson()` and `Classmates` in `src/app/classes.tsx`.
 - 2026-12-07: Class settings (`ClassSettings`, screen `settings`) and editing/copying tasks (`NewTask` with `edit`, `Results` Copy to another class) in `src/app/classes.tsx`; `updateClass`, `newJoinCode`, `updateAssignment` in `src/classes/api.ts`. `ClassRow` has `description` and `archived` (migration 007); `studentHome` hides archived classes. Lists select `*` from classes so they work before 007 is run. WHATS_NEW_ID `2026-12c`.

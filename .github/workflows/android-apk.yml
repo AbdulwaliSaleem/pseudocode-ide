@@ -28,6 +28,8 @@ jobs:
     env:
       SENTRY_DISABLE_AUTO_UPLOAD: "true"
       NODE_ENV: production
+      # Test APKs show Google's test ads, never the real ad unit (src/plan/ads.ts).
+      EXPO_PUBLIC_ADS_TEST: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

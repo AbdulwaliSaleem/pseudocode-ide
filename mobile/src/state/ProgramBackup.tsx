@@ -8,11 +8,13 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 
 import { mergeBackups, sameBackup, type Backup } from '@/lib/programMerge';
 import { getSupabase } from '@/lib/supabase';
+import { planLimitOf } from '@/plan/plan';
 import { useAuth } from '@/state/AuthProvider';
 import { isUntouchedWelcome, usePrograms, type Program } from '@/state/ProgramsProvider';
 import { useSettings } from '@/state/SettingsProvider';
 
-export type BackupState = 'off' | 'syncing' | 'ok' | 'error' | 'tooBig';
+/** 'tooMany': the free plan backs up at most 10 programs (migration 008; Pro has no limit). */
+export type BackupState = 'off' | 'syncing' | 'ok' | 'error' | 'tooBig' | 'tooMany';
 type Ctx = { state: BackupState; at: number | null; syncNow: () => void };
 const BackupContext = createContext<Ctx>({ state: 'off', at: null, syncNow: () => {} });
 
@@ -41,7 +43,7 @@ export function ProgramBackupProvider({ children }: { children: React.ReactNode 
     if (!sb) { setStatus((s) => ({ ...s, state: 'error' })); return false; }
     if (JSON.stringify(data).length > MAX_CHARS) { setStatus((s) => ({ ...s, state: 'tooBig' })); return false; }
     const { error } = await sb.from('user_programs').upsert({ user_id: owner, data, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
-    if (error) { setStatus((s) => ({ ...s, state: 'error' })); return false; }
+    if (error) { setStatus((s) => ({ ...s, state: planLimitOf(error) === 'programs' ? 'tooMany' : 'error' })); return false; }
     lastSent.current = data;
     setStatus({ state: 'ok', at: Date.now() });
     return true;

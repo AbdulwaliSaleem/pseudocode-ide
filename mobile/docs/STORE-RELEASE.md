@@ -45,7 +45,8 @@ Commit the `app.json` changes. Optional but recommended: switch on crash reports
      `../store/screenshots/tablet-*.png` (for both 7-inch and 10-inch). Remake them with `scripts/store-screenshots.mjs`
      then `scripts/store-frames.py`.
    - **App access**: the text and steps are in `../store/listing.md` → "App access" (a review teacher login).
-   - **App content**: answers in `DATA-SAFETY.md` (privacy policy URL, ads: no, target audience 13+, data safety,
+   - **App content**: answers in `DATA-SAFETY.md` (privacy policy URL, ads: no for 1.0.0, **yes from 1.1** (see its
+     "Version 1.1" section and `MONETIZATION.md`), target audience 13+, data safety,
      account deletion URL, a test login for reviewers).
 4. Test first: upload the AAB to **Internal testing** (up to 100 testers, available in minutes), install it from the
    Play link on a few phones, and go through `TESTING.md` → "On a cheap Android phone".

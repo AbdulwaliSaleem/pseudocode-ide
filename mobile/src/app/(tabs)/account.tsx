@@ -14,6 +14,7 @@ import { NewPill } from '@/components/WhatsNew';
 import { ThemePicker } from '@/components/ThemePicker';
 import { Button, Card, READABLE, Toggle } from '@/components/ui';
 import { PRIVACY_URL, SITE_URL } from '@/lib/config';
+import { isPro, planOn, remainingOf, usePlan } from '@/plan/plan';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
 import { useAuth } from '@/state/AuthProvider';
 import { rateApp } from '@/lib/feedback';
@@ -26,6 +27,7 @@ function backupLine(state: BackupState, at: number | null, t: (s: string, v?: Re
   if (state === 'off') return t('Programs are only on this phone (backup is off in Settings below).');
   if (state === 'syncing') return t('Backing up your programs…');
   if (state === 'tooBig') return t('Your programs are too big to back up (over 3.5 MB). Delete some big ones or files.');
+  if (state === 'tooMany') return t('The free plan backs up 10 programs. Delete some, or get PseudoIDE Pro to back up all of them. They are safe on this phone.');
   if (state === 'error') return t("Couldn't back up your programs. They are safe on this phone. Check your internet and tap Back up now.");
   const time = at ? new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
   return time ? t('Your programs are backed up to your account (last at {time}), so they appear on any phone you sign in on.', { time })
@@ -33,6 +35,7 @@ function backupLine(state: BackupState, at: number | null, t: (s: string, v?: Re
 }
 
 export default function AccountScreen() {
+  const plan = usePlan();
   const { settings, update, colors: c } = useSettings();
   const { available, session, profile, signIn, signOut, deleteAccount, retry, resetPassword } = useAuth();
   const backup = useProgramBackup();
@@ -137,7 +140,7 @@ export default function AccountScreen() {
                 </View>
               </View>
               {!!profile?.bio && <Text style={[{ color: c.text2, lineHeight: 20 }, rtl]}>{profile.bio}</Text>}
-              <Text style={{ color: backup.state === 'error' || backup.state === 'tooBig' ? c.err : c.muted, fontSize: 13 }} accessibilityLiveRegion="polite">
+              <Text style={{ color: backup.state === 'error' || backup.state === 'tooBig' || backup.state === 'tooMany' ? c.err : c.muted, fontSize: 13 }} accessibilityLiveRegion="polite">
                 {backupLine(backup.state, backup.at, t)}
               </Text>
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
@@ -192,6 +195,21 @@ export default function AccountScreen() {
             </View>
           </Card>
         </Pressable>
+
+        {planOn(plan) && (
+          <Pressable onPress={() => router.push('/pro')} accessibilityRole="button">
+            <Card>
+              <View style={styles.row}>
+                <Text style={{ fontSize: 26 }}>⭐</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: c.text, fontSize: 16, fontWeight: '700' }}>{isPro(plan) ? t('You have PseudoIDE Pro') : t('Get PseudoIDE Pro')}</Text>
+                  <Text style={{ color: c.text2, fontSize: 13.5 }}>{isPro(plan) ? t('Thank you! Manage or restore your subscription') : t('No limits and no ads. AI help left today: {n}', { n: String(remainingOf('ai_help', plan) ?? 0) })}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={20} color={c.text2} />
+              </View>
+            </Card>
+          </Pressable>
+        )}
 
         <Text accessibilityRole="header" style={[styles.h, { color: c.muted }]}>{t('Badges')}</Text>
         <Pressable onPress={() => router.push('/badges')} accessibilityRole="button" accessibilityLabel={t('{n} of {total} badges earned', { n: earnedCount, total: BADGES.length })}>

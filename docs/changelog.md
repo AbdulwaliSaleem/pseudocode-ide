@@ -2,6 +2,13 @@
 
 Newest first. Add a line for every change you push (date, then what changed for the user). Git history has the detail.
 
+## 2026-12-10 (branch monetization-1.1, not on the live site)
+- Phone app 1.1.0 (versionCode 2): the same free plan as the website, switched off by default. A "watch a short ad for 1 more, or get Pro" sheet (never during an exam), AdMob rewarded ads with family-safe settings (test ads in dev and test builds), a Pro screen with Google Play prices in local currency, Buy and Restore purchases (RevenueCat), Pro theme tags with 24-hour unlocks, and a 10-program cap. Server: the program cap now counts the phone app's backup format, and schema.sql runs on a fresh project again.
+
+## 2026-12-09 (branch monetization-1.1, not on the live site)
+- Website: the free plan, a "watch an ad or get Pro" sheet, a Pro screen with Paddle checkout in local currency, Pro theme tags with 24-hour unlocks, a 10-program cap, and grade exports (CSV and printable PDF) for Pro teachers. All hidden while monetization is off. Local fakes: `--mock-pay`. Owner's limits: AI-written tasks need an ad each (0 free), AI help 3 a day then 1 per ad, practice exam 1 a day then 1 per ad.
+- Work in progress: free plan limits, rewarded-ad credits and PseudoIDE Pro. Migration 008 (switched OFF by default, not applied to the live database), server checks in `api/buddy.js`, new `api/ad-reward.js` (AdMob server-side verification) and `api/billing-webhook.js` (RevenueCat and Paddle). 
+
 ## 2026-12-07
 - Release 1.0.0 of the phone app for Google Play: `versionCode` 1 in `mobile/app.json`, a GitHub workflow that builds
   the unsigned release bundle (`android-release.yml`, signed afterwards with the upload key, see STORE-RELEASE.md), the
@@ -42,10 +49,6 @@ Newest first. Add a line for every change you push (date, then what changed for 
 - Phone app: Report a problem and Rate the app (Account → About). A report sends your message, an optional email, the app version and the last error to the owner. The buddy is now drawn as each theme's character (the owl and friends), like on the website, and looks thoughtful while it works.
 - Database: migration 005 adds `feedback`, `app_events` and `user_programs` (applied to the live project).
 - Phone app: Use my question can now take a photo, pick a photo, or pick a PDF of the question and of its mark scheme, like the website. Privacy policy and Data safety notes updated for photos, PDFs and the camera.
-
-## 2026-12-09 (branch monetization-1.1, not on the live site)
-- Website: the free plan, a "watch an ad or get Pro" sheet, a Pro screen with Paddle checkout in local currency, Pro theme tags with 24-hour unlocks, a 10-program cap, and grade exports (CSV and printable PDF) for Pro teachers. All hidden while monetization is off. Local fakes: `--mock-pay`. Owner's limits: AI-written tasks need an ad each (0 free), AI help 3 a day then 1 per ad, practice exam 1 a day then 1 per ad.
-- Work in progress: free plan limits, rewarded-ad credits and PseudoIDE Pro. Migration 008 (switched OFF by default, not applied to the live database), server checks in `api/buddy.js`, new `api/ad-reward.js` (AdMob server-side verification) and `api/billing-webhook.js` (RevenueCat and Paddle). Website and phone app screens are not built yet.
 
 ## 2026-12-05
 - Phone app: Markdown notes (⋯ menu → New note). A note ends in .md, is not checked or run, and has Write and Preview, like the website's .md tabs.

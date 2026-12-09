@@ -20,6 +20,7 @@ import { useEngine } from '@/engine/EngineProvider';
 import type { CheckResult } from '@/engine/types';
 import { History } from '@/editor/history';
 import { insertBus } from '@/lib/insertBus';
+import { allowNewProgram } from '@/plan/plan';
 import { usePrograms } from '@/state/ProgramsProvider';
 import { setLastError } from '@/buddy/lastRun';
 import { useKeyboardPad } from '@/lib/useKeyboardPad';
@@ -50,7 +51,7 @@ const fmtMs = (ms: number) => (ms < 1000 ? `${Math.max(1, Math.round(ms))} ms` :
 export default function CodeScreen() {
   const t = useT();
   const { settings, update: updateSettings, colors: c } = useSettings();
-  const { current, update, files, setFiles, create } = usePrograms();
+  const { current, update, files, setFiles, create, programs } = usePrograms();
   const [keyboardBox, keyboardPad] = useKeyboardPad();
   const { run: noteRun, bump } = useProgress();
   const { exam } = useExam();
@@ -298,7 +299,7 @@ export default function CodeScreen() {
       { icon: 'logo-javascript', label: t('View JavaScript'), hint: t('See what your pseudocode turns into'), onPress: () => router.push('/javascript') },
     ] as SheetAction[]),
     { icon: 'timer-outline', label: exam ? t('Exam: open the question') : t('Exam mode'), hint: exam ? exam.title : t('A timed Paper 2 question, marked when you submit'), onPress: () => router.push(exam ? '/question' : '/exam') },
-    { icon: 'document-text-outline', label: t('New note'), hint: t('A Markdown file for your own notes'), onPress: () => { create({ name: 'notes.md', code: '# My notes\n\n' }); setPreview(false); show('code'); } },
+    { icon: 'document-text-outline', label: t('New note'), hint: t('A Markdown file for your own notes'), onPress: async () => { if (!(await allowNewProgram(programs.length))) return; create({ name: 'notes.md', code: '# My notes\n\n' }); setPreview(false); show('code'); } },
     { icon: 'help-circle-outline', label: t('Syntax guide'), hint: t('Every keyword, with examples to insert'), onPress: () => router.push('/reference') },
   ];
 

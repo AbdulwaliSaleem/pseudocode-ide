@@ -476,7 +476,7 @@ function NewTask({ c, cls, edit, onDone }: { c: Palette; cls: ClassRow; edit?: A
   const writeWithAi = async () => {
     setAiBusy(true); setAiMsg(null);
     try {
-      const t = await requestTask({ mode: 'practice', topic: aiTopic, size: aiSize, brief: brief.trim() || undefined });
+      const t = await requestTask({ mode: 'practice', topic: aiTopic, size: aiSize, brief: brief.trim() || undefined, purpose: 'class_task' });
       let checked = !!t.solution;
       const made: { name: string; input: string; expected: string }[] = [];
       for (const x of t.tests ?? []) {

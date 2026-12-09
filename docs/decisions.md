@@ -115,3 +115,10 @@ doesn't ask again or undo it. Put the newest entries at the top of each list, an
 - Web rewarded ads: no provider yet (`WEB_ADS_PROVIDER=none`), so the website offers Pro only at a limit.
 - Free themes: Midnight, Daylight and High Contrast (accessibility). Rare themes earned with badges stay earned.
 - Everything ships switched off; see [monetization.md](monetization.md) for how to turn it on.
+- Phone app: real AdMob IDs only in production builds; dev, EAS preview and the GitHub test APK use Google's test ads
+  (`EXPO_PUBLIC_ADS_TEST=1`), so nobody earns invalid clicks. Ads are requested as child-directed, rating G and
+  non-personalised even though the Play target audience is 13+, to be safe with school students.
+- The 10-program cap on the phone stops new programs and notes, and the server refuses an 11th program in the backup.
+  Programs opened from examples, tasks or practice are still created (a student mid-task shouldn't be blocked); they
+  just stay off the backup until some are deleted or the user gets Pro.
+- No "What's new" item for the free plan until the owner switches it on (it would describe something users can't see).
